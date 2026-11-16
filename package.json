@@ -1,8 +1,8 @@
 {
-  "name": "parocare-backend",
+  "name": "paro-care-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Production Node.js backend skeleton with a DDD module layout, DAO, and repository layers.",
+  "description": "Paro Care backend. Production Node.js API with a DDD module layout, DAO, and repository layers.",
   "type": "module",
   "engines": {
     "node": ">=22"

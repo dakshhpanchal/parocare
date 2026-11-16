@@ -1,6 +1,6 @@
-# Parocare backend
+# Paro Care backend
 
-Production TypeScript skeleton for a PostgreSQL API. Fastify handles HTTP. Drizzle is the query builder. One User module shows the full path from controller to database.
+This repository is the paro-care backend: a production TypeScript API on PostgreSQL. Fastify handles HTTP. Drizzle is the query builder. One User module shows the full path from controller to database.
 
 ## Layouts
 

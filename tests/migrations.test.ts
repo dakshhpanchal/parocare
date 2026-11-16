@@ -37,7 +37,7 @@ function createFakeClient(): { client: MigrationClient; queries: string[] } {
 
 describe('migrations', () => {
   it('applies pending sql files in order and skips them on the next run', async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), 'parocare-migrations-'));
+    const directory = await mkdtemp(path.join(tmpdir(), 'paro-care-migrations-'));
     await writeFile(path.join(directory, '0002_b.sql'), 'select 2');
     await writeFile(path.join(directory, 'notes.txt'), 'ignore');
     await writeFile(path.join(directory, '0001_a.sql'), 'select 1');
