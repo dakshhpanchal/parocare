@@ -276,9 +276,9 @@ Every **list** and every **catalog picker** includes search. Pickers use an **au
 
 | Surface | Control | Matches | Notes |
 | --- | --- | --- | --- |
-| Roles list | Search bar above table | Role name, description | Empty → “No roles match” |
-| Users list | Search bar above table | Name, email | Primary find path; debounce ~200–300ms |
-| Role edit — permissions | Filter in Permissions header | Label + key (`export`, `users.read`) | Narrows checklist; Save still required |
+| Roles list | Search field + **Search** button above table | Role name, description | Empty → “No roles match”; Enter or button submits |
+| Users list | Search field + **Search** button above table | Name, email | Primary find path; debounce optional; button always available |
+| Role edit — permissions | Filter field + **Search** button | Label + key (`export`, `users.read`) | Narrows checklist; Save still required |
 | Add permission (user extras) | Autocomplete combobox | Grantable permissions not already effective | Show label + key; highlight match |
 | Add role | Autocomplete combobox | Role name | Exclude already assigned |
 | Assign members to role | User autocomplete | Name, email | When Members tab exists (later) |
