@@ -268,6 +268,33 @@ Covered in [§5](#5-worked-example-manager-a-vs-manager-b). Required for hybrid 
 4. **Effective permissions** panel:
    - Grouped by source: Role: Manager / Role: Report Exporter / Direct grant.
 5. **Danger states** — removing last admin; granting `roles.manage` to non-admins (confirm).
+6. **Search & autocomplete** — see §9.1.
+
+### 9.1 Search & autocomplete
+
+Every **list** and every **catalog picker** includes search. Pickers use an **autocomplete combobox** (not a bare text field).
+
+| Surface | Control | Matches | Notes |
+| --- | --- | --- | --- |
+| Roles list | Search bar above table | Role name, description | Empty → “No roles match” |
+| Users list | Search bar above table | Name, email | Primary find path; debounce ~200–300ms |
+| Role edit — permissions | Filter in Permissions header | Label + key (`export`, `users.read`) | Narrows checklist; Save still required |
+| Add permission (user extras) | Autocomplete combobox | Grantable permissions not already effective | Show label + key; highlight match |
+| Add role | Autocomplete combobox | Role name | Exclude already assigned |
+| Assign members to role | User autocomplete | Name, email | When Members tab exists (later) |
+
+**Not searched in v1:** Effective permissions panel (read-only audit), 403 page, global command palette.
+
+**Autocomplete rules:**
+
+- Placeholder e.g. `Search permissions…`; visible label on the control.
+- Results show human label and system key (`Export reports` · `reports.export`).
+- Keyboard: ↑↓ Enter Esc; mouse select; touch row ≥ 44px.
+- Empty: `No permissions match “xyz”`.
+- Already effective: omit or disabled “Already effective”.
+- A11y: combobox / listbox pattern (`aria-expanded`, active descendant, result count).
+
+**Hero flow:** Manager B → Add permission → type `export` → select `reports.export` → Additional access + Effective source “Additional”.
 
 ---
 
@@ -312,6 +339,7 @@ Covered in [§5](#5-worked-example-manager-a-vs-manager-b). Required for hybrid 
 4. Hide vs disable as the default for denied secondary actions?
 5. Is platform / cross-tenant super-admin in roadmap?
 6. Who owns the Module × Action matrix as epics land (PM checklist)?
+7. Search inside Effective permissions in v1? (Default: no.)
 
 ---
 
@@ -322,14 +350,15 @@ Covered in [§5](#5-worked-example-manager-a-vs-manager-b). Required for hybrid 
 | Frame | Purpose |
 | --- | --- |
 | 00 Cover — AuthZ UX map | IA flow + design principles |
-| 01 Roles — List | Role baselines + capability packs |
-| 02 Role — Edit Manager | Module permission checklist (export off on shared role) |
+| 01 Roles — List | Role baselines + **list search** |
+| 02 Role — Edit Manager | Permission checklist + **permission filter** |
 | 03 User — Manager A | Base only; empty extras; cannot export |
-| 04 User — Manager B | User extra `reports.export`; effective sources |
-| 05 / 05b Users | Preview visible vs hidden by `users.read` |
+| 04 User — Manager B | Extras + **open Add permission autocomplete** |
+| 05 / 05b Users | Preview gated + **list search** |
 | 06 No access / 403 | Authenticated but unauthorized + recovery CTAs |
+| 07 Search & autocomplete | Shared field + dropdown states (idle / results / empty) |
 
-**UX principles applied:** clear hierarchy (title → status → roles → extras → effective), status feedback banners, hide unauthorized primary actions, source labels (not color alone), 403 recovery paths, consistent app shell.
+**UX principles applied:** clear hierarchy (title → status → roles → extras → effective), status feedback banners, hide unauthorized primary actions, source labels (not color alone), 403 recovery paths, list search + autocomplete pickers, consistent app shell.
 
 ---
 
@@ -353,5 +382,6 @@ Not requirements for AuthN; facts about today’s backend:
 | 2026-11-17 | Manager A vs B (same role, B gets more) is a required v1 case |
 | 2026-11-17 | Runtime checks use effective permissions only, never role name |
 | 2026-11-17 | Figma AuthZ screens drafted under uiuxdesign principles |
+| 2026-11-17 | Search on lists; autocomplete on Add permission / Add role; no Effective search in v1 |
 | TBD | Narrow extras UX to extras-only, secondary-roles-only, or both |
 | TBD | Confirm personas and scope depth for v1 |
