@@ -315,7 +315,25 @@ Covered in [§5](#5-worked-example-manager-a-vs-manager-b). Required for hybrid 
 
 ---
 
-## 14. Appendix — current technical baseline (context only)
+## 14. Figma screens (UI/UX)
+
+**File:** [Paro Care — Authorization](https://www.figma.com/design/ExcgeSIe9KG10UqaUXCeaW)
+
+| Frame | Purpose |
+| --- | --- |
+| 00 Cover — AuthZ UX map | IA flow + design principles |
+| 01 Roles — List | Role baselines + capability packs |
+| 02 Role — Edit Manager | Module permission checklist (export off on shared role) |
+| 03 User — Manager A | Base only; empty extras; cannot export |
+| 04 User — Manager B | User extra `reports.export`; effective sources |
+| 05 / 05b Users | Preview visible vs hidden by `users.read` |
+| 06 No access / 403 | Authenticated but unauthorized + recovery CTAs |
+
+**UX principles applied:** clear hierarchy (title → status → roles → extras → effective), status feedback banners, hide unauthorized primary actions, source labels (not color alone), 403 recovery paths, consistent app shell.
+
+---
+
+## 15. Appendix — current technical baseline (context only)
 
 Not requirements for AuthN; facts about today’s backend:
 
@@ -326,7 +344,7 @@ Not requirements for AuthN; facts about today’s backend:
 
 ---
 
-## 15. Decision log
+## 16. Decision log
 
 | Date | Decision |
 | --- | --- |
@@ -334,5 +352,6 @@ Not requirements for AuthN; facts about today’s backend:
 | 2026-11-17 | Hybrid model selected: roles + permissions + user extras / secondary roles |
 | 2026-11-17 | Manager A vs B (same role, B gets more) is a required v1 case |
 | 2026-11-17 | Runtime checks use effective permissions only, never role name |
+| 2026-11-17 | Figma AuthZ screens drafted under uiuxdesign principles |
 | TBD | Narrow extras UX to extras-only, secondary-roles-only, or both |
 | TBD | Confirm personas and scope depth for v1 |
