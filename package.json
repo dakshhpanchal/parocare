@@ -1,0 +1,36 @@
+{
+  "name": "parocare-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Parocare web workspace: agency app, admin portal, and shared packages.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @parocare/web",
+    "dev:admin": "npm run dev -w @parocare/admin",
+    "build": "npm run build -w @parocare/web -w @parocare/admin",
+    "typecheck": "npm run typecheck -w @parocare/permissions -w @parocare/auth -w @parocare/api -w @parocare/ui -w @parocare/web -w @parocare/admin",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "prettier": "^3.7.4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1",
+    "vitest": "^5.1.1"
+  }
+}
