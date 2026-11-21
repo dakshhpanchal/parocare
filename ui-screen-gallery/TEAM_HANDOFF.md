@@ -2,9 +2,11 @@
 
 These are **real Figma Design files** with screens imported as **editable SVG vector layers** (not flat PNG dumps). Double-click a screen in Figma to select text, shapes, and groups.
 
-**Master file (all 35 screens):**  
-https://www.figma.com/design/TstYEZfYiI86kDyGJw7gCx  
+**Master file (all 35 screens, overlap fixes, normal layer names):**  
+https://www.figma.com/design/R5lOlF0pCnpQrGQSH8XYGy  
 `Parocare Phase 1 — All flows`
+
+Layer names: `module__NN-name.svg` only — no `FIXED` suffix.
 
 ---
 
@@ -14,29 +16,29 @@ https://www.figma.com/design/TstYEZfYiI86kDyGJw7gCx
 2. Use the **Primary ops journey** table for the end-to-end spine.
 3. Scheduling rule: **click-to-edit + quick actions. No drag-and-drop.**
 
-Layer names look like `module__NN-name.svg`.
-
 ---
 
 ## Per-module Design files (flow-wise)
 
 | Module | Figma Design file |
 | --- | --- |
-| Auth | [Parocare Phase 1 — Auth flow](https://www.figma.com/design/Ev04fXyHqUQA6dy1Idf0gK) |
+| Auth | [Parocare Phase 1 — Auth flow](https://www.figma.com/design/Lc04rgLrsp1o4ZHYCTE0GJ) |
 | Dashboard | [Parocare Phase 1 — Dashboard flow](https://www.figma.com/design/uUflSYGWE3CFUpFEugBsZj) |
 | Clients | [Parocare Phase 1 — Clients flow](https://www.figma.com/design/AanWpLFH9gCLiiuhtIvx7A) |
 | Caregivers | [Parocare Phase 1 — Caregivers flow](https://www.figma.com/design/rFOKNk1QdZj1ZrT4wTIQnX) |
 | Scheduling | [Parocare Phase 1 — Scheduling flow](https://www.figma.com/design/iql9CJNVC4XGPbEOxcYf5D) |
-| Coverage | [Parocare Phase 1 — Coverage flow](https://www.figma.com/design/1idY88bfUbfJYvTx70xJJy) |
-| Caregiver web | [Parocare Phase 1 — Caregiver web flow](https://www.figma.com/design/humRDtrL6v3JnOcPE4mhFK) |
+| Coverage | [Parocare Phase 1 — Coverage flow](https://www.figma.com/design/nfeayFk7mUNY0tJF8hTBVl) |
+| Caregiver web | [Parocare Phase 1 — Caregiver web flow](https://www.figma.com/design/PcI96gLViSEdc1ytZnlkDA) |
 | Verification | [Parocare Phase 1 — Verification flow](https://www.figma.com/design/yevoW2Eg1Fn7BsRlHujaRz) |
 | Timesheets | [Parocare Phase 1 — Timesheets flow](https://www.figma.com/design/tjRwfQn6P5vQpHTV6d7qM4) |
 | Billing | [Parocare Phase 1 — Billing flow](https://www.figma.com/design/UaGl69z6KA9rs842TUEnlN) |
 | Incidents | [Parocare Phase 1 — Incidents flow](https://www.figma.com/design/VJsr2EUEl4khkFfEFVTRcl) |
-| Reporting | [Parocare Phase 1 — Reporting flow](https://www.figma.com/design/CJVMBheyNHxBVJZZasqin8) |
+| Reporting | [Parocare Phase 1 — Reporting flow](https://www.figma.com/design/392YNDLxnKEw1fx9iJEP52) |
 | Identity | [Parocare Phase 1 — Identity flow](https://www.figma.com/design/xNSgni5eYr6YOiN5ZXZHuB) |
 | Agency | [Parocare Phase 1 — Agency flow](https://www.figma.com/design/J3FRTF88nAQ7MDR2Ly6t5X) |
 | Admin | [Parocare Phase 1 — Admin flow](https://www.figma.com/design/u9XKRcfeO2Z9TWOow2PSwH) |
+
+**Cleanup:** older draft copies that still contain `*-FIXED` layers (or pre-fix overlaps) can be deleted from Figma drafts. Use the links above only.
 
 Legacy PNG dump (reference only): https://www.figma.com/design/DtSlcsVWalXaBBWK1Xzs42
 
