@@ -195,13 +195,16 @@ screens.push(
         ['Time-off request', 'Noah Kim requested Fri 14 Nov', 'Yesterday', 'muted'],
       ]
         .map(
-          ([t, d, when, tone], i) => `
-        ${rect(300, 168 + i * 100, 1084, 84, { fill: C.muted, rx: 8 })}
-        ${badge(320, 184, tone === 'info' ? 'Offer' : tone === 'success' ? 'Schedule' : tone === 'warning' ? 'Coverage' : tone === 'error' ? 'Verification' : 'Caregiver', tone)}
-        ${text(320, 230, t, { size: 15, weight: 600 })}
-        ${text(520, 230, d, { size: 13, fill: C.textSec })}
-        ${text(1280, 200, when, { size: 12, fill: C.textSec, anchor: 'end' })}
-      `,
+          ([t, d, when, tone], i) => {
+            const y = i * 112;
+            return `
+        ${rect(300, 168 + y, 1084, 96, { fill: C.muted, rx: 8 })}
+        ${badge(320, 184 + y, tone === 'info' ? 'Offer' : tone === 'success' ? 'Schedule' : tone === 'warning' ? 'Coverage' : tone === 'error' ? 'Verification' : 'Caregiver', tone)}
+        ${text(1360, 200 + y, when, { size: 12, fill: C.textSec, anchor: 'end' })}
+        ${text(320, 232 + y, t, { size: 15, weight: 600 })}
+        ${text(320, 254 + y, d, { size: 13, fill: C.textSec })}
+      `;
+          },
         )
         .join('')}
     `,
@@ -497,12 +500,15 @@ screens.push(
         ['Jordan Temp', 'Travel unknown · Available', 'Review travel'],
       ]
         .map(
-          ([n, why, action], i) => `
-        ${rect(300, 210 + i * 120, 512, 100, { fill: C.muted, rx: 8 })}
-        ${text(320, 248, n, { size: 15, weight: 600 })}
-        ${text(320, 276, why, { size: 13, fill: C.textSec })}
-        ${text(320, 300, action, { size: 12, weight: 500, fill: C.primary })}
-      `,
+          ([n, why, action], i) => {
+            const y = i * 128;
+            return `
+        ${rect(300, 204 + y, 512, 112, { fill: C.muted, rx: 8 })}
+        ${text(320, 240 + y, n, { size: 15, weight: 600 })}
+        ${text(320, 268 + y, why, { size: 13, fill: C.textSec })}
+        ${text(320, 296 + y, action, { size: 12, weight: 500, fill: C.primary })}
+      `;
+          },
         )
         .join('')}
       ${rect(860, 140, 548, 640, { fill: C.surface, stroke: C.border, rx: 12 })}
@@ -532,13 +538,16 @@ screens.push({
     ['Fri 14', 'Helen Brooks', '10:00–12:00', 'Assigned'],
   ]
     .map(
-      ([d, c, t, s], i) => `
-    ${rect(520, 180 + i * 140, 400, 120, { fill: C.muted, rx: 12 })}
-    ${text(544, 220, d, { size: 12, fill: C.textSec })}
-    ${text(544, 248, c, { size: 16, weight: 600 })}
-    ${text(544, 276, t, { size: 13, fill: C.textSec })}
-    ${badge(780, 210, s, s === 'Offer' ? 'warning' : 'info')}
-  `,
+      ([d, c, t, s], i) => {
+        const y = i * 140;
+        return `
+    ${rect(520, 160 + y, 400, 120, { fill: C.muted, rx: 12 })}
+    ${text(544, 196 + y, d, { size: 12, fill: C.textSec })}
+    ${text(544, 224 + y, c, { size: 16, weight: 600 })}
+    ${text(544, 252 + y, t, { size: 13, fill: C.textSec })}
+    ${badge(780, 186 + y, s, s === 'Offer' ? 'warning' : 'info')}
+  `;
+      },
     )
     .join('')}
   ${text(720, 640, 'Need-to-know only · No unrelated clients by URL', { size: 12, fill: C.textSec, anchor: 'middle' })}
@@ -811,12 +820,16 @@ screens.push(
         ['Timesheets & drafts', 'Period and invoice outputs'],
       ]
         .map(
-          ([t, d], i) => `
-        ${rect(276 + (i % 3) * 380, 140 + Math.floor(i / 3) * 200, 360, 170, { fill: C.surface, stroke: C.border, rx: 12 })}
-        ${text(300 + (i % 3) * 380, 190, t, { size: 16, weight: 600 })}
-        ${text(300 + (i % 3) * 380, 224, d, { size: 13, fill: C.textSec })}
-        ${button(300 + (i % 3) * 380, 250, 120, 'Open', 'subtle')}
-      `,
+          ([t, d], i) => {
+            const x = (i % 3) * 380;
+            const y = Math.floor(i / 3) * 200;
+            return `
+        ${rect(276 + x, 140 + y, 360, 170, { fill: C.surface, stroke: C.border, rx: 12 })}
+        ${text(300 + x, 190 + y, t, { size: 16, weight: 600 })}
+        ${text(300 + x, 224 + y, d, { size: 13, fill: C.textSec })}
+        ${button(300 + x, 250 + y, 120, 'Open', 'subtle')}
+      `;
+          },
         )
         .join('')}
     `,
