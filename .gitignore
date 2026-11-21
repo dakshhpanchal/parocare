@@ -13,3 +13,7 @@ npm-debug.log*
 .vscode/
 .idea/
 *.tsbuildinfo
+
+# Generated screen rasters (rebuild via design/phase1-screens/scripts)
+design/**/rasters/
+design/**/scripts/node_modules/
