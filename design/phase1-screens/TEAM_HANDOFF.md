@@ -1,23 +1,52 @@
-# Phase 1 UI — teammate handoff (module + flow)
+# Phase 1 UI — teammate handoff (editable Figma Design files)
 
-**Figma screens (all 35 uploaded):**  
-https://www.figma.com/design/DtSlcsVWalXaBBWK1Xzs42
+These are **real Figma Design files** with screens imported as **editable SVG vector layers** (not flat PNG dumps). Double-click a screen in Figma to select text, shapes, and groups.
 
-Use this doc with the Figma file. Screens are named like `module__NN-name.png` in Figma layers.
+**Master file (all 35 screens):**  
+https://www.figma.com/design/TstYEZfYiI86kDyGJw7gCx  
+`Parocare Phase 1 — All flows`
 
 ---
 
 ## How to read this
 
-1. Start with **Primary ops journey** (below) — one spine through the product.
-2. Then open **Module catalog** for every screen in that module.
+1. Prefer a **per-module flow file** below when reviewing one area.
+2. Use the **Primary ops journey** table for the end-to-end spine.
 3. Scheduling rule: **click-to-edit + quick actions. No drag-and-drop.**
+
+Layer names look like `module__NN-name.svg`.
+
+---
+
+## Per-module Design files (flow-wise)
+
+| Module | Figma Design file |
+| --- | --- |
+| Auth | [Parocare Phase 1 — Auth flow](https://www.figma.com/design/Ev04fXyHqUQA6dy1Idf0gK) |
+| Dashboard | [Parocare Phase 1 — Dashboard flow](https://www.figma.com/design/uUflSYGWE3CFUpFEugBsZj) |
+| Clients | [Parocare Phase 1 — Clients flow](https://www.figma.com/design/AanWpLFH9gCLiiuhtIvx7A) |
+| Caregivers | [Parocare Phase 1 — Caregivers flow](https://www.figma.com/design/rFOKNk1QdZj1ZrT4wTIQnX) |
+| Scheduling | [Parocare Phase 1 — Scheduling flow](https://www.figma.com/design/iql9CJNVC4XGPbEOxcYf5D) |
+| Coverage | [Parocare Phase 1 — Coverage flow](https://www.figma.com/design/1idY88bfUbfJYvTx70xJJy) |
+| Caregiver web | [Parocare Phase 1 — Caregiver web flow](https://www.figma.com/design/humRDtrL6v3JnOcPE4mhFK) |
+| Verification | [Parocare Phase 1 — Verification flow](https://www.figma.com/design/yevoW2Eg1Fn7BsRlHujaRz) |
+| Timesheets | [Parocare Phase 1 — Timesheets flow](https://www.figma.com/design/tjRwfQn6P5vQpHTV6d7qM4) |
+| Billing | [Parocare Phase 1 — Billing flow](https://www.figma.com/design/UaGl69z6KA9rs842TUEnlN) |
+| Incidents | [Parocare Phase 1 — Incidents flow](https://www.figma.com/design/VJsr2EUEl4khkFfEFVTRcl) |
+| Reporting | [Parocare Phase 1 — Reporting flow](https://www.figma.com/design/CJVMBheyNHxBVJZZasqin8) |
+| Identity | [Parocare Phase 1 — Identity flow](https://www.figma.com/design/xNSgni5eYr6YOiN5ZXZHuB) |
+| Agency | [Parocare Phase 1 — Agency flow](https://www.figma.com/design/J3FRTF88nAQ7MDR2Ly6t5X) |
+| Admin | [Parocare Phase 1 — Admin flow](https://www.figma.com/design/u9XKRcfeO2Z9TWOow2PSwH) |
+
+Legacy PNG dump (reference only): https://www.figma.com/design/DtSlcsVWalXaBBWK1Xzs42
+
+FigJam maps: [Modules](https://www.figma.com/board/UPZ6V2NY5NXaHVys3BQSEt) · [Primary ops journey](https://www.figma.com/board/4Ut1tBAnRZsx1qpJhV6B1Y)
 
 ---
 
 ## Primary ops journey (review order)
 
-| Step | Module | Screen file / layer | What teammate should understand |
+| Step | Module | Screen layer | What teammate should understand |
 | --- | --- | --- | --- |
 | 1 | Auth | `auth__01-login` | Agency staff sign-in |
 | 2 | Auth | `auth__02-accept-invite` | Invite activation |
@@ -89,29 +118,8 @@ Also: `auth__03-notifications-inbox` (offers / schedule / exceptions).
 
 ---
 
-## Suggested Figma page layout (for editors)
-
-When MCP quota allows (or manually in Figma), create pages:
-
-1. `00 — Start here` (this journey + rules)
-2. `01 — Auth`
-3. `02 — Dashboard`
-4. `03 — Clients`
-5. `04 — Caregivers`
-6. `05 — Scheduling`
-7. `06 — Coverage`
-8. `07 — Caregiver web + verification`
-9. `08 — Timesheets + billing`
-10. `09 — Incidents + reporting`
-11. `10 — Identity + agency`
-12. `11 — Admin platform`
-
-On each page, place screens **left → right** in the table order above.
-
----
-
 ## Repo paths
 
-- SVGs: `design/phase1-screens/<module>/`
+- SVGs (source of Figma vectors): `design/phase1-screens/<module>/`
 - Inventory: `design/phase1-screens/SCREEN_INVENTORY.md`
 - Local `.fig` archive: `design/phase1-screens/fig/Parocare-Phase1-UI-screens.fig`
