@@ -15,7 +15,9 @@
   <text x="544" y="308" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">Signature optional / default OFF.</text>
   <rect x="520" y="380" width="400" height="36" rx="8" fill="#2563EB" opacity="1"/><text x="720" y="403" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Clock in</text>
   <rect x="520" y="436" width="400" height="36" rx="8" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/><text x="720" y="459" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="middle">Clock out</text>
-  <text x="520" y="500" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="start">Visit note (optional)</text><rect x="520" y="508" width="400" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/><text x="534" y="534" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Arrived; routine completed</text>
+  <text x="520" y="508" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="start">Visit note (optional)</text>
+  <rect x="520" y="520" width="400" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="534" y="546" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" fill="#0F172A">Arrived; routine completed</text>
   <text x="720" y="640" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="400" fill="#64748B" text-anchor="middle">Preserve scheduled AND actual timestamps</text>
 
 </svg>
