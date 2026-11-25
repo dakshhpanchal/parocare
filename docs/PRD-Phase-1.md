@@ -8,6 +8,8 @@
 
 Frozen Founder requirements take precedence over any conflicting implementation convenience.
 
+**PDF download:** [docs/Parocare-Phase-1-PRD.pdf](./Parocare-Phase-1-PRD.pdf)
+
 ---
 
 ## 1. What the client wants (intent)
