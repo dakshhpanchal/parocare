@@ -1,5 +1,7 @@
 # Phase 1 UI — teammate handoff (editable Figma Design files)
 
+Full product requirements (client wants, architecture, repos, all screens): [`PRD-Phase-1.md`](./PRD-Phase-1.md).
+
 These are **real Figma Design files** with screens imported as **editable SVG vector layers** (not flat PNG dumps). Double-click a screen in Figma to select text, shapes, and groups.
 
 **Master file (all 35 screens, overlap fixes, normal layer names):**  
