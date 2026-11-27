@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">02 Visit selected — drawer + quick actions</title>
+  <desc id="desc">Selected visit with detail drawer and quick actions menu. No drag-and-drop.</desc>
+  <defs>
+    <style>
+      .font { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .t-primary { fill: #0F172A; }
+      .t-secondary { fill: #64748B; }
+      .t-on-primary { fill: #FFFFFF; }
+      .t-brand { fill: #2563EB; }
+      .t-error { fill: #DC2626; }
+    </style>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0F172A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="920" fill="#F8FAFC"/>
+  <rect x="0" y="0" width="1440" height="40" fill="#F1F5F9"/>
+  <text class="font t-primary" x="24" y="25" font-size="12" font-weight="500">Interaction: click visit → Selected. Drawer shows details. Ellipsis opens quick actions. No drag.</text>
+
+  <!-- Dimmed main hint -->
+  <rect x="0" y="40" width="248" height="880" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text class="font t-primary" x="24" y="76" font-size="18" font-weight="600">Parocare</text>
+  <rect x="16" y="156" width="216" height="40" rx="8" fill="#F1F5F9"/>
+  <text class="font t-brand" x="36" y="181" font-size="14" font-weight="500">Schedule</text>
+
+  <text class="font t-primary" x="276" y="88" font-size="24" font-weight="600">Weekly schedule</text>
+  <rect x="276" y="120" width="760" height="520" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+
+  <!-- Selected visit in grid -->
+  <g transform="translate(320,220)">
+    <rect width="160" height="56" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+    <rect x="0" y="8" width="4" height="40" rx="2" fill="#2563EB"/>
+    <text class="font t-primary" x="14" y="26" font-size="12" font-weight="600">Margaret Chen</text>
+    <text class="font t-secondary" x="14" y="42" font-size="11">Asha Patel · 09:00–11:00</text>
+  </g>
+  <text class="font t-brand" x="320" y="300" font-size="12" font-weight="500">← Selected VisitBlock</text>
+
+  <!-- Quick actions menu -->
+  <g filter="url(#shadow)" transform="translate(500,240)">
+    <rect width="220" height="252" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text class="font t-secondary" x="14" y="22" font-size="11" font-weight="500">QUICK ACTIONS</text>
+    <text class="font t-primary" x="14" y="52" font-size="13">Edit visit</text>
+    <text class="font t-primary" x="14" y="84" font-size="13">Reassign caregiver</text>
+    <text class="font t-primary" x="14" y="116" font-size="13">Convert to open shift</text>
+    <text class="font t-primary" x="14" y="148" font-size="13">Duplicate visit</text>
+    <text class="font t-primary" x="14" y="180" font-size="13">Record call-off…</text>
+    <line x1="12" y1="196" x2="208" y2="196" stroke="#E2E8F0"/>
+    <text class="font t-error" x="14" y="224" font-size="13">Cancel visit…</text>
+  </g>
+
+  <!-- Drawer -->
+  <g filter="url(#shadow)">
+    <rect x="1060" y="64" width="360" height="820" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text class="font t-primary" x="1084" y="104" font-size="18" font-weight="600">Visit details</text>
+    <text class="font t-secondary" x="1084" y="126" font-size="13">Mon 10 Nov · 09:00–11:00</text>
+    <rect x="1308" y="88" width="88" height="28" rx="6" fill="#0284C7"/>
+    <text class="font t-on-primary" x="1324" y="107" font-size="12" font-weight="500">Assigned</text>
+
+    <text class="font t-secondary" x="1084" y="176" font-size="12" font-weight="500">Client</text>
+    <text class="font t-primary" x="1084" y="196" font-size="14">Margaret Chen</text>
+    <text class="font t-secondary" x="1084" y="236" font-size="12" font-weight="500">Location</text>
+    <text class="font t-primary" x="1084" y="256" font-size="14">1412 Oak Street, Vancouver</text>
+    <text class="font t-secondary" x="1084" y="296" font-size="12" font-weight="500">Caregiver</text>
+    <text class="font t-primary" x="1084" y="316" font-size="14">Asha Patel (employee)</text>
+    <text class="font t-secondary" x="1084" y="356" font-size="12" font-weight="500">Service</text>
+    <text class="font t-primary" x="1084" y="376" font-size="14">Personal care · 2 hours</text>
+    <text class="font t-secondary" x="1084" y="416" font-size="12" font-weight="500">Series</text>
+    <text class="font t-primary" x="1084" y="436" font-size="14">Weekly Mon/Wed/Fri · this occurrence</text>
+    <text class="font t-secondary" x="1084" y="476" font-size="12" font-weight="500">Requirements</text>
+    <text class="font t-primary" x="1084" y="496" font-size="14">First aid current · No pet allergy</text>
+
+    <text class="font t-secondary" x="1084" y="548" font-size="12" font-weight="500">Primary actions</text>
+    <rect x="1084" y="564" width="120" height="36" rx="8" fill="#2563EB"/>
+    <text class="font t-on-primary" x="1110" y="587" font-size="13" font-weight="500">Edit visit</text>
+    <rect x="1216" y="564" width="112" height="36" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text class="font t-primary" x="1240" y="587" font-size="13" font-weight="500">Reassign</text>
+    <rect x="1084" y="612" width="120" height="36" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="1104" y="635" font-size="13" font-weight="500">Mark open</text>
+    <rect x="1216" y="612" width="160" height="36" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="1234" y="635" font-size="13" font-weight="500">Record call-off</text>
+
+    <rect x="1084" y="680" width="312" height="88" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="1098" y="706" font-size="12" font-weight="600">Series edit scope</text>
+    <text class="font t-secondary" x="1098" y="728" font-size="12">This occurrence · This and future · Entire series.</text>
+    <text class="font t-secondary" x="1098" y="746" font-size="12">Completed visits stay historical.</text>
+  </g>
+</svg>

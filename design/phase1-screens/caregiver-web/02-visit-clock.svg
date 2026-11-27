@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">Visit clock in/out</title>
+  <desc id="desc">Caregiver visit detail with clock controls</desc>
+  <rect x="0" y="0" width="1440" height="920" rx="0" fill="#F8FAFC" opacity="1"/>
+  
+  <rect x="0" y="0" width="1440" height="920" rx="0" fill="#F8FAFC" opacity="1"/>
+  <rect x="480" y="40" width="480" height="840" rx="24" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/>
+  <text x="720" y="100" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="600" fill="#0F172A" text-anchor="middle">Visit</text>
+  <text x="720" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="middle">Margaret Chen · Mon 10 · 09:00–11:00</text>
+  <rect x="520" y="180" width="400" height="160" rx="12" fill="#F1F5F9" opacity="1"/>
+  <text x="544" y="220" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start">Instructions</text>
+  <text x="544" y="252" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">Morning personal care. Key under mat.</text>
+  <text x="544" y="280" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">No GPS for contractors (OFF).</text>
+  <text x="544" y="308" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">Signature optional / default OFF.</text>
+  <rect x="520" y="380" width="400" height="36" rx="8" fill="#2563EB" opacity="1"/><text x="720" y="403" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Clock in</text>
+  <rect x="520" y="436" width="400" height="36" rx="8" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/><text x="720" y="459" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="middle">Clock out</text>
+  <text x="520" y="508" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="start">Visit note (optional)</text>
+  <rect x="520" y="520" width="400" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="534" y="546" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" fill="#0F172A">Arrived; routine completed</text>
+  <text x="720" y="640" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="400" fill="#64748B" text-anchor="middle">Preserve scheduled AND actual timestamps</text>
+
+</svg>

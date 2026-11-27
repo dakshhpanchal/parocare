@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">05 Publish week</title>
+  <desc id="desc">Publish confirmation with change summary and open-shift warning.</desc>
+  <defs>
+    <style>
+      .font { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .t-primary { fill: #0F172A; }
+      .t-secondary { fill: #64748B; }
+      .t-on-primary { fill: #FFFFFF; }
+      .t-warn { fill: #D97706; }
+    </style>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="20" flood-color="#0F172A" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="920" fill="#0F172A" opacity="0.45"/>
+
+  <g filter="url(#shadow)">
+    <rect x="440" y="180" width="560" height="560" rx="12" fill="#FFFFFF"/>
+
+    <text class="font t-primary" x="464" y="224" font-size="20" font-weight="600">Publish week</text>
+    <text class="font t-secondary" x="464" y="250" font-size="13">Caregivers are notified by email and in-app. Review the summary before publishing.</text>
+
+    <rect x="464" y="276" width="512" height="160" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="480" y="304" font-size="12" font-weight="600">Change summary</text>
+    <text class="font t-primary" x="480" y="332" font-size="13">• 18 visits ready · 2 open shifts remain</text>
+    <text class="font t-primary" x="480" y="356" font-size="13">• 3 new assignments · 1 reassignment · 1 cancelled</text>
+    <text class="font t-primary" x="480" y="380" font-size="13">• 0 hard-block conflicts remaining</text>
+    <text class="font t-primary" x="480" y="404" font-size="13">• Notifications: 12 caregivers</text>
+
+    <rect x="464" y="456" width="512" height="80" rx="8" fill="#F1F5F9"/>
+    <text class="font t-warn" x="480" y="484" font-size="12" font-weight="600">Open shifts after publish</text>
+    <text class="font t-secondary" x="480" y="508" font-size="12">2 open shifts stay visible in Coverage. Publishing does not mark them covered.</text>
+
+    <rect x="636" y="580" width="132" height="40" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="656" y="605" font-size="13" font-weight="500">Keep drafting</text>
+    <rect x="780" y="580" width="196" height="40" rx="8" fill="#2563EB"/>
+    <text class="font t-on-primary" x="810" y="605" font-size="13" font-weight="500">Publish and notify</text>
+
+    <text class="font t-secondary" x="464" y="660" font-size="12">Permission: scheduling.publication.publish</text>
+  </g>
+</svg>

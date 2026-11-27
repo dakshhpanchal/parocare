@@ -1,0 +1,14 @@
+{
+  "name": "parocare-scheduling-fig-builder",
+  "private": true,
+  "type": "module",
+  "description": "Build a local .fig archive from scheduling-flow PNG screens for Figma import",
+  "scripts": {
+    "build": "node build-fig.mjs"
+  },
+  "dependencies": {
+    "@mongodb-js/zstd": "^2.0.1",
+    "openfig-core": "^0.3.0",
+    "sharp": "^0.34.4"
+  }
+}

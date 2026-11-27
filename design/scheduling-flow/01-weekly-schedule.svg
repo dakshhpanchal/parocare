@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">01 Weekly schedule — click to edit</title>
+  <desc id="desc">Phase 1 coordinator weekly grid. Click visits to edit. No drag-and-drop.</desc>
+  <defs>
+    <style>
+      .font { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .t-primary { fill: #0F172A; }
+      .t-secondary { fill: #64748B; }
+      .t-on-primary { fill: #FFFFFF; }
+      .t-brand { fill: #2563EB; }
+      .t-warn { fill: #D97706; }
+      .t-error { fill: #DC2626; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1440" height="920" fill="#F8FAFC"/>
+
+  <!-- Dev annotation -->
+  <rect x="0" y="0" width="1440" height="40" fill="#F1F5F9"/>
+  <text class="font t-primary" x="24" y="25" font-size="12" font-weight="500">Phase 1: click a visit to open details + quick actions. Drag-and-drop deferred until Founder decision.</text>
+
+  <!-- Sidebar -->
+  <rect x="0" y="40" width="248" height="880" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text class="font t-primary" x="24" y="76" font-size="18" font-weight="600">Parocare</text>
+  <text class="font t-secondary" x="24" y="96" font-size="12">Pacific Home Care</text>
+
+  <!-- Nav items -->
+  <g class="font" font-size="14">
+    <text class="t-primary" x="36" y="140">Dashboard</text>
+    <rect x="16" y="156" width="216" height="40" rx="8" fill="#F1F5F9"/>
+    <text class="t-brand" x="36" y="181" font-weight="500">Schedule</text>
+    <text class="t-primary" x="36" y="226">Coverage</text>
+    <text class="t-primary" x="36" y="266">Clients</text>
+    <text class="t-primary" x="36" y="306">Caregivers</text>
+    <text class="t-primary" x="36" y="346">Timesheets</text>
+    <text class="t-primary" x="36" y="386">Billing</text>
+    <text class="t-primary" x="36" y="426">Incidents</text>
+    <text class="t-primary" x="36" y="466">Settings</text>
+  </g>
+
+  <!-- Main header -->
+  <text class="font t-primary" x="276" y="88" font-size="24" font-weight="600">Weekly schedule</text>
+  <text class="font t-secondary" x="276" y="112" font-size="14">Create visits, assign caregivers, and publish the week. Click a visit to edit — do not drag.</text>
+
+  <!-- Header actions -->
+  <rect x="1088" y="68" width="56" height="28" rx="6" fill="#F1F5F9"/>
+  <text class="font t-secondary" x="1098" y="87" font-size="12" font-weight="500">Draft</text>
+  <rect x="1156" y="64" width="100" height="36" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text class="font t-primary" x="1176" y="87" font-size="13" font-weight="500">New visit</text>
+  <rect x="1268" y="64" width="140" height="36" rx="8" fill="#2563EB"/>
+  <text class="font t-on-primary" x="1292" y="87" font-size="13" font-weight="500">Publish week</text>
+
+  <!-- Toolbar -->
+  <rect x="276" y="136" width="1132" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <rect x="288" y="146" width="96" height="32" rx="6" fill="#2563EB"/>
+  <text class="font t-on-primary" x="304" y="167" font-size="13" font-weight="500">Client view</text>
+  <rect x="392" y="146" width="118" height="32" rx="6" fill="#F1F5F9"/>
+  <text class="font t-primary" x="408" y="167" font-size="13" font-weight="500">Caregiver view</text>
+  <rect x="518" y="146" width="96" height="32" rx="6" fill="#F1F5F9"/>
+  <text class="font t-primary" x="534" y="167" font-size="13" font-weight="500">Open shifts</text>
+  <rect x="622" y="146" width="88" height="32" rx="6" fill="#F1F5F9"/>
+  <text class="font t-primary" x="640" y="167" font-size="13" font-weight="500">Problems</text>
+  <text class="font t-primary" x="920" y="167" font-size="13" font-weight="500">Mon 10 Nov – Sun 16 Nov 2026</text>
+
+  <!-- Grid card -->
+  <rect x="276" y="204" width="1132" height="640" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+
+  <!-- Day headers -->
+  <rect x="276" y="204" width="72" height="48" fill="#F1F5F9"/>
+  <text class="font t-secondary" x="296" y="233" font-size="12" font-weight="500">Time</text>
+  <!-- 7 days -->
+  <g class="font" font-size="12" font-weight="600">
+    <rect x="348" y="204" width="151" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="392" y="233">Mon 10</text>
+    <rect x="499" y="204" width="151" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="545" y="233">Tue 11</text>
+    <rect x="650" y="204" width="151" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="694" y="233">Wed 12</text>
+    <rect x="801" y="204" width="151" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="847" y="233">Thu 13</text>
+    <rect x="952" y="204" width="151" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="1000" y="233">Fri 14</text>
+    <rect x="1103" y="204" width="151" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="1149" y="233">Sat 15</text>
+    <rect x="1254" y="204" width="154" height="48" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <text class="t-primary" x="1302" y="233">Sun 16</text>
+  </g>
+
+  <!-- Time rows -->
+  <g class="font" font-size="12" font-weight="500">
+    <text class="t-secondary" x="292" y="300">08:00</text>
+    <text class="t-secondary" x="292" y="380">09:00</text>
+    <text class="t-secondary" x="292" y="460">10:00</text>
+    <text class="t-secondary" x="292" y="540">11:00</text>
+    <text class="t-secondary" x="292" y="620">13:00</text>
+  </g>
+
+  <!-- Grid lines -->
+  <g stroke="#E2E8F0" stroke-width="1" fill="none">
+    <line x1="348" y1="252" x2="1408" y2="252"/>
+    <line x1="348" y1="332" x2="1408" y2="332"/>
+    <line x1="348" y1="412" x2="1408" y2="412"/>
+    <line x1="348" y1="492" x2="1408" y2="492"/>
+    <line x1="348" y1="572" x2="1408" y2="572"/>
+    <line x1="348" y1="652" x2="1408" y2="652"/>
+    <line x1="348" y1="252" x2="348" y2="844"/>
+    <line x1="499" y1="252" x2="499" y2="844"/>
+    <line x1="650" y1="252" x2="650" y2="844"/>
+    <line x1="801" y1="252" x2="801" y2="844"/>
+    <line x1="952" y1="252" x2="952" y2="844"/>
+    <line x1="1103" y1="252" x2="1103" y2="844"/>
+    <line x1="1254" y1="252" x2="1254" y2="844"/>
+  </g>
+
+  <!-- Visit blocks helper macros as groups -->
+  <!-- Mon 09:00 Assigned -->
+  <g transform="translate(356,348)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#2563EB"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Margaret Chen</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Asha Patel · 09:00–11:00</text>
+  </g>
+  <!-- Wed 09:00 Open -->
+  <g transform="translate(658,348)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#D97706"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Open shift</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Needs assignment</text>
+  </g>
+  <!-- Thu 09:00 Assigned -->
+  <g transform="translate(809,348)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#2563EB"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">James Wong</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Priya Shah · 09:00–11:00</text>
+  </g>
+  <!-- Tue 10:00 Problem -->
+  <g transform="translate(507,428)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#DC2626"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Credential gap</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Blocked · 10:00–12:00</text>
+  </g>
+  <!-- Fri 10:00 Assigned -->
+  <g transform="translate(960,428)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#2563EB"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Helen Brooks</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Asha Patel · 10:00–12:00</text>
+  </g>
+  <!-- Mon 13:00 Open -->
+  <g transform="translate(356,588)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#D97706"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Open shift</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">13:00–15:00</text>
+  </g>
+  <!-- Wed 13:00 Assigned -->
+  <g transform="translate(658,588)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#2563EB"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Margaret Chen</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Noah Kim · 13:00–15:00</text>
+  </g>
+  <!-- Sat 13:00 Assigned -->
+  <g transform="translate(1111,588)">
+    <rect width="136" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="0" y="6" width="4" height="40" rx="2" fill="#2563EB"/>
+    <text class="font t-primary" x="12" y="24" font-size="12" font-weight="600">Elena Rossi</text>
+    <text class="font t-secondary" x="12" y="40" font-size="11">Priya Shah · 13:00–15:00</text>
+  </g>
+
+  <!-- Legend -->
+  <text class="font t-secondary" x="276" y="880" font-size="12">Legend: Blue = assigned · Amber = open · Red = problem · Click visit = drawer + quick actions (no drag)</text>
+</svg>

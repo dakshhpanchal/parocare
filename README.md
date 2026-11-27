@@ -34,6 +34,10 @@ npm run build
 
 Copy `.env.example` to `.env.local` inside an app when you need API URLs.
 
+## Product requirements
+
+Phase 1 PRD (client intent, designs, architecture, repo decisions): [docs/PRD-Phase-1.md](./docs/PRD-Phase-1.md).
+
 ## Consistency
 
 Read [AGENTS.md](./AGENTS.md) before adding screens or permission strings. New feature work follows `src/features/<module>/<submodule>/` and reuses the shared packages above.
