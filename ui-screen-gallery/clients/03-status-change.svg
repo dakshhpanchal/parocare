@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">Client status change</title>
+  <desc id="desc">Preview impacted future visits before status change</desc>
+  <rect x="0" y="0" width="1440" height="920" rx="0" fill="#F8FAFC" opacity="1"/>
+  <rect x="0" y="0" width="1440" height="920" rx="0" fill="#0F172A" opacity="0.45"/>
+  <rect x="0" y="0" width="1440" height="40" rx="0" fill="#F1F5F9" opacity="1"/><text x="24" y="25" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500" fill="#0F172A" text-anchor="start">clients.records.changeStatus · Do not erase past visits</text>
+  <rect x="440" y="80" width="560" height="760" rx="12" fill="#FFFFFF" opacity="1"/>
+  <text x="464" y="124" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="600" fill="#0F172A" text-anchor="start">Change client status</text>
+  <text x="464" y="148" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">Margaret Chen · Active → Hospitalized</text>
+  
+      <text x="464" y="180" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="start">New status</text><rect x="464" y="188" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/><text x="478" y="214" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Hospitalized</text>
+      <text x="464" y="280" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="start">Reason</text><rect x="464" y="288" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/><text x="478" y="314" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Admitted to VGH · expected 5 days</text>
+      <rect x="464" y="380" width="512" height="220" rx="8" fill="#F1F5F9" opacity="1"/>
+      <text x="480" y="412" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#0F172A" text-anchor="start">Impacted future visits (4)</text>
+      <text x="480" y="444" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="start">• Mon 10 Nov 09:00 — flag for handling</text>
+      <text x="480" y="472" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="start">• Wed 12 Nov 09:00 — flag for handling</text>
+      <text x="480" y="500" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="start">• Fri 14 Nov 09:00 — flag for handling</text>
+      <text x="480" y="528" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">Past visits remain historical.</text>
+      <text x="480" y="560" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start">No silent cancel without authorization.</text>
+    
+  <rect x="700" y="760" width="100" height="36" rx="8" fill="#F1F5F9" opacity="1"/><text x="750" y="783" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#0F172A" text-anchor="middle">Cancel</text><rect x="820" y="760" width="156" height="36" rx="8" fill="#2563EB" opacity="1"/><text x="898" y="783" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Confirm status</text>
+</svg>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parocare Phase 1 — UI screens</title>
+    <style>
+      body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+      header, nav { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 16px 24px; }
+      h1 { margin: 0 0 6px; font-size: 22px; }
+      p { margin: 0; color: #64748b; font-size: 14px; }
+      nav { display: flex; flex-wrap: wrap; gap: 8px; }
+      button { border: 0; background: #f1f5f9; border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; }
+      button.active, button:hover { background: #2563eb; color: #fff; }
+      main { padding: 24px; }
+      .frame { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: auto; }
+      img { display: block; width: 1440px; height: auto; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Phase 1 UI screens</h1>
+      <p>All modules from the PRD journey map. Scheduling is click-to-edit (no drag-and-drop).</p>
+      <p style="margin-top:8px"><a href="download/Parocare-Phase1-UI-screens.fig">Download .fig for Figma import</a></p>
+    </header>
+    <nav id="nav"></nav>
+    <main><div class="frame"><img id="preview" alt="screen" width="1440" height="920" /></div></main>
+    <script type="module">
+      const screens = [
+        'auth/01-login.svg','auth/02-accept-invite.svg','auth/03-notifications-inbox.svg',
+        'dashboard/01-ops-home.svg',
+        'clients/01-client-list.svg','clients/02-client-detail.svg','clients/03-status-change.svg',
+        'caregivers/01-caregiver-list.svg','caregivers/02-caregiver-detail.svg','caregivers/03-time-off-inbox.svg',
+        'scheduling/01-weekly-schedule.svg','scheduling/02-visit-drawer-quick-actions.svg','scheduling/03-edit-visit-dialog.svg','scheduling/04-constraint-conflict.svg','scheduling/05-publish-week.svg',
+        'coverage/01-coverage-queue.svg','coverage/02-suggestions-and-offers.svg',
+        'caregiver-web/01-my-schedule.svg','caregiver-web/02-visit-clock.svg',
+        'verification/01-exception-queue.svg','verification/02-clock-correction.svg',
+        'incidents/01-incident-list.svg','incidents/02-incident-detail.svg',
+        'timesheets/01-periods.svg','timesheets/02-period-detail.svg',
+        'billing/01-agreements.svg','billing/02-invoice-drafts.svg',
+        'reporting/01-basic-reports.svg',
+        'identity/01-staff-list.svg','identity/02-invite-staff.svg','identity/03-grants.svg',
+        'agency/01-settings.svg',
+        'admin/01-agency-directory.svg','admin/02-agency-detail.svg','admin/03-support-session.svg',
+      ];
+      const nav = document.getElementById('nav');
+      const preview = document.getElementById('preview');
+      screens.forEach((src, i) => {
+        const b = document.createElement('button');
+        b.textContent = src.replace('.svg','');
+        b.onclick = () => {
+          [...nav.children].forEach((c) => c.classList.remove('active'));
+          b.classList.add('active');
+          preview.src = src;
+          preview.alt = src;
+        };
+        nav.appendChild(b);
+        if (i === 0) b.click();
+      });
+    </script>
+  </body>
+</html>
