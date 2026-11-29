@@ -1,0 +1,145 @@
+import { randomUUID } from 'node:crypto';
+
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import {
+  hasZodFastifySchemaValidationErrors,
+  isResponseSerializationError,
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
+import { MAX_BODY_BYTES, REQUEST_ID_PATTERN } from './config/constants.js';
+import type { Env } from './config/env.js';
+import { AuthenticationError, DomainError } from './shared/errors/domain-error.js';
+import type { Principal } from './shared/http/actor.js';
+import { failure } from './shared/http/response.js';
+import { registerHealthRoutes } from './modules/health/health.routes.js';
+import type { UserController } from './modules/users/presentation/user.controller.js';
+import { registerUserRoutes } from './modules/users/presentation/user.routes.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    actor: Principal | null;
+  }
+}
+
+const PUBLIC_PATHS = new Set(['/health', '/ready']);
+
+export type AppDependencies = {
+  nodeEnv: Env['NODE_ENV'];
+  logLevel: Env['LOG_LEVEL'];
+  corsOrigins: readonly string[];
+  rateLimitMax: number;
+  trustProxy: boolean;
+  users: UserController;
+  verifyToken: (token: string) => Promise<Principal>;
+  checkDatabase: () => Promise<boolean>;
+};
+
+function requestPath(url: string): string {
+  return url.split('?')[0] ?? '/';
+}
+
+function validationMessage(error: { validation: ReadonlyArray<{ message?: string }> }): string {
+  const details = error.validation
+    .map((issue) => issue.message)
+    .filter((message): message is string => typeof message === 'string' && message.length > 0);
+  return details.length > 0 ? details.join('; ') : 'Request validation failed';
+}
+
+export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
+  const app = Fastify({
+    bodyLimit: MAX_BODY_BYTES,
+    trustProxy: deps.trustProxy,
+    logger:
+      deps.nodeEnv === 'test'
+        ? false
+        : {
+            level: deps.logLevel,
+            redact: {
+              paths: ['req.headers.authorization', 'req.body.password', 'password', 'passwordHash'],
+              censor: '[redacted]',
+            },
+          },
+    genReqId: (request) => {
+      const header = request.headers['x-request-id'];
+      if (typeof header === 'string' && REQUEST_ID_PATTERN.test(header)) {
+        return header;
+      }
+      return randomUUID();
+    },
+  });
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.decorateRequest('actor', null);
+
+  await app.register(cors, {
+    origin: deps.corsOrigins.length > 0 ? [...deps.corsOrigins] : false,
+  });
+  await app.register(helmet);
+  await app.register(rateLimit, {
+    max: deps.rateLimitMax,
+    timeWindow: '1 minute',
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return reply
+        .status(422)
+        .send(failure(request.id, 'VALIDATION_ERROR', validationMessage(error)));
+    }
+    if (isResponseSerializationError(error)) {
+      request.log.error({ err: error }, 'response serialization failed');
+      return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
+    }
+    if (error instanceof DomainError) {
+      if (error.statusCode >= 500) {
+        request.log.error({ err: error, code: error.code }, error.message);
+      } else {
+        request.log.info({ code: error.code }, error.message);
+      }
+      return reply.status(error.statusCode).send(failure(request.id, error.code, error.message));
+    }
+    const statusCode =
+      typeof error === 'object' &&
+      error !== null &&
+      'statusCode' in error &&
+      typeof error.statusCode === 'number'
+        ? error.statusCode
+        : 500;
+    if (statusCode >= 400 && statusCode < 500) {
+      const code = statusCode === 429 ? 'RATE_LIMITED' : 'REQUEST_REJECTED';
+      const message = statusCode === 429 ? 'Too many requests' : 'Request could not be processed';
+      return reply.status(statusCode).send(failure(request.id, code, message));
+    }
+    request.log.error({ err: error }, 'unhandled error');
+    return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    return reply.status(404).send(failure(request.id, 'NOT_FOUND', 'Route not found'));
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('x-request-id', request.id);
+    if (request.method === 'OPTIONS' || PUBLIC_PATHS.has(requestPath(request.url))) {
+      return;
+    }
+    const header = request.headers.authorization;
+    if (typeof header !== 'string' || !header.startsWith('Bearer ')) {
+      throw new AuthenticationError('Invalid or missing credentials');
+    }
+    const token = header.slice('Bearer '.length).trim();
+    if (token.length === 0) {
+      throw new AuthenticationError('Invalid or missing credentials');
+    }
+    request.actor = await deps.verifyToken(token);
+  });
+
+  registerHealthRoutes(app, deps.checkDatabase);
+  registerUserRoutes(app, deps.users);
+  return app;
+}

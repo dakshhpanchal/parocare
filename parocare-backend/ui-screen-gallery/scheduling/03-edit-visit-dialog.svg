@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">03 Create / edit visit</title>
+  <desc id="desc">Modal dialog to create or edit a visit with series scope options.</desc>
+  <defs>
+    <style>
+      .font { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .t-primary { fill: #0F172A; }
+      .t-secondary { fill: #64748B; }
+      .t-on-primary { fill: #FFFFFF; }
+    </style>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="20" flood-color="#0F172A" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+
+  <!-- Dimmed backdrop -->
+  <rect width="1440" height="920" fill="#0F172A" opacity="0.45"/>
+
+  <!-- Dialog -->
+  <g filter="url(#shadow)">
+    <rect x="440" y="80" width="560" height="760" rx="12" fill="#FFFFFF"/>
+
+    <text class="font t-primary" x="464" y="124" font-size="20" font-weight="600">Edit visit</text>
+    <text class="font t-secondary" x="464" y="148" font-size="13">Change times, client, location, or assignment. Constraints run on save.</text>
+
+    <!-- Fields -->
+    <g class="font">
+      <text class="t-primary" x="464" y="192" font-size="13" font-weight="500">Client</text>
+      <rect x="464" y="200" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="480" y="226" font-size="14">Margaret Chen</text>
+      <text class="t-secondary" x="940" y="226" font-size="14">▾</text>
+
+      <text class="t-primary" x="464" y="272" font-size="13" font-weight="500">Service location</text>
+      <rect x="464" y="280" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="480" y="306" font-size="14">1412 Oak Street, Vancouver</text>
+      <text class="t-secondary" x="940" y="306" font-size="14">▾</text>
+
+      <text class="t-primary" x="464" y="352" font-size="13" font-weight="500">Start time</text>
+      <rect x="464" y="360" width="244" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="480" y="386" font-size="14">09:00</text>
+
+      <text class="t-primary" x="732" y="352" font-size="13" font-weight="500">End time</text>
+      <rect x="732" y="360" width="244" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="748" y="386" font-size="14">11:00</text>
+
+      <text class="t-primary" x="464" y="432" font-size="13" font-weight="500">Assignment type</text>
+      <rect x="464" y="440" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="480" y="466" font-size="14">Employee assignment</text>
+      <text class="t-secondary" x="940" y="466" font-size="14">▾</text>
+
+      <text class="t-primary" x="464" y="512" font-size="13" font-weight="500">Caregiver or leave open</text>
+      <rect x="464" y="520" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="480" y="546" font-size="14">Asha Patel</text>
+      <text class="t-secondary" x="940" y="546" font-size="14">▾</text>
+
+      <text class="t-primary" x="464" y="592" font-size="13" font-weight="500">Apply changes to</text>
+      <rect x="464" y="600" width="512" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+      <text class="t-primary" x="480" y="626" font-size="14">This occurrence</text>
+      <text class="t-secondary" x="940" y="626" font-size="14">▾</text>
+    </g>
+
+    <rect x="464" y="660" width="512" height="72" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="478" y="686" font-size="12" font-weight="600">Apply to options</text>
+    <text class="font t-secondary" x="478" y="708" font-size="12">This occurrence · This and future · Entire series. Completed visits are never rewritten.</text>
+
+    <rect x="700" y="760" width="88" height="40" rx="8" fill="#F1F5F9"/>
+    <text class="font t-primary" x="722" y="785" font-size="13" font-weight="500">Cancel</text>
+    <rect x="800" y="760" width="176" height="40" rx="8" fill="#2563EB"/>
+    <text class="font t-on-primary" x="848" y="785" font-size="13" font-weight="500">Save visit</text>
+  </g>
+</svg>

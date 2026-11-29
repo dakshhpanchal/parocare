@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">Permission grants</title>
+  <desc id="desc">Role and permission editing for a staff member</desc>
+  <rect x="0" y="0" width="1440" height="920" rx="0" fill="#F8FAFC" opacity="1"/>
+  <rect x="0" y="0" width="1440" height="40" rx="0" fill="#F1F5F9" opacity="1"/><text x="24" y="25" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500" fill="#0F172A" text-anchor="start">identity.grants.read/update · Cannot strip last owner</text>
+<rect x="0" y="40" width="248" height="880" rx="0" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/><text x="24" y="76" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="600" fill="#0F172A" text-anchor="start">Parocare</text><text x="24" y="96" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Pacific Home Care</text><text x="36" y="140" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Dashboard</text><text x="36" y="180" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Schedule</text><text x="36" y="220" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Coverage</text><text x="36" y="260" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Clients</text><text x="36" y="300" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Caregivers</text><text x="36" y="340" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Timesheets</text><text x="36" y="380" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Billing</text><text x="36" y="420" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Incidents</text><rect x="16" y="436" width="216" height="40" rx="8" fill="#F1F5F9" opacity="1"/><text x="36" y="460" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#2563EB" text-anchor="start">Staff</text><text x="36" y="500" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Settings</text>
+<text x="276" y="88" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="24" font-weight="600" fill="#0F172A" text-anchor="start">Jordan Lee · Grants</text><text x="276" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">Permission strings are module.submodule.action</text><rect x="1260" y="68" width="140" height="36" rx="8" fill="#2563EB" opacity="1"/><text x="1330" y="91" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Save grants</text>
+
+      <rect x="276" y="140" width="1132" height="640" rx="12" fill="#FFFFFF" stroke="#E2E8F0" opacity="1"/>
+      
+        <text x="320" y="200" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="start">scheduling.*</text>
+        <rect x="1280" y="180" width="52" height="28" rx="14" fill="#2563EB" opacity="1"/>
+        <rect x="1312" y="184" width="20" height="20" rx="10" fill="#FFFFFF" opacity="1"/>
+      
+        <text x="320" y="270" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="start">coverage.*</text>
+        <rect x="1280" y="250" width="52" height="28" rx="14" fill="#2563EB" opacity="1"/>
+        <rect x="1312" y="254" width="20" height="20" rx="10" fill="#FFFFFF" opacity="1"/>
+      
+        <text x="320" y="340" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="start">clients.records.read/update</text>
+        <rect x="1280" y="320" width="52" height="28" rx="14" fill="#2563EB" opacity="1"/>
+        <rect x="1312" y="324" width="20" height="20" rx="10" fill="#FFFFFF" opacity="1"/>
+      
+        <text x="320" y="410" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="start">caregivers.timeOff.approve</text>
+        <rect x="1280" y="390" width="52" height="28" rx="14" fill="#2563EB" opacity="1"/>
+        <rect x="1312" y="394" width="20" height="20" rx="10" fill="#FFFFFF" opacity="1"/>
+      
+        <text x="320" y="480" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="start">billing.drafts.*</text>
+        <rect x="1280" y="460" width="52" height="28" rx="14" fill="#F1F5F9" opacity="1"/>
+        <rect x="1288" y="464" width="20" height="20" rx="10" fill="#FFFFFF" opacity="1"/>
+      
+        <text x="320" y="550" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="start">identity.grants.update</text>
+        <rect x="1280" y="530" width="52" height="28" rx="14" fill="#F1F5F9" opacity="1"/>
+        <rect x="1288" y="534" width="20" height="20" rx="10" fill="#FFFFFF" opacity="1"/>
+      
+    
+</svg>

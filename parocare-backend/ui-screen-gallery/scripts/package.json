@@ -1,0 +1,16 @@
+{
+  "name": "parocare-phase1-screen-builder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate-svgs.mjs",
+    "rasterize": "node rasterize.mjs",
+    "build": "node build-fig.mjs",
+    "all": "npm run generate && npm run rasterize && npm run build"
+  },
+  "dependencies": {
+    "@mongodb-js/zstd": "^2.0.1",
+    "openfig-core": "^0.3.0",
+    "sharp": "^0.34.4"
+  }
+}
