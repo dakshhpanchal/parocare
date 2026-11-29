@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const RASTERS = join(ROOT, 'rasters');
-const ARTIFACTS = '/opt/cursor/artifacts/phase1-screens';
+const ARTIFACTS = process.env.PAROCARE_ARTIFACTS_DIR || '';
 const OUT_DIR = join(ROOT, 'fig');
 const OUT_FILE = join(OUT_DIR, 'Parocare-Phase1-UI-screens.fig');
 
@@ -69,7 +69,7 @@ async function imageEntry(pngPath) {
 }
 
 function collectPngs() {
-  const dirs = [RASTERS, ARTIFACTS];
+  const dirs = [RASTERS, ...(ARTIFACTS ? [ARTIFACTS] : [])];
   const found = new Map();
   for (const dir of dirs) {
     if (!existsSync(dir)) continue;
@@ -77,12 +77,6 @@ function collectPngs() {
       if (!name.endsWith('.png')) continue;
       // prefer first occurrence; ARTIFACTS second so local rasters win if both
       if (!found.has(name)) found.set(name, join(dir, name));
-    }
-  }
-  // Prefer ARTIFACTS listing if rasters empty: re-scan artifacts into map if needed
-  if (found.size === 0 && existsSync(ARTIFACTS)) {
-    for (const name of readdirSync(ARTIFACTS)) {
-      if (name.endsWith('.png')) found.set(name, join(ARTIFACTS, name));
     }
   }
   return [...found.entries()]

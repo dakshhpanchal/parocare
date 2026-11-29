@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RASTERS = join(ROOT, 'rasters');
-const ARTIFACTS = '/opt/cursor/artifacts/phase1-screens';
+const ARTIFACTS = process.env.PAROCARE_ARTIFACTS_DIR || '';
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -21,7 +21,7 @@ function walk(dir, out = []) {
 }
 
 mkdirSync(RASTERS, { recursive: true });
-mkdirSync(ARTIFACTS, { recursive: true });
+if (ARTIFACTS) mkdirSync(ARTIFACTS, { recursive: true });
 
 const svgs = walk(ROOT);
 const py = `
@@ -36,14 +36,15 @@ except ImportError:
 
 root = Path(${JSON.stringify(ROOT)})
 rasters = Path(${JSON.stringify(RASTERS)})
-artifacts = Path(${JSON.stringify(ARTIFACTS)})
+artifacts = Path(${JSON.stringify(ARTIFACTS)}) if ${JSON.stringify(ARTIFACTS)} else None
 paths = ${JSON.stringify(svgs)}
 for p in paths:
     src = Path(p)
     # flat name: module__filename.png
     rel = src.relative_to(root)
     flat = '__'.join(rel.with_suffix('.png').parts)
-    for dest in (rasters / flat, artifacts / flat):
+    targets = [rasters / flat] + ([artifacts / flat] if artifacts else [])
+    for dest in targets:
         cairosvg.svg2png(url=str(src), write_to=str(dest), output_width=1440)
         print(dest)
 `;

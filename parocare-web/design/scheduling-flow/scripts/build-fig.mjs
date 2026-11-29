@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
-const ARTIFACTS = '/opt/cursor/artifacts/scheduling-svg';
+const ARTIFACTS = process.env.PAROCARE_ARTIFACTS_DIR || join(ROOT, 'rasters');
 const OUT_DIR = join(ROOT, 'fig');
 const OUT_FILE = join(OUT_DIR, 'Parocare-Phase1-Scheduling-flow.fig');
 
