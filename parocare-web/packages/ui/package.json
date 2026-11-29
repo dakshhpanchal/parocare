@@ -1,0 +1,19 @@
+{
+  "name": "@parocare/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./globals.css": "./src/styles/globals.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "cn": "^0.5.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

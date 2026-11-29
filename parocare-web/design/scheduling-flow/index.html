@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parocare Phase 1 — Scheduling flow (SVG)</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --primary: #2563eb;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        padding: 24px 32px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+      }
+      h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; }
+      p { margin: 0; color: var(--muted); font-size: 14px; max-width: 72ch; }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 16px 32px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+      }
+      a.tab {
+        text-decoration: none;
+        color: var(--text);
+        background: #f1f5f9;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      a.tab.active, a.tab:hover { background: var(--primary); color: #fff; }
+      main { padding: 24px 32px 48px; }
+      .frame {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: auto;
+        max-width: 100%;
+      }
+      object, img { display: block; width: 1440px; max-width: none; height: auto; }
+      .note {
+        margin-top: 16px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      code { font-size: 12px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Scheduling flow — SVG handoff</h1>
+      <p>
+        Phase 1 interaction: click-to-edit + quick actions. No drag-and-drop until Founder decision.
+        Tokens follow DESIGN_SYSTEM.md. Open any SVG in a browser, Figma (Place image / SVG import), or keep as source of truth offline.
+      </p>
+    </header>
+    <nav>
+      <a class="tab active" href="#01" data-src="01-weekly-schedule.svg">01 Weekly schedule</a>
+      <a class="tab" href="#02" data-src="02-visit-drawer-quick-actions.svg">02 Drawer + quick actions</a>
+      <a class="tab" href="#03" data-src="03-edit-visit-dialog.svg">03 Edit visit</a>
+      <a class="tab" href="#04" data-src="04-constraint-conflict.svg">04 Constraint conflict</a>
+      <a class="tab" href="#05" data-src="05-publish-week.svg">05 Publish week</a>
+    </nav>
+    <main>
+      <div class="frame">
+        <img id="preview" src="01-weekly-schedule.svg" alt="Scheduling screen preview" width="1440" height="920" />
+      </div>
+      <p class="note">
+        Files live in <code>design/scheduling-flow/</code>.
+        Import into Figma: File → Place image, or drag the SVG onto the canvas.
+      </p>
+    </main>
+    <script>
+      const preview = document.getElementById('preview');
+      const tabs = [...document.querySelectorAll('a.tab')];
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+          e.preventDefault();
+          tabs.forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          preview.src = tab.dataset.src;
+          preview.alt = tab.textContent.trim();
+          history.replaceState(null, '', tab.getAttribute('href'));
+        });
+      });
+      const hash = location.hash.replace('#', '');
+      if (hash) {
+        const match = tabs.find((t) => t.getAttribute('href') === '#' + hash);
+        if (match) match.click();
+      }
+    </script>
+  </body>
+</html>
