@@ -33,8 +33,10 @@ packages/permissions  module.submodule.action catalog, useCan, Can
 ## State
 
 - Zustand (`packages/auth`) holds the session: token, actorId, tenantId, permissions, plus draft UI state when needed.
+- Each app creates its store in `src/lib/session.ts` and passes it to `SessionProvider`. Packages read the session through that provider, never through a shared singleton.
 - Agency app storage key: `parocare.web.session`. Admin portal key: `parocare.admin.session`.
-- TanStack Query holds server data (lists, visit cache, mutations). Query hooks are not part of this skeleton; add them under the submodule `api/` folder when building a screen.
+- TanStack Query holds server data (lists, visit cache, mutations). Query hooks live in the submodule `api/` folder. Include the tenant in query keys.
+- Request and response types come from `packages/api/src/generated`, created by `npm run api:types` from `parocare-backend/openapi.json`. Do not edit or duplicate them.
 - Do not put users, visits, or invoices in Zustand.
 
 ## Styling
@@ -42,7 +44,8 @@ packages/permissions  module.submodule.action catalog, useCan, Can
 - Do not use React `style={{}}` attributes.
 - Tailwind utility classes live on components in `packages/ui` or in feature components.
 - Variants use `class-variance-authority` when a component has more than one visual state.
-- Theme values (color, radius, type) live in `packages/ui/src/styles/globals.css`.
+- Theme values (color, radius, type) live in `packages/ui/src/styles/globals.css`. Use token names, never raw colors.
+- Reuse the shared components for pages: `AppShell`, `PageHeader`, `DataTable`, `Dialog`, `Drawer`, `StatusBadge`, and the loading, empty, error and no-access states.
 - Prefer named components over long utility strings in page JSX.
 
 ## Dependency direction
@@ -78,6 +81,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run test:e2e   # needs the backend database running
 ```
 
 Leave both apps' `dev` servers stopped after a build unless the task asks you to demo UI.

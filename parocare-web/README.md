@@ -2,7 +2,9 @@
 
 Frontend workspace for Parocare: the agency product and the Parocare admin portal.
 
-This repository is a skeleton. It holds the monorepo layout, shared packages, permission catalog, and coding rules in [AGENTS.md](./AGENTS.md). Product screens are added later.
+It holds the app shell, shared components and packages, the permission catalog, and the coding rules in [AGENTS.md](./AGENTS.md). Product screens are added subphase by subphase.
+
+In development, `/dev/preview` in each app exercises the shell and API client. It returns 404 in production.
 
 ## Apps
 
@@ -30,6 +32,8 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run test:e2e   # starts the API and both apps; needs the database running
+npm run api:types  # after the backend's openapi.json changes
 ```
 
 Copy `.env.example` to `.env.local` inside an app when you need API URLs.

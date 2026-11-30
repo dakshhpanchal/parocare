@@ -1,7 +1,13 @@
-export { useSession } from './hooks/use-session.js';
+export { useSession } from './hooks/use-session';
+export {
+  SessionProvider,
+  useSessionHydrated,
+  useSessionStore,
+  useSessionStoreApi,
+} from './session-context';
 export {
   createSessionStore,
-  useSessionStore,
   type SessionState,
   type SessionStorageKey,
-} from './session-store.js';
+  type SessionStore,
+} from './session-store';

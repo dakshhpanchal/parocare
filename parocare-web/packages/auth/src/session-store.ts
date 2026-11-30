@@ -57,6 +57,8 @@ export function createSessionStore(storageKey: SessionStorageKey) {
       }),
       {
         name: storageKey,
+        // SessionProvider rehydrates after mount.
+        skipHydration: true,
         storage: createJSONStorage(browserStorage),
         partialize: (state) => ({
           token: state.token,
@@ -69,5 +71,4 @@ export function createSessionStore(storageKey: SessionStorageKey) {
   );
 }
 
-/** Default agency-app session. Admin apps should call createSessionStore with the admin key. */
-export const useSessionStore = createSessionStore('parocare.web.session');
+export type SessionStore = ReturnType<typeof createSessionStore>;

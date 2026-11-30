@@ -17,3 +17,5 @@ npm-debug.log*
 # Generated screen rasters (rebuild via design/phase1-screens/scripts)
 design/**/rasters/
 design/**/scripts/node_modules/
+test-results/
+playwright-report/

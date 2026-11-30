@@ -14,6 +14,8 @@ export default tseslint.config(
       '**/prettier.config.js',
       '**/next-env.d.ts',
       'design/**',
+      'test-results/**',
+      'playwright-report/**',
     ],
   },
   eslint.configs.recommended,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useSessionStore } from '../session-store.js';
+import { useSessionStore } from '../session-context';
 
 export function useSession() {
   const token = useSessionStore((state) => state.token);
