@@ -1,6 +1,6 @@
 # Paro Care backend
 
-This repository is the paro-care backend: a production TypeScript API on PostgreSQL. Fastify handles HTTP. Drizzle is the query builder. One User module shows the full path from controller to database.
+This repository is the paro-care backend: a production TypeScript API on PostgreSQL. Fastify handles HTTP. Drizzle is the query builder. The identity module shows the full path from route to database.
 
 ## Layouts
 
@@ -27,7 +27,7 @@ src/
   server.ts                      process entrypoint
   config/                        environment and limits
   database/                      pool, SQL migrations, postgres errors
-  modules/users/
+  modules/identity/
     domain/                      entity and repository port
     application/                 use cases
     infrastructure/              table, DAO, mapper, repository adapter
@@ -44,27 +44,34 @@ Dependency rule: presentation depends on application, application depends on dom
 | Zod 4       | Create, Update, and Read schemas at the controller edge |
 | Drizzle     | typed table schema and queries                          |
 | postgres.js | PostgreSQL pool                                         |
-| jose        | access-token verify and dev-token sign                  |
+| jose        | access-token sign and verify                  |
 | bcryptjs    | password hash behind `PasswordHasher`                   |
 | Pino        | service logs, plus Fastify request logs                 |
 | Vitest      | unit tests and in-process Postgres tests                |
 | PGlite      | Postgres used by the DAO test, no Docker required       |
 
-## Rules this slice enforces
+## Rules every module follows
 
-- `tenant_id` comes from the JWT. Request bodies cannot set it.
-- Every user query filters `tenant_id` and `deleted_at is null`.
+- `tenant_id` comes from the signed-in account. Request bodies cannot set it.
+- Tenant queries filter `tenant_id` and `deleted_at is null`.
 - Audit columns: `created_at`, `updated_at`, `created_by`, `updated_by`, `deleted_at`, `deleted_by`, `version`.
 - Updates put `version` in the `WHERE` clause and increment it.
 - Sort fields are a fixed set. Page size max is 100. Search uses parameterized `ILIKE`.
-- Permissions are strings such as `users.create`. Roles are not checked in code.
-- Passwords are accepted only on create and stored as a hash.
+- Permissions are `module.submodule.action` strings checked in use cases. A test keeps them identical to the web catalog.
 - Domain timestamps come from an injected `Clock`.
 - Success: `{ success, data, message, meta: { timestamp, requestId } }`
 - Error: `{ success: false, error: { code, message }, meta }`
 - Page: `data`, `message`, and `pagination: { page, pageSize, totalItems }`
+- Routes require a token unless they set `config: { public: true }`.
 
-A child table should declare the foreign-key action on the Drizzle column, for example `references(() => usersTable.id, { onDelete: 'cascade' })`, and the same action in SQL. User has no child table yet.
+## Sign-in and permissions
+
+- An email address belongs to one agency.
+- The access token lasts 15 minutes and names only the account. Status and permissions are read on every request, so deactivation and grant changes apply at once.
+- The refresh token is an `httpOnly`, `SameSite=Strict` cookie, rotated on use and valid for 14 idle days. Reusing an old one ends every session from that sign-in. The web apps and API must therefore be served from the same site.
+- Roles (`owner`, `admin`, `scheduler`, `caregiver`) are defined in `src/modules/identity/domain/roles.ts`. Accounts add individual permissions on top. Nobody grants what they lack, only an owner changes an owner, and one active owner always remains.
+- Invitation (7 days) and password reset (1 hour) links are single use; only hashes are stored.
+- Parocare operators are separate accounts that work only under `/api/platform/v1`.
 
 ## Run locally
 
@@ -76,19 +83,20 @@ npm run db:migrate
 npm run dev
 ```
 
-Mint a development token:
+Create an agency and its owner. Without `OWNER_PASSWORD` the command prints an activation link:
 
 ```bash
-npm run token:dev -- --tenant 11111111-1111-4111-8111-111111111111 --actor 22222222-2222-4222-8222-222222222222
+OWNER_PASSWORD='choose-a-long-password' npm run provision -- agency \
+  --name "Pacific Home Care" --email owner@example.com --owner "Alex Owner"
 ```
 
+Create a Parocare operator:
+
 ```bash
-curl -s http://localhost:3000/health
-curl -s http://localhost:3000/api/v1/users \
-  -H "authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' \
-  -d '{"email":"ada@example.com","name":"Ada","password":"correct-horse"}'
+OPERATOR_PASSWORD='choose-a-long-password' npm run provision -- operator --email ops@example.com --name "Sam"
 ```
+
+In development, invitation and reset mail appears in the API log, or as files when `MAIL_OUTBOX_DIR` is set. No email provider is wired in yet, so in production these events stay queued and fail.
 
 `/health` is liveness. `/ready` runs `select 1`. The server does not apply migrations on startup. Run `npm run db:migrate` as a deploy step.
 
@@ -119,8 +127,9 @@ curl -s http://localhost:3000/api/v1/users \
 - `npm test` runs unit, HTTP, architecture, and PGlite tests
 - `npm run lint` and `npm run typecheck`
 - `npm run db:migrate` applies pending SQL files
-- `npm run token:dev` signs a local access token
+- `npm run provision` creates an agency owner or a platform operator
+- `npm run openapi:export` rewrites `openapi.json`
 
 ## Next production pieces
 
-Login and refresh tokens, expiry of old idempotency keys and processed outbox events, and the next bounded contexts. The composition root is the place to add those adapters.
+An email provider, cleanup of expired sessions, tokens, idempotency keys and processed outbox events, and the next bounded contexts. The composition root is the place to add those adapters.

@@ -15,7 +15,12 @@ const envSchema = databaseEnvSchema.extend({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().min(1).default('1h'),
+  JWT_EXPIRES_IN: z.string().min(1).default('15m'),
+  /** Where invitation and reset links point. */
+  WEB_APP_URL: z.url().default('http://localhost:3001'),
+  /** Development only: write mail to this folder instead of the log. */
+  MAIL_OUTBOX_DIR: z.string().optional(),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
   CORS_ORIGINS: z.string().default(''),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
@@ -41,6 +46,20 @@ export function loadDatabaseEnv(source: NodeJS.ProcessEnv = process.env): Databa
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new Error(`Invalid environment: ${formatIssues(parsed.error)}`);
+  }
+  return parsed.data;
+}
+
+const provisionEnvSchema = z.object({
+  OWNER_PASSWORD: z.string().min(12).optional(),
+  OPERATOR_PASSWORD: z.string().min(12).optional(),
+});
+
+/** Passwords for the provisioning script, kept out of command arguments. */
+export function loadProvisionEnv(source: NodeJS.ProcessEnv = process.env) {
+  const parsed = provisionEnvSchema.safeParse(source);
   if (!parsed.success) {
     throw new Error(`Invalid environment: ${formatIssues(parsed.error)}`);
   }

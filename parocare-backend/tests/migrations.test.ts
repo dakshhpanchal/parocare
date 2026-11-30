@@ -1,22 +1,18 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
+import { PGlite } from '@electric-sql/pglite';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { applyMigrations, type MigrationClient } from '../src/database/migrate.js';
 import {
-  auditLogTable,
-  idempotencyKeysTable,
-  outboxEventsTable,
-} from '../src/database/platform.tables.js';
-import { usersTable } from '../src/modules/users/infrastructure/user.table.js';
-
-const migrationPath = fileURLToPath(
-  new URL('../src/database/migrations/0001_users.sql', import.meta.url),
-);
+  applyMigrations,
+  listMigrationFiles,
+  migrationsDirectory,
+  type MigrationClient,
+} from '../src/database/migrate.js';
+import { schema } from '../src/database/schema.js';
 
 function createFakeClient(): { client: MigrationClient; queries: string[] } {
   const queries: string[] = [];
@@ -40,6 +36,12 @@ function createFakeClient(): { client: MigrationClient; queries: string[] } {
   return { client, queries };
 }
 
+async function apply(database: PGlite, from: number, to: number): Promise<void> {
+  for (const file of (await listMigrationFiles(migrationsDirectory())).slice(from, to)) {
+    await database.exec(await readFile(file.path, 'utf8'));
+  }
+}
+
 describe('migrations', () => {
   it('applies pending sql files in order and skips them on the next run', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'paro-care-migrations-'));
@@ -61,29 +63,39 @@ describe('migrations', () => {
     expect(queries).toContain('select 2');
   });
 
-  it('keeps the platform sql aligned with the drizzle tables', async () => {
-    const sqlText = await readFile(
-      fileURLToPath(new URL('../src/database/migrations/0002_platform.sql', import.meta.url)),
-      'utf8',
-    );
-    for (const table of [auditLogTable, outboxEventsTable, idempotencyKeysTable]) {
-      expect(sqlText).toContain(`CREATE TABLE ${getTableName(table)} (`);
-      for (const column of Object.values(getTableColumns(table))) {
-        expect(sqlText).toContain(`  ${column.name} `);
-      }
+  it('produces the columns the Drizzle tables expect', async () => {
+    const database = new PGlite();
+    await apply(database, 0, Infinity);
+
+    for (const table of Object.values(schema)) {
+      const result = await database.query<{ column_name: string }>(
+        'select column_name from information_schema.columns where table_name = $1',
+        [getTableName(table)],
+      );
+      expect(result.rows.map((row) => row.column_name).sort()).toEqual(
+        Object.values(getTableColumns(table))
+          .map((column) => column.name)
+          .sort(),
+      );
     }
+    await database.close();
   });
 
-  it('keeps the users sql aligned with the drizzle table', async () => {
-    const sqlText = await readFile(migrationPath, 'utf8');
-    const columnNames = Object.values(getTableColumns(usersTable)).map((column) => column.name);
+  it('carries existing users into agencies and statuses', async () => {
+    const database = new PGlite();
+    await apply(database, 0, 2);
+    await database.exec(`
+      INSERT INTO users (id, tenant_id, email, name, password_hash, is_active,
+        created_at, updated_at, created_by, updated_by)
+      VALUES (gen_random_uuid(), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'a@x.test', 'A', 'h',
+        true, now(), now(), gen_random_uuid(), gen_random_uuid())`);
 
-    for (const name of columnNames) {
-      expect(sqlText).toContain(name);
-    }
-    expect(sqlText).toContain('users_tenant_email_active_uidx');
-    expect(sqlText).toContain('WHERE deleted_at IS NULL');
-    expect(sqlText).toContain('CONSTRAINT users_version_positive CHECK (version >= 1)');
-    expect(sqlText.indexOf('(tenant_id, email)')).toBeGreaterThan(-1);
+    await apply(database, 2, Infinity);
+
+    const result = await database.query(
+      'select u.status, a.status as agency from users u join agencies a on a.id = u.tenant_id',
+    );
+    expect(result.rows).toEqual([{ status: 'active', agency: 'active' }]);
+    await database.close();
   });
 });

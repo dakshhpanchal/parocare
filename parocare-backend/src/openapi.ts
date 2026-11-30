@@ -8,9 +8,9 @@ export async function renderOpenApiDocument(): Promise<string> {
     corsOrigins: [],
     rateLimitMax: 1,
     trustProxy: false,
-    users: {} as AppDependencies['users'],
+    authAttemptsPerMinute: 1,
+    identity: {} as AppDependencies['identity'],
     idempotent: (_request, _reply, _statusCode, work) => work(),
-    verifyToken: () => Promise.reject(new Error('not used')),
     checkDatabase: () => Promise.resolve(false),
   });
   await app.ready();

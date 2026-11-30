@@ -34,6 +34,13 @@ export class ConcurrentModificationError extends DomainError {
   }
 }
 
+/** The actor holds the permission, but a business rule forbids this use of it. */
+export class ForbiddenActionError extends DomainError {
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(code, 403, message, options);
+  }
+}
+
 export class IdempotencyKeyReuseError extends DomainError {
   constructor(options?: ErrorOptions) {
     super(
