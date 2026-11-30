@@ -70,7 +70,7 @@ A child table should declare the foreign-key action on the Drizzle column, for e
 
 ```bash
 cp .env.example .env
-docker compose up -d
+docker compose up -d      # port 5432 taken? set DB_PORT and DATABASE_URL in .env
 npm install
 npm run db:migrate
 npm run dev

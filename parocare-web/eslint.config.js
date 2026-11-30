@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/*.config.mjs',
       '**/prettier.config.js',
       '**/next-env.d.ts',
+      'design/**',
     ],
   },
   eslint.configs.recommended,
