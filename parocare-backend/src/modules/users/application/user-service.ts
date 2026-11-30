@@ -12,6 +12,9 @@ import {
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
 import type { Logger } from '../../../shared/logging/logger.js';
+import type { AuditLog } from '../../../shared/audit/audit-log.js';
+import type { Outbox } from '../../../shared/outbox/outbox.js';
+import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
 import type { UserRepository } from '../domain/user-repository.js';
 import { User } from '../domain/user.js';
 import type { CreateUserCommand, ListUsersCommand, UpdateUserCommand } from './user-commands.js';
@@ -24,6 +27,9 @@ export class UserService {
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
     private readonly logger: Logger,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly audit: AuditLog,
+    private readonly outbox: Outbox,
   ) {}
 
   async create(actor: ActorContext, input: CreateUserCommand): Promise<UserView> {
@@ -42,8 +48,12 @@ export class UserService {
       actorId: actor.actorId,
       now: this.clock.now(),
     });
-    await this.users.save(user);
-    this.log(actor, 'user.created', user.snapshot().id);
+    const { id } = user.snapshot();
+    await this.unitOfWork.run(async () => {
+      await this.users.save(user);
+      await this.recordChange(actor, 'created', id);
+    });
+    this.log(actor, 'user.created', id);
     return toUserView(user);
   }
 
@@ -70,7 +80,10 @@ export class UserService {
     const user = await this.requireUser(actor.tenantId, id);
     const expectedVersion = this.claimVersion(user.snapshot().version, input.version, id);
     user.rename(input.name, actor.actorId, this.clock.now());
-    await this.persist(user, expectedVersion, id);
+    await this.unitOfWork.run(async () => {
+      await this.persist(user, expectedVersion, id);
+      await this.recordChange(actor, 'updated', id);
+    });
     this.log(actor, 'user.updated', id);
     return toUserView(user);
   }
@@ -80,7 +93,10 @@ export class UserService {
     const user = await this.requireUser(actor.tenantId, id);
     const expectedVersion = user.snapshot().version;
     user.softDelete(actor.actorId, this.clock.now());
-    await this.persist(user, expectedVersion, id);
+    await this.unitOfWork.run(async () => {
+      await this.persist(user, expectedVersion, id);
+      await this.recordChange(actor, 'deleted', id);
+    });
     this.log(actor, 'user.deleted', id);
     return { id, deleted: true };
   }
@@ -117,6 +133,30 @@ export class UserService {
       throw new NotFoundError('User', id);
     }
     return user;
+  }
+
+  /** Call inside the unit of work that changes the user. */
+  private async recordChange(
+    actor: ActorContext,
+    change: 'created' | 'updated' | 'deleted',
+    userId: string,
+  ): Promise<void> {
+    const occurredAt = this.clock.now();
+    await this.audit.record({
+      tenantId: actor.tenantId,
+      actorId: actor.actorId,
+      action: `identity.user.${change}`,
+      entityType: 'user',
+      entityId: userId,
+      requestId: actor.requestId,
+      occurredAt,
+    });
+    await this.outbox.publish({
+      tenantId: actor.tenantId,
+      type: `identity.user.${change}`,
+      payload: { userId },
+      occurredAt,
+    });
   }
 
   private log(actor: ActorContext, message: string, userId: string): void {

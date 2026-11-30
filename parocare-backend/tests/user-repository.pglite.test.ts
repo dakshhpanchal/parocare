@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { schema, type AppDatabase } from '../src/database/schema.js';
+import { DatabaseContext } from '../src/database/transaction.js';
 import { DuplicateError } from '../src/shared/errors/domain-error.js';
 import { DrizzleUserRepository } from '../src/modules/users/infrastructure/drizzle-user-repository.js';
 import { UserDao } from '../src/modules/users/infrastructure/user.dao.js';
@@ -44,7 +45,8 @@ describe('DrizzleUserRepository', () => {
     );
     await client.exec(sqlText);
     const db = drizzle(client, { schema });
-    repository = new DrizzleUserRepository(new UserDao(db as unknown as AppDatabase));
+    const context = new DatabaseContext(db as unknown as AppDatabase);
+    repository = new DrizzleUserRepository(new UserDao(context));
   });
 
   afterAll(async () => {

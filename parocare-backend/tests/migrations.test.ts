@@ -3,10 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getTableColumns } from 'drizzle-orm';
+import { getTableColumns, getTableName } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { applyMigrations, type MigrationClient } from '../src/database/migrate.js';
+import {
+  auditLogTable,
+  idempotencyKeysTable,
+  outboxEventsTable,
+} from '../src/database/platform.tables.js';
 import { usersTable } from '../src/modules/users/infrastructure/user.table.js';
 
 const migrationPath = fileURLToPath(
@@ -54,6 +59,19 @@ describe('migrations', () => {
     ).toBe(true);
     expect(queries).toContain('select 1');
     expect(queries).toContain('select 2');
+  });
+
+  it('keeps the platform sql aligned with the drizzle tables', async () => {
+    const sqlText = await readFile(
+      fileURLToPath(new URL('../src/database/migrations/0002_platform.sql', import.meta.url)),
+      'utf8',
+    );
+    for (const table of [auditLogTable, outboxEventsTable, idempotencyKeysTable]) {
+      expect(sqlText).toContain(`CREATE TABLE ${getTableName(table)} (`);
+      for (const column of Object.values(getTableColumns(table))) {
+        expect(sqlText).toContain(`  ${column.name} `);
+      }
+    }
   });
 
   it('keeps the users sql aligned with the drizzle table', async () => {

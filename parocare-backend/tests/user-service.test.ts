@@ -10,6 +10,9 @@ import {
 import { UserService } from '../src/modules/users/application/user-service.js';
 import {
   actor,
+  DirectUnitOfWork,
+  RecordingAuditLog,
+  RecordingOutbox,
   FakeClock,
   FakeHasher,
   InMemoryUserRepository,
@@ -24,21 +27,26 @@ const thirdId = '33333333-3333-4333-8333-333333333333';
 
 function serviceFor(permissions = actor().permissions) {
   const users = new InMemoryUserRepository();
+  const audit = new RecordingAuditLog();
+  const outbox = new RecordingOutbox();
   const service = new UserService(
     users,
     new FakeHasher(),
     new FakeClock(now),
     new SequenceIds([firstId, secondId, thirdId]),
     new NoopLogger(),
+    new DirectUnitOfWork(),
+    audit,
+    outbox,
   );
-  return { service, users, current: actor({ permissions }) };
+  return { service, users, audit, outbox, current: actor({ permissions }) };
 }
 
 const password = 'correct-horse';
 
 describe('UserService', () => {
   it('creates a user in the actor tenant and stores a hash', async () => {
-    const { service, users, current } = serviceFor();
+    const { service, users, audit, outbox, current } = serviceFor();
 
     const created = await service.create(current, {
       email: 'Ada@Example.com',
@@ -53,6 +61,10 @@ describe('UserService', () => {
     const stored = await users.findByEmail(current.tenantId, 'ada@example.com');
     expect(stored?.snapshot().tenantId).toBe(current.tenantId);
     expect(stored?.snapshot().passwordHash).toBe(`hashed:${password}`);
+    expect(audit.entries).toMatchObject([{ action: 'identity.user.created', entityId: firstId }]);
+    expect(outbox.events).toMatchObject([
+      { type: 'identity.user.created', payload: { userId: firstId } },
+    ]);
   });
 
   it('rejects a missing permission', async () => {

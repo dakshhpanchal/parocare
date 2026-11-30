@@ -1,15 +1,7 @@
 import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  check,
-  index,
-  integer,
-  pgTable,
-  timestamp,
-  uniqueIndex,
-  uuid,
-  varchar,
-} from 'drizzle-orm/pg-core';
+import { boolean, check, index, pgTable, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+
+import { auditColumns } from '../../../database/columns.js';
 
 export const usersTable = pgTable(
   'users',
@@ -20,13 +12,7 @@ export const usersTable = pgTable(
     name: varchar('name', { length: 200 }).notNull(),
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),
     isActive: boolean('is_active').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
-    createdBy: uuid('created_by').notNull(),
-    updatedBy: uuid('updated_by').notNull(),
-    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
-    deletedBy: uuid('deleted_by'),
-    version: integer('version').notNull().default(1),
+    ...auditColumns(),
   },
   (table) => [
     uniqueIndex('users_tenant_email_active_uidx')

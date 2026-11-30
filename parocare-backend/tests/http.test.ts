@@ -7,7 +7,16 @@ import { JwtTokenVerifier, secretKey, signAccessToken } from '../src/shared/auth
 import { SystemIdGenerator } from '../src/shared/ids/id-generator.js';
 import { UserService } from '../src/modules/users/application/user-service.js';
 import { UserController } from '../src/modules/users/presentation/user.controller.js';
-import { actor, FakeClock, FakeHasher, InMemoryUserRepository, NoopLogger } from './fakes.js';
+import {
+  actor,
+  DirectUnitOfWork,
+  FakeClock,
+  FakeHasher,
+  InMemoryUserRepository,
+  NoopLogger,
+  RecordingAuditLog,
+  RecordingOutbox,
+} from './fakes.js';
 
 const secret = secretKey('test-secret-test-secret-test-secret');
 const now = new Date('2026-01-31T14:30:00.000Z');
@@ -30,8 +39,15 @@ async function createApp(options?: {
         new FakeClock(now),
         new SystemIdGenerator(),
         new NoopLogger(),
+        new DirectUnitOfWork(),
+        new RecordingAuditLog(),
+        new RecordingOutbox(),
       ),
     ),
+    idempotent: (_request, reply, statusCode, work) => {
+      reply.code(statusCode);
+      return work();
+    },
     verifyToken: (token) => new JwtTokenVerifier(secret).verify(token),
     checkDatabase: options?.checkDatabase ?? (async () => true),
   });

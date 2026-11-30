@@ -62,7 +62,7 @@ Dependency rule: presentation depends on application, application depends on dom
 - Domain timestamps come from an injected `Clock`.
 - Success: `{ success, data, message, meta: { timestamp, requestId } }`
 - Error: `{ success: false, error: { code, message }, meta }`
-- Page: `pagination: { page, pageSize, totalItems }`
+- Page: `data`, `message`, and `pagination: { page, pageSize, totalItems }`
 
 A child table should declare the foreign-key action on the Drizzle column, for example `references(() => usersTable.id, { onDelete: 'cascade' })`, and the same action in SQL. User has no child table yet.
 
@@ -92,6 +92,17 @@ curl -s http://localhost:3000/api/v1/users \
 
 `/health` is liveness. `/ready` runs `select 1`. The server does not apply migrations on startup. Run `npm run db:migrate` as a deploy step.
 
+## Shared platform rules
+
+- A use case that changes data runs in a `UnitOfWork`, and records its audit entry and outbox event inside it.
+- `audit_log` is append-only; the database rejects updates and deletes. Entries hold identifiers, never secrets or personal data.
+- The outbox worker delivers at least once. Handlers must be safe to repeat. Register them in `src/composition-root.ts`.
+- Writes that clients may retry accept an `Idempotency-Key` header through `idempotent(...)` in the route. Do not use it where the response holds secrets, because responses are stored.
+- Tenant tables use `auditColumns()` and filter with `activeInTenant()`.
+- After changing routes, run `npm run openapi:export`, then `npm run api:types` in `parocare-web`.
+
+`npm test` runs the database tests on PGlite. Set `TEST_DATABASE_URL` to also run them on PostgreSQL, including the concurrency cases.
+
 ## Add a module
 
 1. Create `src/modules/<name>/domain` with an entity and a repository interface.
@@ -112,4 +123,4 @@ curl -s http://localhost:3000/api/v1/users \
 
 ## Next production pieces
 
-Login and refresh tokens, an idempotency store for mutations, a transactional outbox, Redis cache, and a second bounded context. The composition root is the place to add those adapters.
+Login and refresh tokens, expiry of old idempotency keys and processed outbox events, and the next bounded contexts. The composition root is the place to add those adapters.

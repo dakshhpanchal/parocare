@@ -17,12 +17,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate": "tsx --env-file=.env src/database/migrate-cli.ts",
+    "openapi:export": "tsx src/scripts/openapi-export.ts",
     "token:dev": "tsx --env-file=.env src/scripts/dev-token.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.2.2",
+    "@fastify/swagger": "^9.9.5",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",

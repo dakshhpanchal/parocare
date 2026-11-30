@@ -1,19 +1,23 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
+import type { Idempotent } from '../../../shared/http/idempotent.js';
+import { paginatedSchema, successSchema } from '../../../shared/http/schemas.js';
 import type { UserController } from './user.controller.js';
 import {
   createUserBodySchema,
   deletedUserSchema,
   listUsersQuerySchema,
-  paginatedSchema,
-  successSchema,
   updateUserBodySchema,
   userIdParamsSchema,
   userReadSchema,
 } from './user.schema.js';
 
-export function registerUserRoutes(app: FastifyInstance, controller: UserController): void {
+export function registerUserRoutes(
+  app: FastifyInstance,
+  controller: UserController,
+  idempotent: Idempotent,
+): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
 
   routes.post(
@@ -24,10 +28,7 @@ export function registerUserRoutes(app: FastifyInstance, controller: UserControl
         response: { 201: successSchema(userReadSchema) },
       },
     },
-    async (request, reply) => {
-      reply.code(201);
-      return controller.create(request);
-    },
+    (request, reply) => idempotent(request, reply, 201, () => controller.create(request)),
   );
 
   routes.get(

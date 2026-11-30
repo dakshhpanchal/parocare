@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   isResponseSerializationError,
+  jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
@@ -14,6 +16,7 @@ import { MAX_BODY_BYTES, REQUEST_ID_PATTERN } from './config/constants.js';
 import type { Env } from './config/env.js';
 import { AuthenticationError, DomainError } from './shared/errors/domain-error.js';
 import type { Principal } from './shared/http/actor.js';
+import type { Idempotent } from './shared/http/idempotent.js';
 import { failure } from './shared/http/response.js';
 import { registerHealthRoutes } from './modules/health/health.routes.js';
 import type { UserController } from './modules/users/presentation/user.controller.js';
@@ -34,6 +37,7 @@ export type AppDependencies = {
   rateLimitMax: number;
   trustProxy: boolean;
   users: UserController;
+  idempotent: Idempotent;
   verifyToken: (token: string) => Promise<Principal>;
   checkDatabase: () => Promise<boolean>;
 };
@@ -83,6 +87,16 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(rateLimit, {
     max: deps.rateLimitMax,
     timeWindow: '1 minute',
+  });
+
+  // Registered before the routes so it sees them. The document is exported, not served.
+  await app.register(swagger, {
+    openapi: {
+      info: { title: 'Parocare API', version: '0.1.0' },
+      components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
+      security: [{ bearer: [] }],
+    },
+    transform: jsonSchemaTransform,
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -140,6 +154,6 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   registerHealthRoutes(app, deps.checkDatabase);
-  registerUserRoutes(app, deps.users);
+  registerUserRoutes(app, deps.users, deps.idempotent);
   return app;
 }

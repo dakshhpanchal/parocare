@@ -1,3 +1,6 @@
+import type { AuditEntry, AuditLog } from '../src/shared/audit/audit-log.js';
+import type { DomainEvent, Outbox } from '../src/shared/outbox/outbox.js';
+import type { UnitOfWork } from '../src/shared/persistence/unit-of-work.js';
 import { Permission } from '../src/shared/auth/permissions.js';
 import type { PasswordHasher } from '../src/shared/auth/password-hasher.js';
 import type { Clock } from '../src/shared/clock/clock.js';
@@ -17,6 +20,10 @@ export class FakeClock implements Clock {
 
   now(): Date {
     return this.current;
+  }
+
+  advance(milliseconds: number): void {
+    this.current = new Date(this.current.getTime() + milliseconds);
   }
 }
 
@@ -49,6 +56,29 @@ export class NoopLogger implements Logger {
   info(): void {}
 
   error(): void {}
+}
+
+/** Runs work directly. Rollback is covered by the database tests. */
+export class DirectUnitOfWork implements UnitOfWork {
+  run<T>(work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+}
+
+export class RecordingAuditLog implements AuditLog {
+  readonly entries: AuditEntry[] = [];
+
+  async record(entry: AuditEntry): Promise<void> {
+    this.entries.push(entry);
+  }
+}
+
+export class RecordingOutbox implements Outbox {
+  readonly events: DomainEvent[] = [];
+
+  async publish(event: DomainEvent): Promise<void> {
+    this.events.push(event);
+  }
 }
 
 export function actor(overrides: Partial<ActorContext> = {}): ActorContext {
