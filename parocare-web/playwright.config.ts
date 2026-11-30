@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { defineConfig, devices } from '@playwright/test';
@@ -10,6 +11,9 @@ const envFile = path.join(backend, '.env');
 if (existsSync(envFile)) {
   process.loadEnvFile(envFile);
 }
+
+// The API writes mail here so tests can follow invitation and reset links.
+export const mailDirectory = path.join(tmpdir(), 'parocare-e2e-mail');
 
 export default defineConfig({
   testDir: './e2e',
@@ -28,8 +32,15 @@ export default defineConfig({
       command: 'npx tsx src/database/migrate-cli.ts && npx tsx src/server.ts',
       cwd: backend,
       url: 'http://localhost:3000/ready',
-      env: { CORS_ORIGINS: 'http://localhost:3001,http://localhost:3002', RATE_LIMIT_MAX: '1000' },
-      reuseExistingServer: !process.env.CI,
+      env: {
+        CORS_ORIGINS: 'http://localhost:3001,http://localhost:3002',
+        WEB_APP_URL: 'http://localhost:3001',
+        MAIL_OUTBOX_DIR: mailDirectory,
+        RATE_LIMIT_MAX: '1000',
+        AUTH_RATE_LIMIT_MAX: '1000',
+      },
+      // A server started by hand would not write mail where the tests look.
+      reuseExistingServer: false,
     },
     {
       command: 'npm run dev:web',

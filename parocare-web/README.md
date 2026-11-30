@@ -4,7 +4,7 @@ Frontend workspace for Parocare: the agency product and the Parocare admin porta
 
 It holds the app shell, shared components and packages, the permission catalog, and the coding rules in [AGENTS.md](./AGENTS.md). Product screens are added subphase by subphase.
 
-In development, `/dev/preview` in each app exercises the shell and API client. It returns 404 in production.
+Sign in to the agency app with an account created by `npm run provision` in `parocare-backend`. The admin portal has no sign-in screen yet; its `/dev/preview` page checks API status and returns 404 in production.
 
 ## Apps
 

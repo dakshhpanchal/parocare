@@ -1,6 +1,8 @@
 export { cn } from './cn';
 export { AppShell, type LinkComponent, type NavItem } from './components/app-shell';
+export { Alert } from './components/alert';
 export { Button, buttonVariants } from './components/button';
+export { CheckboxField, SelectField } from './components/choice-fields';
 export { DataTable, Pagination, type Column } from './components/data-table';
 export { Dialog, Drawer } from './components/dialog';
 export { PageHeader } from './components/page-header';

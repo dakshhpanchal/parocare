@@ -9,19 +9,15 @@ import { Can } from '../components/can';
 afterEach(cleanup);
 
 describe('Can', () => {
-  it('reads the session of the app that provides it', async () => {
-    const admin = createSessionStore('parocare.admin.session');
-    localStorage.setItem(
-      'parocare.web.session',
-      JSON.stringify({ state: { permissions: [] }, version: 0 }),
-    );
-    localStorage.setItem(
-      'parocare.admin.session',
-      JSON.stringify({
-        state: { permissions: [PlatformPermission.agencies.read] },
-        version: 0,
-      }),
-    );
+  it('reads the session of the app that provides it', () => {
+    const admin = createSessionStore();
+    createSessionStore().getState().clearSession();
+    admin.getState().setSession('token', {
+      id: '1',
+      email: 'ops@parocare.test',
+      name: 'Sam',
+      permissions: [PlatformPermission.agencies.read],
+    });
 
     render(
       <SessionProvider store={admin}>
@@ -31,7 +27,6 @@ describe('Can', () => {
       </SessionProvider>,
     );
 
-    expect(await screen.findByText('visible')).toBeDefined();
-    localStorage.clear();
+    expect(screen.getByText('visible')).toBeDefined();
   });
 });

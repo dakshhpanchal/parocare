@@ -5,6 +5,10 @@ export type TokenProvider = () => string | null | Promise<string | null>;
 export type ApiClientOptions = {
   baseUrl: string;
   getToken: TokenProvider;
+  /** Called on a 401. Resolve true if a new token is ready, and the request runs once more. */
+  onUnauthorized?: () => Promise<boolean>;
+  /** Set to include to send cookies to the API origin. */
+  credentials?: RequestCredentials;
 };
 
 export type QueryParams = Record<string, string | number | boolean | undefined>;
@@ -51,6 +55,18 @@ export function createApiClient(options: ApiClientOptions) {
 
   /** Resolves with a success envelope. Every failure is an ApiError, except an abort. */
   async function send<E>(path: string, requestOptions: RequestOptions): Promise<E> {
+    try {
+      return await attempt<E>(path, requestOptions);
+    } catch (error) {
+      const expired = error instanceof ApiError && error.status === 401;
+      if (expired && (await options.onUnauthorized?.())) {
+        return attempt<E>(path, requestOptions);
+      }
+      throw error;
+    }
+  }
+
+  async function attempt<E>(path: string, requestOptions: RequestOptions): Promise<E> {
     const token = await options.getToken();
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -67,6 +83,9 @@ export function createApiClient(options: ApiClientOptions) {
     if (requestOptions.body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(requestOptions.body);
+    }
+    if (options.credentials) {
+      init.credentials = options.credentials;
     }
     if (requestOptions.signal) {
       init.signal = requestOptions.signal;

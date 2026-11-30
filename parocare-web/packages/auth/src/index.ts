@@ -1,13 +1,9 @@
-export { useSession } from './hooks/use-session';
-export {
-  SessionProvider,
-  useSessionHydrated,
-  useSessionStore,
-  useSessionStoreApi,
-} from './session-context';
+export { createAuthClient, type AuthClient, type AuthClientOptions } from './auth-client';
+export { SessionProvider, useSession, useSessionStore } from './session-context';
 export {
   createSessionStore,
+  type Profile,
   type SessionState,
-  type SessionStorageKey,
+  type SessionStatus,
   type SessionStore,
 } from './session-store';

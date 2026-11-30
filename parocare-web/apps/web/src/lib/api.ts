@@ -1,8 +1,10 @@
 import { createApiClient } from '@parocare/api';
 
-import { sessionStore } from './session';
+import { API_BASE_URL } from './config';
+import { auth, sessionStore } from './session';
 
 export const api = createApiClient({
-  baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3000',
+  baseUrl: API_BASE_URL,
   getToken: () => sessionStore.getState().token,
+  onUnauthorized: () => auth.restore(),
 });

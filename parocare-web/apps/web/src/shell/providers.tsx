@@ -3,9 +3,10 @@
 import { ApiError } from '@parocare/api';
 import { SessionProvider } from '@parocare/auth';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Toaster } from 'sonner';
 
-import { sessionStore } from '@/lib/session';
+import { auth, sessionStore } from '@/lib/session';
 
 /** A 4xx answer will not change on retry. */
 function shouldRetry(failures: number, error: Error): boolean {
@@ -17,9 +18,22 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } }),
   );
+  // Cached data belongs to one person; drop it when that person changes.
+  useEffect(
+    () =>
+      sessionStore.subscribe((state, previous) => {
+        if (previous.user && state.user?.id !== previous.user.id) {
+          queryClient.clear();
+        }
+      }),
+    [queryClient],
+  );
   return (
-    <SessionProvider store={sessionStore}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <SessionProvider store={sessionStore} restore={auth.restore}>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        <Toaster position="bottom-right" />
+      </QueryClientProvider>
     </SessionProvider>
   );
 }

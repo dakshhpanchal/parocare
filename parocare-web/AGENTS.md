@@ -32,9 +32,9 @@ packages/permissions  module.submodule.action catalog, useCan, Can
 
 ## State
 
-- Zustand (`packages/auth`) holds the session: token, actorId, tenantId, permissions, plus draft UI state when needed.
+- Zustand (`packages/auth`) holds the session: status, access token, user and permissions, plus draft UI state when needed.
+- The access token stays in memory. Never write it to browser storage. `createAuthClient` renews it from the API's `httpOnly` refresh cookie.
 - Each app creates its store in `src/lib/session.ts` and passes it to `SessionProvider`. Packages read the session through that provider, never through a shared singleton.
-- Agency app storage key: `parocare.web.session`. Admin portal key: `parocare.admin.session`.
 - TanStack Query holds server data (lists, visit cache, mutations). Query hooks live in the submodule `api/` folder. Include the tenant in query keys.
 - Request and response types come from `packages/api/src/generated`, created by `npm run api:types` from `parocare-backend/openapi.json`. Do not edit or duplicate them.
 - Do not put users, visits, or invoices in Zustand.
@@ -91,5 +91,5 @@ Leave both apps' `dev` servers stopped after a build unless the task asks you to
 - Success: `{ success: true, data, message, meta: { timestamp, requestId } }`
 - Error: `{ success: false, error: { code, message }, meta }`
 - Page: includes `pagination: { page, pageSize, totalItems }`
-- `tenantId` comes from the JWT. Request bodies never set it.
+- `tenantId` comes from the signed-in account. Request bodies never set it.
 - Optimistic updates use the integer `version` field from the API.

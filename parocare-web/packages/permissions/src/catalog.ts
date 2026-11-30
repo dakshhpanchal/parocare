@@ -130,6 +130,24 @@ export const Permission = {
       update: 'billing.drafts.update',
     },
   },
+  /** A caregiver's own records only. The API derives whose from the signed-in user. */
+  selfService: {
+    schedule: {
+      read: 'selfService.schedule.read',
+    },
+    offers: {
+      respond: 'selfService.offers.respond',
+    },
+    visits: {
+      clock: 'selfService.visits.clock',
+    },
+    notes: {
+      create: 'selfService.notes.create',
+    },
+    timeOff: {
+      create: 'selfService.timeOff.create',
+    },
+  },
   notifications: {
     inbox: {
       read: 'notifications.inbox.read',

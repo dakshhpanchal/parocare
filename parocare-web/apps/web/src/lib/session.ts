@@ -1,3 +1,11 @@
-import { createSessionStore } from '@parocare/auth';
+import { createAuthClient, createSessionStore } from '@parocare/auth';
 
-export const sessionStore = createSessionStore('parocare.web.session');
+import { API_BASE_URL } from './config';
+
+export const sessionStore = createSessionStore();
+
+export const auth = createAuthClient({
+  baseUrl: API_BASE_URL,
+  basePath: '/api/v1/auth',
+  store: sessionStore,
+});

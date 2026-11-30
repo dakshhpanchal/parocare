@@ -3,8 +3,8 @@ import { EmptyState, PageHeader } from '@parocare/ui';
 export default function HomePage() {
   return (
     <>
-      <PageHeader title="Parocare" description="Agency product" />
-      <EmptyState title="No screens yet" message="Feature screens arrive in later subphases." />
+      <PageHeader title="Operations home" description="What needs attention today" />
+      <EmptyState title="Nothing to show yet" message="The action queue arrives with reporting." />
     </>
   );
 }

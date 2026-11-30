@@ -1,28 +1,57 @@
 'use client';
 
 import { useSession } from '@parocare/auth';
-import { AppShell, Button } from '@parocare/ui';
+import { AppShell, Button, ErrorState, LoadingState } from '@parocare/ui';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+
+import { auth, sessionStore } from '@/lib/session';
 
 import { agencyNav } from './nav';
 
+function retry() {
+  sessionStore.getState().setStatus('restoring');
+  void auth.restore();
+}
+
+/** Signed-in pages. The API still checks every request; this only decides what to show. */
 export function Shell({ children }: { children: ReactNode }) {
-  const { permissions, isAuthenticated, clearSession } = useSession();
-  const items = agencyNav.filter((item) => permissions.includes(item.permission));
+  const { status, user, permissions } = useSession();
+  const path = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === 'signedOut') {
+      router.replace(path === '/' ? '/login' : `/login?next=${encodeURIComponent(path)}`);
+    }
+  }, [status, path, router]);
+
+  if (status === 'unavailable') {
+    return (
+      <main className="p-8">
+        <ErrorState message="Could not reach Parocare." onRetry={retry} />
+      </main>
+    );
+  }
+  if (status !== 'signedIn' || !user) {
+    return <LoadingState />;
+  }
   return (
     <AppShell
       product="Parocare"
-      items={items}
-      currentPath={usePathname()}
+      items={agencyNav.filter((item) => permissions.includes(item.permission))}
+      currentPath={path}
       link={Link}
       headerEnd={
-        isAuthenticated ? (
-          <Button variant="ghost" size="small" onClick={clearSession}>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-muted-foreground sm:inline">
+            {user.name} · {user.agencyName}
+          </span>
+          <Button variant="ghost" size="small" onClick={() => void auth.signOut()}>
             Sign out
           </Button>
-        ) : null
+        </div>
       }
     >
       {children}

@@ -67,4 +67,34 @@ describe('API client', () => {
     expect(failure).toBeInstanceOf(ApiError);
     expect(failure).toMatchObject({ code: 'NETWORK_ERROR', status: null });
   });
+
+  it('retries once with a new token after a 401', async () => {
+    let token = 'old';
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) =>
+      (init?.headers as Record<string, string>).Authorization === 'Bearer new'
+        ? Response.json({ success: true, data: 1, message: '', meta })
+        : Response.json(
+            { success: false, error: { code: 'UNAUTHENTICATED', message: 'No' }, meta },
+            { status: 401 },
+          ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const onUnauthorized = vi.fn(async () => {
+      token = 'new';
+      return true;
+    });
+    const renewing = createApiClient({
+      baseUrl: 'http://api.test',
+      getToken: () => token,
+      onUnauthorized,
+    });
+
+    await expect(renewing.get('/items')).resolves.toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    token = 'old';
+    onUnauthorized.mockResolvedValueOnce(false);
+    await expect(renewing.get('/items')).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
 });
