@@ -39,6 +39,10 @@ packages/permissions  module.submodule.action catalog, useCan, Can
 - Request and response types come from `packages/api/src/generated`, created by `npm run api:types` from `parocare-backend/openapi.json`. Do not edit or duplicate them.
 - Do not put users, visits, or invoices in Zustand.
 
+## Dates and times
+
+- The API sends agency dates and minutes after midnight, or ready-made text. Show them with `features/records/clock-text.ts`. Never convert them with the browser's timezone.
+
 ## Styling
 
 - Do not use React `style={{}}` attributes.

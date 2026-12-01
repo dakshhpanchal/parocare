@@ -8,4 +8,6 @@ export { Dialog, Drawer } from './components/dialog';
 export { PageHeader } from './components/page-header';
 export { EmptyState, ErrorState, LoadingState, NoAccessState } from './components/states';
 export { StatusBadge, type StatusTone } from './components/status-badge';
-export { Input, TextField } from './components/text-field';
+export { Input, TextAreaField, TextField } from './components/text-field';
+export { Tabs, type Tab } from './components/tabs';
+export { Details } from './components/details';

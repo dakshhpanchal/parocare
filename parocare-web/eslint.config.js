@@ -8,7 +8,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.next/**',
       '**/dist/**',
-      '**/coverage/**',
+      'coverage/**',
       '**/*.config.js',
       '**/*.config.mjs',
       '**/prettier.config.js',
