@@ -43,13 +43,28 @@ Without `OWNER_PASSWORD`, the command prints an activation link.
 
 ## Invitation and reset links
 
-No email is sent in development. After a few seconds the link appears in the API terminal, in a line starting `mail to`. Alternatively set `MAIL_OUTBOX_DIR=/tmp/parocare-mail` in `.env`, restart the API, and run:
+Unless SMTP is configured (below), no email is sent in development. After a few seconds the link appears in the API terminal, in a line starting `mail to`. Alternatively set `MAIL_OUTBOX_DIR=/tmp/parocare-mail` in `.env`, restart the API, and run:
 
 ```bash
 grep -oh 'http://localhost:3001/[a-z-]*#token=[A-Za-z0-9_-]*' /tmp/parocare-mail/*.json
 ```
 
 Open an invitation in a private window, because normal tabs share one sign-in. Only the newest link works.
+
+## Sending real email
+
+In `parocare-backend/.env`, set these and restart the API:
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=your-app-password
+```
+
+For Gmail, create an app password in the Google account's security settings. Never commit it. Once SMTP is set, every invitation goes to a real address, so avoid made-up ones. `MAIL_OUTBOX_DIR` overrides SMTP outside production.
+
+A failed email is retried after 1, 5, 30 and 120 minutes. It then appears under **Notifications** for a phone follow-up.
 
 ## Tests
 
