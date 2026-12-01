@@ -55,6 +55,7 @@ export const Permission = {
       create: 'scheduling.visits.create',
       read: 'scheduling.visits.read',
       update: 'scheduling.visits.update',
+      cancel: 'scheduling.visits.cancel',
     },
     series: {
       create: 'scheduling.series.create',
@@ -64,6 +65,7 @@ export const Permission = {
     assignments: {
       read: 'scheduling.assignments.read',
       assign: 'scheduling.assignments.assign',
+      override: 'scheduling.assignments.override',
     },
     publication: {
       publish: 'scheduling.publication.publish',

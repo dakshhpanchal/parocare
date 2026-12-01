@@ -2,7 +2,9 @@ node_modules/
 dist/
 .next/
 out/
-coverage/
+# Test reports only: coverage is also a product module.
+/parocare-backend/coverage/
+/parocare-web/coverage/
 .turbo/
 .env
 .env.*

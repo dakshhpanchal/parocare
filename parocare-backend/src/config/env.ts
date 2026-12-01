@@ -68,6 +68,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 const provisionEnvSchema = z.object({
   OWNER_PASSWORD: z.string().min(12).optional(),
   OPERATOR_PASSWORD: z.string().min(12).optional(),
+  SEED_PASSWORD: z.string().min(12).optional(),
 });
 
 /** Passwords for the provisioning script, kept out of command arguments. */

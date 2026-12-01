@@ -36,7 +36,12 @@ const schedulerModules = [
 
 // Timesheet approval stays with owners and admins until the agency decides who approves.
 const scheduler: readonly string[] = [
-  ...office.filter((permission) => schedulerModules.includes(moduleOf(permission))),
+  ...office.filter(
+    (permission) =>
+      schedulerModules.includes(moduleOf(permission)) &&
+      // Overriding a block stays with owners and admins until agencies decide otherwise.
+      permission !== P.scheduling.assignments.override,
+  ),
   P.timesheets.periods.read,
   P.timesheets.periods.submit,
   P.timesheets.payables.read,

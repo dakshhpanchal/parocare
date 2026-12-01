@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { PGlite } from '@electric-sql/pglite';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -64,7 +65,7 @@ describe('migrations', () => {
   });
 
   it('produces the columns the Drizzle tables expect', async () => {
-    const database = new PGlite();
+    const database = new PGlite({ extensions: { btree_gist } });
     await apply(database, 0, Infinity);
 
     for (const table of Object.values(schema)) {
@@ -82,7 +83,7 @@ describe('migrations', () => {
   });
 
   it('carries existing users into agencies and statuses', async () => {
-    const database = new PGlite();
+    const database = new PGlite({ extensions: { btree_gist } });
     await apply(database, 0, 2);
     await database.exec(`
       INSERT INTO users (id, tenant_id, email, name, password_hash, is_active,

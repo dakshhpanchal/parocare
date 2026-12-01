@@ -8,9 +8,10 @@ import { DrizzleAuditLog } from './database/drizzle-audit-log.js';
 import { DrizzleIdempotencyStore } from './database/drizzle-idempotency-store.js';
 import { DrizzleOutbox } from './database/drizzle-outbox.js';
 import { DatabaseContext } from './database/transaction.js';
+import { createOperations } from './modules/operations.js';
 import { createAgencyModule } from './modules/agency/agency.module.js';
 import { createNotificationsModule } from './modules/notifications/notifications.module.js';
-import { createIdentityModule } from './modules/identity/identity.module.js';
+import { createIdentityModule, type IdentityModule } from './modules/identity/identity.module.js';
 import { BcryptPasswordHasher } from './shared/auth/bcrypt-password-hasher.js';
 import { JwtAccessTokens } from './shared/auth/jwt-token.js';
 import { SystemClock } from './shared/clock/clock.js';
@@ -48,7 +49,17 @@ export function createRuntime(env: Env, database: DatabaseClient) {
     logger,
     audit,
   });
-  const identity = createIdentityModule({
+  const operations = createOperations({
+    database: context,
+    clock,
+    ids,
+    audit,
+    outbox,
+    notifier: notifications.dispatcher,
+    agency,
+    identity: () => identity,
+  });
+  const identity: IdentityModule = createIdentityModule({
     database: context,
     passwords: new BcryptPasswordHasher(env.BCRYPT_ROUNDS),
     accessTokens: new JwtAccessTokens(env.JWT_SECRET, env.JWT_EXPIRES_IN),
@@ -65,23 +76,21 @@ export function createRuntime(env: Env, database: DatabaseClient) {
   }
   const outboxWorker = new OutboxWorker(
     outbox,
-    notifications.outboxHandlers,
+    new Map([...notifications.outboxHandlers, ...operations.outboxHandlers]),
     context,
     clock,
     logger,
   );
   const idempotency = new IdempotencyService(new DrizzleIdempotencyStore(context), context, clock);
-  return { identity, agency, notifications, outboxWorker, idempotency };
+  return { identity, agency, notifications, operations, outboxWorker, idempotency };
 }
 
 export async function buildProductionApp(
   env: Env,
   database: DatabaseClient,
 ): Promise<{ app: FastifyInstance; outboxWorker: OutboxWorker }> {
-  const { identity, agency, notifications, outboxWorker, idempotency } = createRuntime(
-    env,
-    database,
-  );
+  const runtime = createRuntime(env, database);
+  const { outboxWorker, idempotency } = runtime;
   const app = await buildApp({
     nodeEnv: env.NODE_ENV,
     logLevel: env.LOG_LEVEL,
@@ -89,9 +98,10 @@ export async function buildProductionApp(
     rateLimitMax: env.RATE_LIMIT_MAX,
     authAttemptsPerMinute: env.AUTH_RATE_LIMIT_MAX,
     trustProxy: env.TRUST_PROXY === 'true',
-    identity,
-    agency,
-    notifications,
+    identity: runtime.identity,
+    agency: runtime.agency,
+    notifications: runtime.notifications,
+    operations: runtime.operations,
     idempotent: createIdempotent(idempotency, env.JWT_SECRET),
     checkDatabase: async () => {
       try {

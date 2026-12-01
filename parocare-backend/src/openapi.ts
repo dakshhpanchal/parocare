@@ -12,6 +12,13 @@ export async function renderOpenApiDocument(): Promise<string> {
     identity: {} as AppDependencies['identity'],
     agency: {} as AppDependencies['agency'],
     notifications: {} as AppDependencies['notifications'],
+    operations: {
+      clients: {},
+      caregivers: {},
+      scheduling: {},
+      coverage: {},
+      verification: {},
+    } as AppDependencies['operations'],
     idempotent: (_request, _reply, _statusCode, work) => work(),
     checkDatabase: () => Promise.resolve(false),
   });

@@ -5,12 +5,9 @@ import { z } from 'zod';
 import { actorFrom } from '../../../shared/http/actor-from.js';
 import { success } from '../../../shared/http/response.js';
 import { successSchema } from '../../../shared/http/schemas.js';
+import { isTimezone } from '../../../shared/time/zoned.js';
 import type { SettingsService } from '../application/settings-service.js';
-import {
-  isTimezone,
-  MAX_OFFER_DEADLINE_MINUTES,
-  MIN_OFFER_DEADLINE_MINUTES,
-} from '../domain/settings.js';
+import { MAX_OFFER_DEADLINE_MINUTES, MIN_OFFER_DEADLINE_MINUTES } from '../domain/settings.js';
 
 const values = {
   name: z.string().trim().min(1).max(200),

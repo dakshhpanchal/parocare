@@ -131,6 +131,7 @@ Modules call `Notifier.notify` for in-app news (with optional email) or `EmailDi
 - `npm test` runs unit, HTTP, architecture, and PGlite tests
 - `npm run lint` and `npm run typecheck`
 - `npm run db:migrate` applies pending SQL files
+- `npm run seed` fills an agency with sample data (see `documentation/SAMPLE_DATA.md`)
 - `npm run provision` creates an agency owner or a platform operator
 - `npm run openapi:export` rewrites `openapi.json`
 

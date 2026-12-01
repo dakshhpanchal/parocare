@@ -24,6 +24,12 @@ import type { AgencyModule } from './modules/agency/agency.module.js';
 import { registerSettingsRoutes } from './modules/agency/presentation/settings.routes.js';
 import type { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { registerNotificationRoutes } from './modules/notifications/presentation/notification.routes.js';
+import type { Operations } from './modules/operations.js';
+import { registerSchedulingRoutes } from './modules/scheduling/presentation/scheduling.routes.js';
+import { registerCoverageRoutes } from './modules/coverage/presentation/coverage.routes.js';
+import { registerMeRoutes } from './modules/verification/presentation/me.routes.js';
+import { registerCaregiverRoutes } from './modules/caregivers/presentation/caregiver.routes.js';
+import { registerClientRoutes } from './modules/clients/presentation/client.routes.js';
 import type { IdentityModule } from './modules/identity/identity.module.js';
 import { registerAccountRoutes } from './modules/identity/presentation/account.routes.js';
 import {
@@ -54,6 +60,7 @@ export type AppDependencies = {
   identity: Pick<IdentityModule, 'auth' | 'platformAuth' | 'accounts'>;
   agency: Pick<AgencyModule, 'settings'>;
   notifications: Pick<NotificationsModule, 'inbox'>;
+  operations: Omit<Operations, 'outboxHandlers'>;
   idempotent: Idempotent;
   checkDatabase: () => Promise<boolean>;
 };
@@ -183,5 +190,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerAccountRoutes(app, deps.identity.accounts, deps.idempotent);
   registerSettingsRoutes(app, deps.agency.settings);
   registerNotificationRoutes(app, deps.notifications.inbox);
+  const { clients, caregivers, scheduling, coverage, verification } = deps.operations;
+  registerClientRoutes(app, clients.clients);
+  registerCaregiverRoutes(app, caregivers.caregivers);
+  registerSchedulingRoutes(app, scheduling.scheduling, deps.idempotent);
+  registerCoverageRoutes(app, coverage.coverage, deps.idempotent);
+  registerMeRoutes(app, verification.work, coverage.coverage, caregivers.caregivers);
   return app;
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { PGlite } from '@electric-sql/pglite';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { sql } from 'drizzle-orm';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
@@ -15,6 +16,7 @@ import { DrizzleOutbox } from '../src/database/drizzle-outbox.js';
 import { listMigrationFiles, migrationsDirectory } from '../src/database/migrate.js';
 import { schema, type AppDatabase } from '../src/database/schema.js';
 import { DatabaseContext } from '../src/database/transaction.js';
+import { createOperations } from '../src/modules/operations.js';
 import { createAgencyModule } from '../src/modules/agency/agency.module.js';
 import {
   createIdentityModule,
@@ -35,7 +37,7 @@ type Database = {
 };
 
 async function pglite(): Promise<Database> {
-  const client = new PGlite();
+  const client = new PGlite({ extensions: { btree_gist } });
   return {
     db: drizzlePglite(client, { schema }) as unknown as AppDatabase,
     exec: async (script) => void (await client.exec(script)),
@@ -52,6 +54,11 @@ async function server(url: string): Promise<Database> {
     onnotice: () => undefined,
   });
   await client.unsafe(`CREATE SCHEMA ${name}`);
+  // Test files start together, and creating an extension is not safe to race.
+  await client.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(4242)`;
+    await tx.unsafe('CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public');
+  });
   return {
     db: drizzlePostgres(client, { schema }),
     exec: async (script) => void (await client.unsafe(script)),
@@ -111,6 +118,16 @@ export async function createHarness(
     logger,
     audit,
   });
+  const operations = createOperations({
+    database: context,
+    clock,
+    ids,
+    audit,
+    outbox,
+    notifier: notifications.dispatcher,
+    agency,
+    identity: () => identity,
+  });
   const identity: IdentityModule = createIdentityModule({
     database: context,
     passwords: new FakeHasher(),
@@ -126,7 +143,13 @@ export async function createHarness(
   for (const [kind, composer] of identity.emailComposers) {
     notifications.sender.register(kind, composer);
   }
-  const worker = new OutboxWorker(outbox, notifications.outboxHandlers, context, clock, logger);
+  const worker = new OutboxWorker(
+    outbox,
+    new Map([...notifications.outboxHandlers, ...operations.outboxHandlers]),
+    context,
+    clock,
+    logger,
+  );
   const app: FastifyInstance = await buildApp({
     nodeEnv: 'test',
     logLevel: 'info',
@@ -137,6 +160,7 @@ export async function createHarness(
     identity,
     agency,
     notifications,
+    operations,
     idempotent: createIdempotent(
       new IdempotencyService(new DrizzleIdempotencyStore(context), context, clock),
       SECRET,
@@ -171,6 +195,7 @@ export async function createHarness(
     context,
     identity,
     notifications,
+    operations,
     mailer,
     outbox,
     worker,

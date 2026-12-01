@@ -1,3 +1,4 @@
+import { isTimezone } from '../../../shared/time/zoned.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 
 export const MIN_OFFER_DEADLINE_MINUTES = 15;
@@ -12,15 +13,6 @@ export type SettingsValues = {
 };
 
 export type Settings = SettingsValues & { version: number };
-
-export function isTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-CA', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function validateSettings(input: SettingsValues): SettingsValues {
   const name = input.name.trim();

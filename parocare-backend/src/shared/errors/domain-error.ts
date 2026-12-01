@@ -41,6 +41,13 @@ export class ForbiddenActionError extends DomainError {
   }
 }
 
+/** Valid on its own, but not in the current state of things. */
+export class ConflictError extends DomainError {
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(code, 409, message, options);
+  }
+}
+
 export class IdempotencyKeyReuseError extends DomainError {
   constructor(options?: ErrorOptions) {
     super(
