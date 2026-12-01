@@ -1,74 +1,78 @@
-# Handover — 30 November 2026
+# Handover — 1 December 2026
+
+Earlier: [30 November 2026](./history/HANDOVER-2026-11-30.md).
 
 ## Summary
 
-Parocare is web software for private-pay home-care agencies in British Columbia: scheduling, replacements, verified visits, timesheets and invoice drafts.
+Subphases 0–9 of [the plan](./PHASE_1_PLAN.md) are built: milestones 1 (foundation), 2 (records) and 3 (core operations). An agency can keep clients and caregivers, plan and publish a schedule, cover absences, and have caregivers clock in and out on a phone. Next is subphase 10, verification.
 
-At the start of the day the repository held a backend example module, placeholder web pages and designs. It now has a shared platform and working sign-in and staff management. Subphases 0, 1 and 2 of [the plan](./PHASE_1_PLAN.md) are merged into `main`.
+To see it working, follow [GETTING_STARTED.md](./GETTING_STARTED.md), then [SAMPLE_DATA.md](./SAMPLE_DATA.md).
 
-## What was done
+## Delivered since 30 November
 
 | Subphase | Delivered |
 |---|---|
-| 0 · Baseline | Fixed lint failures and CORS example; configurable database port; architecture test for all modules; Node 22 pinned; CI actions upgraded |
-| 1 · Shared platform | Transactions, append-only audit log, outbox worker, idempotency keys, OpenAPI export; app shell, shared components, API client, generated types, end-to-end tests, optional commit hook |
-| 2 · Sign-in and staff | Invitations, activation, sign-in, sign-out, password reset, roles and extra permissions, deactivation, separate operator sign-in, provisioning command; matching web screens |
-| Cleanup | `next-env.d.ts` is no longer tracked |
+| 3 · Settings and notifications | Agency settings, in-app inbox, SMTP email with tracked delivery, retries and a phone follow-up list |
+| 4 · Clients | Records, contacts, requirements and exclusions, locations, status changes with impact and history |
+| 5 · Caregivers | Profiles, engagements, credentials, availability, time off; one shared eligibility policy |
+| 6 · Scheduling | Weekly grid, visits, assignment rules, overrides, double-booking prevention |
+| 7 · Series and publication | Weekly repeats, edits to one, future or all, publishing |
+| 8 · Coverage | Call-offs, suggestions, contractor offers, expiry and escalation |
+| 9 · Caregiver mobile web | Own schedule, clock, notes, offers and time off; caregiver sign-in accounts |
+| Tooling | `npm run seed` sample data |
 
 ## Verification
 
-CI passed on `main` at commit `64bb17c`.
+Run from a clean copy of the files Git tracks, and by CI.
 
 | Check | Result |
 |---|---|
-| Backend tests (embedded Postgres and PostgreSQL 16) | 72 passed, 3 skipped: concurrency cases that run only on a real server, where they passed |
-| Web tests | 27 passed |
-| End-to-end tests | 6 passed |
-| Typecheck, lint, builds | Passed |
-| Manual test of sign-in and staff flows | Reported working by the project team, with all four roles created |
+| Backend tests (embedded Postgres and PostgreSQL 16) | 276 passed, 11 skipped: concurrency cases that run only on a real server, where they passed |
+| Web tests | 43 passed |
+| End-to-end tests | 15 passed |
+| Real email through Gmail | All 11 expected messages received; no client names or addresses in them |
+| Breaking 33 safety rules on purpose | 29 noticed at first; tests added for the other 4, then all noticed |
+| Load: 60 caregivers, 6,320 visits, 2,019 random concurrent actions | No server errors, deadlocks or double bookings |
+| Accessibility scan of the main screens | No violations |
+| Upgrading a copy of a development database | Every row count kept |
 
-Not verified: any deployed environment (none exists), and that the admin preview page returns 404 in a production build.
+Acceptance scenarios A–J and L have automated tests. K (billing) belongs to subphase 12; F (corrections) is only partly covered until subphase 10: clock evidence cannot be altered, but the office cannot add a correction yet.
 
-## Next: subphase 3, agency settings and notifications
+Not tested: real phones, screen readers, a deployed environment.
 
-Screens `agency 01` and `auth 03`.
+## Found along the way
 
-1. Agency settings: name, timezone, operations email and optional configuration. The `agencies` table currently holds only name and status.
-2. In-app notification inbox fed by the outbox.
-3. Email behind the existing `Mailer` interface, with delivery states, retries and a phone follow-up flag.
-4. Exit check: a forced email failure shows its delivery state and flag (acceptance scenario H).
+- **Node's timezone data is wrong for BC after November 2026.** Agency time uses bundled data instead (`src/shared/time/zoned.ts`). Keep `moment-timezone` current.
+- **A `coverage/` ignore rule hid the coverage module from Git and the linter.** Both rules are now limited to test reports. Check new code from a clean copy of tracked files before calling it done.
 
-Start by writing a short design note and confirming the two open choices:
+## Next: subphase 10, verification
 
-- **Email provider.** Without one, build against the development mailer.
-- **Offer deadline.** The settings mockup shows 4 hours; the requirements say not to invent it. Current default: leave it blank.
+Screens `verification 01–02`: exceptions (short visits, missing clock-outs, missed visits), a review queue, and corrections added beside the original evidence. The sample data already contains such visits. Decide what counts as short.
 
 ## Known gaps
 
-| Gap | Effect | When |
-|---|---|---|
-| No email provider | In production, invitations and password resets stay queued and fail | Subphase 3 |
-| Admin portal has no screens | Operators can sign in only through the API; agencies are created by command | Subphase 15 |
-| Sign-in limits are per network address, not per account | Weaker protection against guessing; people sharing an address share the limit | Subphase 16 |
-| General limit of 100 requests a minute per address | May be low for a busy office | Subphase 16 |
-| No cleanup of expired sessions, tokens, idempotency keys or processed events | Tables grow | Subphase 16 |
-| Invite dialog takes one role and has no message field | More roles are added on the staff page | Open |
-| Accounts can be renamed only through the API | No screen | Open |
-| Password reset screens have no mockup | Need design review | Open |
-| Accounts created before subphase 2 have no role | Local data only; create new accounts | — |
-| PRD says sessions are kept in browser storage | The document is out of date; see [DECISIONS.md](./DECISIONS.md) | Update PRD |
-| `format:check` fails on several files, including `openapi.json` and some readmes | CI does not run it | Open |
-| Local API and database listen on all network interfaces; the database uses a default password | Reachable from the local network during development | Accepted for now |
+| Gap | When |
+|---|---|
+| Forgotten clock-outs and missed visits cannot be corrected | Subphase 10 |
+| Dashboard, Visits, Timesheets, Billing, Incidents and Reports pages do not exist yet, though their menu items do | Subphases 10–14 |
+| Publishing about 560 visits takes about 3 seconds; large series edits are similar | Subphase 16 |
+| Viewing client records is not logged, only changes | Privacy review |
+| Pickers show the first 100 clients or caregivers | Open |
+| Email uses SMTP; a personal Gmail account is unsuitable for a pilot with client information | Before pilot |
+| Notification times use the browser's timezone data, which may share Node's fault | Open |
+| Sign-in limits are per network address; no cleanup of expired sessions, keys and events | Subphase 16 |
+| Admin portal has no screens | Subphase 15 |
+| `npm audit` reports `cross-spawn`, a development dependency, for a Windows-only flaw; production dependencies report none | Open |
 
 ## Before a pilot
 
-- This GitHub repository is **public**, and now holds requirements, design and planning documents. Confirm that is intended.
-- Answer the open questions in [DECISIONS.md](./DECISIONS.md).
-- Review privacy obligations (PIPA), data residency, backups and monitoring (subphase 16).
+- The database role that runs migrations must be allowed to create the `btree_gist` extension.
+- The web apps and API must share a site, or sign-in cookies are not sent.
+- This repository is public; confirm that is intended.
+- Answer the questions in [DECISIONS.md](./DECISIONS.md), especially the choices not yet confirmed there.
 
 ## Working practice
 
-- Branch from `main`, push, let CI pass, then merge. Merges so far were fast-forward.
-- One migration file per change in `parocare-backend/src/database/migrations`; never edit an applied one.
-- After changing API routes: `npm run openapi:export` in the backend, then `npm run api:types` in the web app. CI rejects stale types.
+- Branch, push, let CI pass, then merge. The pull request to the upstream repository follows this fork's `main`.
+- Never edit an applied migration. After route changes: `npm run openapi:export`, then `npm run api:types` in the web app.
 - Permission strings change in both catalogs; a test keeps them identical.

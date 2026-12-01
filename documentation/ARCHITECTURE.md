@@ -1,6 +1,6 @@
 # Architecture
 
-Technical design of what exists after subphase 2. Planned work is in [PHASE_1_PLAN.md](./PHASE_1_PLAN.md).
+Technical design. The sections up to Web describe subphases 0–2; Operations covers subphases 4–9. Planned work is in [PHASE_1_PLAN.md](./PHASE_1_PLAN.md).
 
 ## Overview
 
@@ -104,3 +104,18 @@ Agency app pages: `/login`, `/accept-invite`, `/forgot-password`, `/reset-passwo
 ## CI
 
 `.github/workflows/ci.yml`: backend (with PostgreSQL), web (including stale-type check), then end-to-end tests.
+
+## Operations
+
+| Concern | Design |
+|---|---|
+| Time | Visits hold the agency's wall clock: a date and minutes after midnight, past 1440 for overnight. Zone rules come from the bundled `moment-timezone` data in `shared/time/zoned.ts`. Never use Node's `Intl` for this: its data still has BC returning to standard time after November 2026. Keep that package current. The API sends clock times as ready-made text |
+| Double booking | Three layers: the caregiver row is locked, the eligibility policy checks overlaps, and an exclusion constraint (`btree_gist`) refuses it in the database. The migration role must be allowed to create that extension |
+| Lock order | Client, series, visit, caregiver, offer |
+| Writing visits | Only `VisitEditor` changes a visit, so rules, notices and offer withdrawal always apply |
+| Assignment | `SchedulingService` commits; `CoverageService` proposes. Only an accepted offer, rechecked at confirmation, assigns a contractor |
+| Timers | Offer deadlines and series top-ups are outbox events with a future time |
+| Own records | `/api/v1/me/...` takes no caregiver id; it comes from the account linked to the caregiver |
+| Evidence | `clock_events` is append-only, keeps what was scheduled, and has no location columns |
+
+Wiring for these modules is in `src/modules/operations.ts`.

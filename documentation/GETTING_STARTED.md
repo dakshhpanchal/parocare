@@ -41,6 +41,8 @@ OWNER_PASSWORD='choose-a-long-password' npm run provision -- agency \
 
 Without `OWNER_PASSWORD`, the command prints an activation link.
 
+To fill an agency with sample records, see [SAMPLE_DATA.md](./SAMPLE_DATA.md).
+
 ## Invitation and reset links
 
 Unless SMTP is configured (below), no email is sent in development. After a few seconds the link appears in the API terminal, in a line starting `mail to`. Alternatively set `MAIL_OUTBOX_DIR=/tmp/parocare-mail` in `.env`, restart the API, and run:

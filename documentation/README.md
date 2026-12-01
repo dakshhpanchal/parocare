@@ -10,6 +10,9 @@ Start with the handover.
 | [DECISIONS.md](./DECISIONS.md) | Decisions taken and questions still open |
 | [PHASE_1_PLAN.md](./PHASE_1_PLAN.md) | Subphases 0–16 and their progress |
 | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) | Visual and interaction standards |
+| [SAMPLE_DATA.md](./SAMPLE_DATA.md) | Filling an agency with sample data, and what to try |
+| [SAMPLE_DATA.md](./SAMPLE_DATA.md) | Filling an agency with sample data, and what to try |
+| [history/](./history/) | Earlier handovers |
 | [reference/](./reference/) | Earlier documents, kept for background |
 
 Related documents elsewhere in the repository:
