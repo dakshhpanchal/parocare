@@ -3,6 +3,7 @@ export type Mail = {
   subject: string;
   /** Plain text. May hold a one-time link, so it must never reach production logs. */
   text: string;
+  replyTo?: string;
 };
 
 export interface Mailer {

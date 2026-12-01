@@ -27,7 +27,7 @@ describe('permissions', () => {
   it('limits caregivers to their own records', () => {
     expect(
       ROLES.caregiver.permissions.filter(
-        (item) => !item.startsWith('selfService.') && item !== 'notifications.inbox.read',
+        (item) => !item.startsWith('selfService.') && !item.startsWith('notifications.inbox.'),
       ),
     ).toEqual([]);
   });

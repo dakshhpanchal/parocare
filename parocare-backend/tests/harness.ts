@@ -15,7 +15,12 @@ import { DrizzleOutbox } from '../src/database/drizzle-outbox.js';
 import { listMigrationFiles, migrationsDirectory } from '../src/database/migrate.js';
 import { schema, type AppDatabase } from '../src/database/schema.js';
 import { DatabaseContext } from '../src/database/transaction.js';
-import { createIdentityModule } from '../src/modules/identity/identity.module.js';
+import { createAgencyModule } from '../src/modules/agency/agency.module.js';
+import {
+  createIdentityModule,
+  type IdentityModule,
+} from '../src/modules/identity/identity.module.js';
+import { createNotificationsModule } from '../src/modules/notifications/notifications.module.js';
 import { JwtAccessTokens } from '../src/shared/auth/jwt-token.js';
 import { createIdempotent } from '../src/shared/http/idempotent.js';
 import { IdempotencyService } from '../src/shared/idempotency/idempotency.js';
@@ -92,19 +97,36 @@ export async function createHarness(
   const mailer = new CapturingMailer();
   const outbox = new DrizzleOutbox(context, ids);
   const accessTokens = new JwtAccessTokens(SECRET, '15m');
-  const identity = createIdentityModule({
+  const audit = new DrizzleAuditLog(context, ids);
+  const agency = createAgencyModule({ database: context, clock, audit });
+  const notifications = createNotificationsModule({
     database: context,
-    passwords: new FakeHasher(),
-    accessTokens,
+    outbox,
     mailer,
+    replyTo: agency.replyTo,
+    webAppUrl: ORIGIN,
+    directory: () => identity.directory,
     clock,
     ids,
     logger,
-    audit: new DrizzleAuditLog(context, ids),
-    outbox,
+    audit,
+  });
+  const identity: IdentityModule = createIdentityModule({
+    database: context,
+    passwords: new FakeHasher(),
+    accessTokens,
+    mail: notifications.dispatcher,
+    notifier: notifications.dispatcher,
+    clock,
+    ids,
+    logger,
+    audit,
     webAppUrl: ORIGIN,
   });
-  const worker = new OutboxWorker(outbox, identity.outboxHandlers, context, clock, logger);
+  for (const [kind, composer] of identity.emailComposers) {
+    notifications.sender.register(kind, composer);
+  }
+  const worker = new OutboxWorker(outbox, notifications.outboxHandlers, context, clock, logger);
   const app: FastifyInstance = await buildApp({
     nodeEnv: 'test',
     logLevel: 'info',
@@ -113,6 +135,8 @@ export async function createHarness(
     authAttemptsPerMinute: 10_000,
     trustProxy: false,
     identity,
+    agency,
+    notifications,
     idempotent: createIdempotent(
       new IdempotencyService(new DrizzleIdempotencyStore(context), context, clock),
       SECRET,
@@ -146,6 +170,7 @@ export async function createHarness(
     clock,
     context,
     identity,
+    notifications,
     mailer,
     outbox,
     worker,

@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+function optionalText() {
+  return z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined);
+}
+
 const databaseEnvSchema = z.object({
   DATABASE_URL: z
     .string()
@@ -20,6 +27,12 @@ const envSchema = databaseEnvSchema.extend({
   WEB_APP_URL: z.url().default('http://localhost:3001'),
   /** Development only: write mail to this folder instead of the log. */
   MAIL_OUTBOX_DIR: z.string().optional(),
+  SMTP_HOST: z.string().min(1).default('smtp.gmail.com'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  /** Blank counts as unset, so the example file can list them. */
+  SMTP_USER: optionalText(),
+  SMTP_PASSWORD: optionalText(),
+  MAIL_FROM: optionalText(),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
   CORS_ORIGINS: z.string().default(''),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),

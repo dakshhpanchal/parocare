@@ -6,7 +6,7 @@ import type { Clock } from '../../../shared/clock/clock.js';
 import { AuthenticationError, ValidationError } from '../../../shared/errors/domain-error.js';
 import type { Principal } from '../../../shared/http/actor.js';
 import type { Logger } from '../../../shared/logging/logger.js';
-import type { Outbox } from '../../../shared/outbox/outbox.js';
+import type { EmailDispatch, Notifier } from '../../../shared/notifications/ports.js';
 import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
 import { normalizeEmail, type Account } from '../domain/account.js';
 import type {
@@ -19,7 +19,7 @@ import type {
   TokenPurpose,
 } from '../domain/repositories.js';
 import type { RoleKey } from '../domain/roles.js';
-import { IdentityEvent } from './events.js';
+import { IdentityEmail } from './one-time-links.js';
 import type { IssuedSession, SessionIssuer } from './session-issuer.js';
 
 export type ProfileView = {
@@ -65,7 +65,8 @@ export class AuthService {
     private readonly clock: Clock,
     private readonly unitOfWork: UnitOfWork,
     private readonly audit: AuditLog,
-    private readonly outbox: Outbox,
+    private readonly mail: EmailDispatch,
+    private readonly notifier: Notifier,
     private readonly logger: Logger,
   ) {}
 
@@ -138,6 +139,7 @@ export class AuthService {
       if (!member) {
         throw new ValidationError(INVALID_LINK);
       }
+      await this.announceActivation(account);
       return this.signIn(member, 'identity.account.activated', requestId);
     });
   }
@@ -148,11 +150,10 @@ export class AuthService {
       const member = await this.member({ email: normalizeEmail(email) });
       if (member) {
         const { id, tenantId } = member.account.snapshot();
-        await this.outbox.publish({
+        await this.mail.requestEmail({
           tenantId,
-          type: IdentityEvent.PasswordResetRequested,
-          payload: { userId: id },
-          occurredAt: this.clock.now(),
+          userId: id,
+          kind: IdentityEmail.PasswordReset,
         });
       }
     });
@@ -170,6 +171,24 @@ export class AuthService {
       await this.redeem(account, version, record);
       await this.sessions.revokeAll(id, this.clock.now());
       await this.record(tenantId, id, 'identity.password.reset', requestId);
+    });
+  }
+
+  /** Tells whoever sent the invitation that it was accepted. */
+  private async announceActivation(account: Account): Promise<void> {
+    const { id, tenantId, name, createdBy } = account.snapshot();
+    const inviter = createdBy === id ? null : await this.accounts.findById(tenantId, createdBy);
+    if (!inviter?.isActive) {
+      return;
+    }
+    await this.notifier.notify({
+      tenantId,
+      userIds: [createdBy],
+      category: 'staff',
+      title: 'Invitation accepted',
+      body: `${name} activated their account.`,
+      link: `/staff/${id}`,
+      email: true,
     });
   }
 

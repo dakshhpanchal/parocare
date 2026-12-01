@@ -6,14 +6,14 @@ import { RandomSecretTokens } from '../../shared/auth/secret-token.js';
 import type { Clock } from '../../shared/clock/clock.js';
 import type { IdGenerator } from '../../shared/ids/id-generator.js';
 import type { Logger } from '../../shared/logging/logger.js';
-import type { Mailer } from '../../shared/mail/mailer.js';
-import type { Outbox } from '../../shared/outbox/outbox.js';
+import type { EmailDispatch, Notifier } from '../../shared/notifications/ports.js';
 import { AccountService } from './application/account-service.js';
 import { AuthService } from './application/auth-service.js';
 import { OneTimeLinks } from './application/one-time-links.js';
 import { PlatformAuthService } from './application/platform-auth-service.js';
 import { ProvisioningService } from './application/provisioning-service.js';
 import { SessionIssuer } from './application/session-issuer.js';
+import { AccountDirectory } from './application/staff-directory.js';
 import { DrizzleAccountRepository } from './infrastructure/drizzle-account-repository.js';
 import {
   DrizzleAgencyRepository,
@@ -26,15 +26,15 @@ export function createIdentityModule(deps: {
   database: DatabaseContext;
   passwords: PasswordHasher;
   accessTokens: AccessTokens;
-  mailer: Mailer;
+  mail: EmailDispatch;
+  notifier: Notifier;
   clock: Clock;
   ids: IdGenerator;
   logger: Logger;
   audit: AuditLog;
-  outbox: Outbox;
   webAppUrl: string;
 }) {
-  const { database, clock, ids, passwords, accessTokens, audit, outbox, logger } = deps;
+  const { database, clock, ids, passwords, accessTokens, audit, logger } = deps;
   const accounts = new DrizzleAccountRepository(database);
   const agencies = new DrizzleAgencyRepository(database);
   const sessions = new DrizzleSessionRepository(database);
@@ -42,16 +42,7 @@ export function createIdentityModule(deps: {
   const operators = new DrizzleOperatorRepository(database);
   const secrets = new RandomSecretTokens();
   const issuer = new SessionIssuer(sessions, accessTokens, secrets, clock, ids, database);
-  const links = new OneTimeLinks(
-    accounts,
-    agencies,
-    tokens,
-    secrets,
-    deps.mailer,
-    clock,
-    ids,
-    deps.webAppUrl,
-  );
+  const links = new OneTimeLinks(accounts, agencies, tokens, secrets, clock, ids, deps.webAppUrl);
   return {
     auth: new AuthService(
       accounts,
@@ -65,11 +56,22 @@ export function createIdentityModule(deps: {
       clock,
       database,
       audit,
-      outbox,
+      deps.mail,
+      deps.notifier,
       logger,
     ),
     platformAuth: new PlatformAuthService(operators, issuer, accessTokens, passwords, logger),
-    accounts: new AccountService(accounts, agencies, sessions, clock, ids, database, audit, outbox),
+    accounts: new AccountService(
+      accounts,
+      agencies,
+      sessions,
+      clock,
+      ids,
+      database,
+      audit,
+      deps.mail,
+      deps.notifier,
+    ),
     provisioning: new ProvisioningService(
       accounts,
       agencies,
@@ -81,7 +83,8 @@ export function createIdentityModule(deps: {
       database,
       audit,
     ),
-    outboxHandlers: links.handlers(),
+    directory: new AccountDirectory(accounts),
+    emailComposers: links.composers(),
   };
 }
 

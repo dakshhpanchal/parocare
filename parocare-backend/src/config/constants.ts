@@ -10,6 +10,7 @@ export const REDACT_PATHS = [
   'password',
   'passwordHash',
   'refreshToken',
+  'SMTP_PASSWORD',
   'accessToken',
 ] as const;
 export const IDEMPOTENCY_KEY_PATTERN = /^[\w-]{8,128}$/;

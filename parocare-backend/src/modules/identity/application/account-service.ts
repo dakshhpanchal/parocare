@@ -12,7 +12,7 @@ import {
 } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
-import type { Outbox } from '../../../shared/outbox/outbox.js';
+import type { EmailDispatch, Notifier } from '../../../shared/notifications/ports.js';
 import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
 import { Account, normalizeEmail, type Grants } from '../domain/account.js';
 import type {
@@ -28,7 +28,7 @@ import {
   type AccountDetailView,
   type AccountView,
 } from './account-view.js';
-import { IdentityEvent } from './events.js';
+import { IdentityEmail } from './one-time-links.js';
 
 export type InviteCommand = Grants & { email: string; name: string };
 
@@ -43,7 +43,8 @@ export class AccountService {
     private readonly ids: IdGenerator,
     private readonly unitOfWork: UnitOfWork,
     private readonly audit: AuditLog,
-    private readonly outbox: Outbox,
+    private readonly mail: EmailDispatch,
+    private readonly notifier: Notifier,
   ) {}
 
   roles(actor: ActorContext): Role[] {
@@ -116,10 +117,17 @@ export class AccountService {
 
   setGrants(actor: ActorContext, id: string, input: Grants & { version: number }) {
     this.authorize(actor, Permission.identity.grants.update);
-    return this.change(actor, id, input.version, 'identity.grants.updated', (account, now) => {
-      this.assertMayGrant(actor, account, input);
-      account.setGrants(input, actor.actorId, now);
-    });
+    return this.change(
+      actor,
+      id,
+      input.version,
+      'identity.grants.updated',
+      (account, now) => {
+        this.assertMayGrant(actor, account, input);
+        account.setGrants(input, actor.actorId, now);
+      },
+      (account) => this.announceAccessChange(actor, account),
+    );
   }
 
   deactivate(actor: ActorContext, id: string, input: { version: number }) {
@@ -143,6 +151,7 @@ export class AccountService {
     version: number,
     action: string,
     apply: Change,
+    after?: (account: Account) => Promise<void>,
   ): Promise<AccountDetailView> {
     return this.unitOfWork.run(async () => {
       await this.agencies.lock(actor.tenantId);
@@ -170,7 +179,23 @@ export class AccountService {
         await this.sessions.revokeAll(id, now);
       }
       await this.record(actor, action, id);
+      await after?.(account);
       return toAccountDetailView(account);
+    });
+  }
+
+  private async announceAccessChange(actor: ActorContext, account: Account): Promise<void> {
+    const { id, tenantId } = account.snapshot();
+    if (!account.isActive || id === actor.actorId) {
+      return;
+    }
+    await this.notifier.notify({
+      tenantId,
+      userIds: [id],
+      category: 'staff',
+      title: 'Your access changed',
+      body: 'An administrator updated what you can do in Parocare.',
+      email: true,
     });
   }
 
@@ -208,12 +233,7 @@ export class AccountService {
   }
 
   private requestInvitation(tenantId: string, userId: string): Promise<void> {
-    return this.outbox.publish({
-      tenantId,
-      type: IdentityEvent.InvitationRequested,
-      payload: { userId },
-      occurredAt: this.clock.now(),
-    });
+    return this.mail.requestEmail({ tenantId, userId, kind: IdentityEmail.Invitation });
   }
 
   private record(actor: ActorContext, action: string, accountId: string): Promise<void> {

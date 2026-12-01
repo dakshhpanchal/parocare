@@ -2,7 +2,6 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 
 import { auditLogTable, idempotencyKeysTable, outboxEventsTable } from './platform.tables.js';
 import {
-  agenciesTable,
   oneTimeTokensTable,
   operatorsTable,
   sessionsTable,
@@ -10,6 +9,11 @@ import {
   userRolesTable,
   usersTable,
 } from '../modules/identity/infrastructure/tables.js';
+import {
+  emailDeliveriesTable,
+  notificationsTable,
+} from '../modules/notifications/infrastructure/tables.js';
+import { agenciesTable } from './agencies.table.js';
 
 export const schema = {
   agencies: agenciesTable,
@@ -19,6 +23,8 @@ export const schema = {
   oneTimeTokens: oneTimeTokensTable,
   sessions: sessionsTable,
   operators: operatorsTable,
+  notifications: notificationsTable,
+  emailDeliveries: emailDeliveriesTable,
   auditLog: auditLogTable,
   outboxEvents: outboxEventsTable,
   idempotencyKeys: idempotencyKeysTable,

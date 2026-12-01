@@ -20,6 +20,10 @@ import type { OperatorPrincipal, Principal } from './shared/http/actor.js';
 import type { Idempotent } from './shared/http/idempotent.js';
 import { failure } from './shared/http/response.js';
 import { registerHealthRoutes } from './modules/health/health.routes.js';
+import type { AgencyModule } from './modules/agency/agency.module.js';
+import { registerSettingsRoutes } from './modules/agency/presentation/settings.routes.js';
+import type { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { registerNotificationRoutes } from './modules/notifications/presentation/notification.routes.js';
 import type { IdentityModule } from './modules/identity/identity.module.js';
 import { registerAccountRoutes } from './modules/identity/presentation/account.routes.js';
 import {
@@ -48,6 +52,8 @@ export type AppDependencies = {
   trustProxy: boolean;
   authAttemptsPerMinute: number;
   identity: Pick<IdentityModule, 'auth' | 'platformAuth' | 'accounts'>;
+  agency: Pick<AgencyModule, 'settings'>;
+  notifications: Pick<NotificationsModule, 'inbox'>;
   idempotent: Idempotent;
   checkDatabase: () => Promise<boolean>;
 };
@@ -175,5 +181,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerAuthRoutes(app, deps.identity.auth, authOptions);
   registerPlatformAuthRoutes(app, deps.identity.platformAuth, authOptions);
   registerAccountRoutes(app, deps.identity.accounts, deps.idempotent);
+  registerSettingsRoutes(app, deps.agency.settings);
+  registerNotificationRoutes(app, deps.notifications.inbox);
   return app;
 }

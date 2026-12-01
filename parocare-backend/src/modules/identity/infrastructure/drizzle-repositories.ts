@@ -11,8 +11,8 @@ import type {
   Session,
   SessionRepository,
 } from '../domain/repositories.js';
+import { agenciesTable as agencies } from '../../../database/agencies.table.js';
 import {
-  agenciesTable as agencies,
   oneTimeTokensTable as tokens,
   operatorsTable as operators,
   sessionsTable as sessions,

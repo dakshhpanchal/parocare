@@ -96,7 +96,11 @@ Create a Parocare operator:
 OPERATOR_PASSWORD='choose-a-long-password' npm run provision -- operator --email ops@example.com --name "Sam"
 ```
 
-In development, invitation and reset mail appears in the API log, or as files when `MAIL_OUTBOX_DIR` is set. No email provider is wired in yet, so in production these events stay queued and fail.
+Email goes over SMTP when `SMTP_USER` and `SMTP_PASSWORD` are set. Otherwise development prints it in the API log, or writes files when `MAIL_OUTBOX_DIR` is set; production then fails each delivery.
+
+## Telling people things
+
+Modules call `Notifier.notify` for in-app news (with optional email) or `EmailDispatch.requestEmail` for a message written at send time, inside the unit of work that caused it. The notifications module tracks each email: five attempts, then a phone follow-up flag.
 
 `/health` is liveness. `/ready` runs `select 1`. The server does not apply migrations on startup. Run `npm run db:migrate` as a deploy step.
 
@@ -132,4 +136,4 @@ In development, invitation and reset mail appears in the API log, or as files wh
 
 ## Next production pieces
 
-An email provider, cleanup of expired sessions, tokens, idempotency keys and processed outbox events, and the next bounded contexts. The composition root is the place to add those adapters.
+Cleanup of expired sessions, tokens, idempotency keys and processed outbox events, and the next bounded contexts. The composition root is the place to add those adapters.

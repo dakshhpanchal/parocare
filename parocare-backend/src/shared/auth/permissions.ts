@@ -149,6 +149,11 @@ export const Permission = {
   notifications: {
     inbox: {
       read: 'notifications.inbox.read',
+      update: 'notifications.inbox.update',
+    },
+    deliveries: {
+      read: 'notifications.deliveries.read',
+      resolve: 'notifications.deliveries.resolve',
     },
   },
   reporting: {

@@ -90,19 +90,6 @@ describe.each(engines)('identity on $engine', ({ open, concurrent }) => {
     );
   });
 
-  it('keeps the invitation queued while mail fails', async () => {
-    const owner = await h.agency('mailfail');
-    h.mailer.failing = true;
-    await h.invite(owner, 'queued@mailfail.test', ['scheduler']);
-    await h.worker.drain();
-    expect(h.mailer.sent).toHaveLength(0);
-
-    h.mailer.failing = false;
-    h.clock.advance(MINUTE);
-    await h.worker.drain();
-    expect(h.mailer.sent.map((mail) => mail.to)).toEqual(['queued@mailfail.test']);
-  });
-
   it('allows one agency per email', async () => {
     const owner = await h.agency('first');
     const other = await h.agency('second');

@@ -30,6 +30,8 @@ export interface AccountRepository {
     query: AccountListQuery,
   ): Promise<{ items: Account[]; totalItems: number }>;
   countActiveOwners(tenantId: string): Promise<number>;
+  findMany(tenantId: string, ids: readonly string[]): Promise<Account[]>;
+  listActive(tenantId: string): Promise<Account[]>;
 }
 
 export interface AgencyRepository {

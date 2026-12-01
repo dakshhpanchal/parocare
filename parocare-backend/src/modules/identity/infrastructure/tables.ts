@@ -10,15 +10,8 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
+import { agenciesTable } from '../../../database/agencies.table.js';
 import { auditColumns, instant } from '../../../database/columns.js';
-
-export const agenciesTable = pgTable('agencies', {
-  id: uuid('id').primaryKey(),
-  name: varchar('name', { length: 200 }).notNull(),
-  status: varchar('status', { length: 20 }).$type<'active' | 'suspended'>().notNull(),
-  createdAt: instant('created_at').notNull(),
-  updatedAt: instant('updated_at').notNull(),
-});
 
 export const usersTable = pgTable(
   'users',

@@ -52,7 +52,7 @@ export const ROLES: Readonly<Record<RoleKey, Role>> = {
   caregiver: {
     key: 'caregiver',
     label: 'Caregiver',
-    permissions: [...selfService, P.notifications.inbox.read],
+    permissions: [...selfService, ...Object.values(P.notifications.inbox)],
   },
 };
 

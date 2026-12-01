@@ -122,6 +122,22 @@ export class DrizzleAccountRepository implements AccountRepository {
     return { items: await this.withGrants(rows), totalItems: Number(totals[0]?.total ?? 0) };
   }
 
+  async findMany(tenantId: string, ids: readonly string[]): Promise<Account[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.many(activeInTenant(users, tenantId, inArray(users.id, [...ids])));
+  }
+
+  async listActive(tenantId: string): Promise<Account[]> {
+    return this.many(activeInTenant(users, tenantId, eq(users.status, 'active')));
+  }
+
+  private async many(where: SQL): Promise<Account[]> {
+    const rows = await this.database.current().select().from(users).where(where);
+    return this.withGrants(rows);
+  }
+
   async countActiveOwners(tenantId: string): Promise<number> {
     const rows = await this.database
       .current()
