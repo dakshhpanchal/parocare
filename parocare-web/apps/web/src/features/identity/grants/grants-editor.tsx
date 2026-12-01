@@ -4,7 +4,6 @@ import { useSession } from '@parocare/auth';
 import { listAgencyPermissions, Permission, useCan } from '@parocare/permissions';
 import { Alert, Button, CheckboxField } from '@parocare/ui';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
 import { useSaveGrants, type AccountDetail, type Role } from '../accounts/api/accounts';
 import { moduleLabel, permissionLabel } from './labels';
@@ -38,10 +37,7 @@ export function GrantsEditor({ account, roles }: { account: AccountDetail; roles
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate(
-          { roles: selected, extraPermissions: extras, version: account.version },
-          { onSuccess: () => toast.success('Permissions saved') },
-        );
+        save.mutate({ roles: selected, extraPermissions: extras, version: account.version });
       }}
     >
       {save.error ? <Alert>{save.error.message}</Alert> : null}

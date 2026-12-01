@@ -1,6 +1,7 @@
 import type { paths } from '@parocare/api';
 import { useSession } from '@parocare/auth';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 
@@ -58,11 +59,16 @@ export function useRoles() {
 }
 
 /** Runs a change, then reloads anything it may have affected, whether or not it succeeded. */
-function useAccountMutation<Input>(change: (input: Input) => Promise<AccountDetail>) {
+function useAccountMutation<Input>(
+  change: (input: Input) => Promise<AccountDetail>,
+  // Runs even if the form that started the change has been rebuilt meanwhile.
+  onSuccess?: () => void,
+) {
   const key = useKey();
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
+    ...(onSuccess ? { onSuccess } : {}),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
 }
@@ -77,6 +83,7 @@ export function useSaveGrants(id: string) {
   return useAccountMutation(
     (body: { roles: AccountDetail['roles']; extraPermissions: string[]; version: number }) =>
       api.put<AccountDetail>(`${base}/${id}/grants`, body),
+    () => toast.success('Permissions saved'),
   );
 }
 

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
+import { useUnreadCount } from '@/features/notifications/inbox/api';
 import { auth, sessionStore } from '@/lib/session';
 
 import { agencyNav } from './nav';
@@ -18,6 +19,7 @@ function retry() {
 /** Signed-in pages. The API still checks every request; this only decides what to show. */
 export function Shell({ children }: { children: ReactNode }) {
   const { status, user, permissions } = useSession();
+  const unread = useUnreadCount();
   const path = usePathname();
   const router = useRouter();
 
@@ -40,7 +42,11 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <AppShell
       product="Parocare"
-      items={agencyNav.filter((item) => permissions.includes(item.permission))}
+      items={agencyNav
+        .filter((item) => permissions.includes(item.permission))
+        .map((item) =>
+          item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
+        )}
       currentPath={path}
       link={Link}
       headerEnd={

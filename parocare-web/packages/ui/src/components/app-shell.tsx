@@ -11,6 +11,8 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** A count of things waiting, such as unread notifications. */
+  badge?: number;
 };
 
 export type LinkComponent = ComponentType<{
@@ -45,7 +47,7 @@ function Navigation({
   return (
     <nav aria-label="Main">
       <ul className="flex flex-col gap-1">
-        {items.map(({ href, label, icon: Icon }) => {
+        {items.map(({ href, label, icon: Icon, badge }) => {
           const current = isCurrent(currentPath, href);
           return (
             <li key={href}>
@@ -60,6 +62,12 @@ function Navigation({
               >
                 <Icon aria-hidden className="size-5" strokeWidth={1.8} />
                 {label}
+                {badge ? (
+                  <span className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-foreground tabular-nums">
+                    {badge}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                ) : null}
               </Link>
             </li>
           );
