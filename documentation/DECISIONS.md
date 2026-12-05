@@ -66,26 +66,29 @@ Not yet confirmed by the product team. Each is small to change.
 | Default | Where it matters |
 |---|---|
 | Open configuration (rates, offer deadline, geofence, approvers) stays blank; nothing is invented | Settings, scheduling, billing |
-| Timesheet approval limited to Owner and Admin | Subphase 11 |
+| Pay periods every two weeks, counted from Monday 5 January 2026; an agency setting (weekly and twice-monthly also offered) | Subphase 11 |
+| Timesheet approval limited to Owner and Admin (`timesheets.periods.approve`); Schedulers may submit | Subphase 11 |
+| Pay and bill rates blank until entered; timesheets and drafts then show hours only, no amounts | Subphases 11–12 |
+| No tax unless a client's agreement sets a percentage | Subphase 12 |
 | Grants-screen wildcards such as `scheduling.*` are shorthand; exact strings are stored | Permissions |
 | Token lifetimes: access 15 minutes, session 14 idle days, invitation 7 days, reset 1 hour | Identity |
 | Deployment on AWS in a Canadian region (suggested, not required by any document) | Subphase 16 |
 
 ## Open questions for the product team
 
-### Needed before subphase 11, timesheets
+### Timesheets: built with defaults, confirm
 
-Until answered, timesheets are built so these are easy to change later.
+Built with the defaults shown. Each can be changed: period and approvers in settings or permissions, rates per engagement.
 
 | # | Question | Options | Current default |
 |---|---|---|---|
-| 1 | How long is a timesheet period? | Weekly, every two weeks, or twice a month | Not set |
+| 1 | How long is a timesheet period? | Weekly, every two weeks, or twice a month | Every two weeks from Monday 5 January 2026 |
 | 2 | Who approves timesheets? | Owners and Admins, also Schedulers, or a named person | Owners and Admins |
-| 3 | What are the pay rates? | Per caregiver, per engagement type, or per service | Left blank: none invented |
+| 3 | What are the pay rates? | Per caregiver, per engagement type, or per service | Per engagement, left blank |
 
 ### Needed later
 
-4. Bill rates and tax handling, for invoice drafts (subphase 12).
+4. Bill rates and tax handling for invoice drafts. Built: one hourly rate per client agreement, blank until entered; tax only if the agreement sets a percentage; a rate per service is not supported.
 5. Which email service for the pilot? Development uses SMTP.
 6. Is the 4-hour offer deadline in the settings mockup approved, or blank per agency?
 7. Is the override rule above right: Owners and Admins, for credentials only, with a reason?

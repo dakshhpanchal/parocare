@@ -56,7 +56,22 @@ The pull request was merged upstream. **Subphase 10, verification, is built** on
 
 Tests: backend 308 passed, 12 skipped (PostgreSQL only); web 43; browser 16. Deliberately breaking each of the 18 verification rules is noticed by the tests. On the first browser run one older test timed out while the development server compiled from cold; it passed in two full runs after.
 
-## Next: subphase 11, timesheets
+## Update, 6 December 2026 (later): subphases 11–13
+
+Built on branch `feat/phase1-hours-money-incidents` with default answers to the open questions (see [DECISIONS.md](./DECISIONS.md)):
+
+- **Timesheets.** Pay periods every two weeks from Monday 5 January 2026, or weekly or twice a month (Settings). A finished period is submitted once every visit in it is decided; Owners and Admins approve or reopen. Approval freezes each caregiver's hours and pay into append-only lines, so later rate changes do not alter it. Employee and contractor hours are kept apart. Once a period is submitted, its visits cannot be reviewed again until it is reopened. Pay rates sit on each engagement and are shown only to those with `timesheets.payables.read`.
+- **Billing.** Each client has dated agreements, which may not overlap: bill for worked or scheduled hours, an hourly rate, a minimum per visit, round-up minutes and tax. An invoice draft takes a finished range of up to 92 days. Its visits must be decided and not on another live draft (a database index enforces billing once), and the draft lists the visits left out and why. Drafts are numbered INV-1, INV-2, and so on; they can be marked ready or voided, and voiding frees their visits. There are no payments or sending.
+- **Incidents.** INC numbers, severity, owner (told by notification), links to a client, caregiver or visit, an append-only timeline of notes and actions, resolve and reopen.
+- Screens: Timesheets (periods and a period page), Billing (drafts, agreements, a draft page, and a Billing tab on each client), Incidents (list, report and a detail page with the timeline), the settings fields for pay periods, and a pay rate on engagements.
+
+Tests: backend 346 passed and 13 skipped (PostgreSQL only); web 49; browser 19. Deliberately breaking each of 16 new rules is noticed. The local database is migrated to 0008 (backup in `~/parocare-backups`). The sample data is not reseeded, because the seed leaves an agency with caregivers alone; a fresh owner gets agreements without rates and two incidents.
+
+Not built: picking a visit when reporting an incident in the screens (the API accepts it), and exporting timesheets.
+
+## Next: subphase 14, dashboard and reports
+
+## Earlier: subphase 11, timesheets (now done)
 
 Periods, submit, approve and lock; employee and contractor payables kept separate from client billable; built on `ReviewService.worked()`. Three questions are open with the product team: period length, who approves, and pay rates. They are listed in [DECISIONS.md](./DECISIONS.md); build so each is easy to change once answered.
 
@@ -69,7 +84,7 @@ Screens `verification 01–02`: exceptions (short visits, missing clock-outs, mi
 | Gap | When |
 |---|---|
 | Forgotten clock-outs and missed visits cannot be corrected | Subphase 10 |
-| Dashboard, Visits, Timesheets, Billing, Incidents and Reports pages do not exist yet, though their menu items do | Subphases 10–14 |
+| Dashboard and Reports pages do not exist yet, though their menu items do | Subphase 14 |
 | Publishing about 560 visits takes about 3 seconds; large series edits are similar | Subphase 16 |
 | Viewing client records is not logged, only changes | Privacy review |
 | Pickers show the first 100 clients or caregivers | Open |
