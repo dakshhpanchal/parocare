@@ -45,7 +45,22 @@ Not tested: real phones, screen readers, a deployed environment.
 - **Node's timezone data is wrong for BC after November 2026.** Agency time uses bundled data instead (`src/shared/time/zoned.ts`). Keep `moment-timezone` current.
 - **A `coverage/` ignore rule hid the coverage module from Git and the linter.** Both rules are now limited to test reports. Check new code from a clean copy of tracked files before calling it done.
 
-## Next: subphase 10, verification
+## Update, 6 December 2026
+
+The pull request was merged upstream. **Subphase 10, verification, is built** on branch `feat/phase1-verification`:
+
+- The **Visits** page lists finished visits with problems: not covered, no clock-in, no clock-out, late start, early finish, short or long. A Reviewed tab shows decisions.
+- The office accepts the clocked times, records the actual times, or marks a visit not worked, always with a reason. Decisions are kept in order and never edited; the clock evidence is never changed (acceptance scenario F).
+- `ReviewService.worked()` gives timesheets the minutes worked for every finished visit, and says which still need a decision.
+- The tolerance is an agency setting, 15 minutes by default.
+
+Tests: backend 308 passed, 12 skipped (PostgreSQL only); web 43; browser 16. Deliberately breaking each of the 18 verification rules is noticed by the tests. On the first browser run one older test timed out while the development server compiled from cold; it passed in two full runs after.
+
+## Next: subphase 11, timesheets
+
+Periods, submit, approve and lock; employee and contractor payables kept separate from client billable; built on `ReviewService.worked()`. Needs decisions first: period length, who approves (currently Owner and Admin), and pay rates.
+
+## Earlier: subphase 10, verification (now done)
 
 Screens `verification 01–02`: exceptions (short visits, missing clock-outs, missed visits), a review queue, and corrections added beside the original evidence. The sample data already contains such visits. Decide what counts as short.
 

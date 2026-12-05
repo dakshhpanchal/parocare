@@ -28,6 +28,20 @@ Approved 1 Dec 2026. The same rules apply to every agency for now; per-agency se
 | Credential types | Created by each agency; none preset |
 | Time off | Whole days |
 
+## Verification: choices made while building
+
+Not yet confirmed by the product team.
+
+| Choice | Detail |
+|---|---|
+| Review tolerance | 15 minutes, set per agency in Settings (0–240) |
+| What is flagged | Not covered, no clock-in, no clock-out, late start, early finish, short, long |
+| What "short" means | Small lateness and early leaving that add up past the tolerance; larger ones are named on their own |
+| Decisions | Accept the clocked times, record actual times, or not worked; each needs a reason. Decisions are never edited: a later one counts |
+| Who decides | Anyone with `verification.exceptions.review`; recording times also needs `verification.clock.correct`. Owners, Admins and Schedulers have both |
+| Caregiver told of a correction | No |
+| Queue window | The last two months |
+
 ## Scheduling, coverage and clock: choices made while building
 
 Not yet confirmed by the product team. Each is small to change.
