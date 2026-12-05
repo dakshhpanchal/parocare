@@ -10,6 +10,7 @@ export const agenciesTable = pgTable('agencies', {
   timezone: varchar('timezone', { length: 64 }).notNull().default('America/Vancouver'),
   opsEmail: varchar('ops_email', { length: 320 }),
   offerDeadlineMinutes: integer('offer_deadline_minutes'),
+  visitToleranceMinutes: integer('visit_tolerance_minutes').notNull().default(15),
   createdAt: instant('created_at').notNull(),
   updatedAt: instant('updated_at').notNull(),
   updatedBy: uuid('updated_by'),

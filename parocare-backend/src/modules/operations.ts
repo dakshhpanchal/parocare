@@ -77,6 +77,7 @@ export function createOperations(deps: {
     records,
     ...lookups,
     scheduling: scheduling.scheduling,
+    tolerance: agency.visitTolerance,
   });
   const outboxHandlers: OutboxHandlers = new Map([
     ...scheduling.outboxHandlers,

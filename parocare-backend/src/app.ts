@@ -27,6 +27,7 @@ import { registerNotificationRoutes } from './modules/notifications/presentation
 import type { Operations } from './modules/operations.js';
 import { registerSchedulingRoutes } from './modules/scheduling/presentation/scheduling.routes.js';
 import { registerCoverageRoutes } from './modules/coverage/presentation/coverage.routes.js';
+import { registerVerificationRoutes } from './modules/verification/presentation/verification.routes.js';
 import { registerMeRoutes } from './modules/verification/presentation/me.routes.js';
 import { registerCaregiverRoutes } from './modules/caregivers/presentation/caregiver.routes.js';
 import { registerClientRoutes } from './modules/clients/presentation/client.routes.js';
@@ -195,6 +196,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerCaregiverRoutes(app, caregivers.caregivers);
   registerSchedulingRoutes(app, scheduling.scheduling, deps.idempotent);
   registerCoverageRoutes(app, coverage.coverage, deps.idempotent);
+  registerVerificationRoutes(app, verification.reviews);
   registerMeRoutes(app, verification.work, coverage.coverage, caregivers.caregivers);
   return app;
 }

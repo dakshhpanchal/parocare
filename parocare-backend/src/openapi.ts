@@ -17,7 +17,7 @@ export async function renderOpenApiDocument(): Promise<string> {
       caregivers: {},
       scheduling: {},
       coverage: {},
-      verification: {},
+      verification: { reviews: {}, work: {} },
     } as AppDependencies['operations'],
     idempotent: (_request, _reply, _statusCode, work) => work(),
     checkDatabase: () => Promise.resolve(false),

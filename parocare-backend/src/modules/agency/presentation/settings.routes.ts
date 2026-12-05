@@ -19,6 +19,7 @@ const values = {
     .min(MIN_OFFER_DEADLINE_MINUTES)
     .max(MAX_OFFER_DEADLINE_MINUTES)
     .nullable(),
+  visitToleranceMinutes: z.number().int().min(0).max(240),
   version: z.number().int().positive(),
 };
 const settingsSchema = z.object({
@@ -26,6 +27,7 @@ const settingsSchema = z.object({
   timezone: z.string(),
   opsEmail: z.string().nullable(),
   offerDeadlineMinutes: z.number().int().nullable(),
+  visitToleranceMinutes: z.number().int(),
   version: z.number().int(),
 });
 
