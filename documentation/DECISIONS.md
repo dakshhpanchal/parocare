@@ -73,14 +73,26 @@ Not yet confirmed by the product team. Each is small to change.
 
 ## Open questions for the product team
 
-1. Which email service for the pilot? Development uses SMTP.
-2. Is the 4-hour offer deadline in the settings mockup approved, or blank per agency?
-3. Who approves timesheets? Is the override rule above right?
-4. Pay rates, bill rates and tax handling?
-5. Timesheet period length?
-6. Will any caregiver work for two agencies on Parocare? The current design needs a separate email for each.
-7. Does the authorization PRD's role management need screens in Phase 1?
-8. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) are intended for Parocare?
-9. Should the repository stay public?
+### Needed before subphase 11, timesheets
+
+Until answered, timesheets are built so these are easy to change later.
+
+| # | Question | Options | Current default |
+|---|---|---|---|
+| 1 | How long is a timesheet period? | Weekly, every two weeks, or twice a month | Not set |
+| 2 | Who approves timesheets? | Owners and Admins, also Schedulers, or a named person | Owners and Admins |
+| 3 | What are the pay rates? | Per caregiver, per engagement type, or per service | Left blank: none invented |
+
+### Needed later
+
+4. Bill rates and tax handling, for invoice drafts (subphase 12).
+5. Which email service for the pilot? Development uses SMTP.
+6. Is the 4-hour offer deadline in the settings mockup approved, or blank per agency?
+7. Is the override rule above right: Owners and Admins, for credentials only, with a reason?
+8. Are the verification choices above right: 15-minute tolerance and the meaning of "short"?
+9. Will any caregiver work for two agencies on Parocare? The current design needs a separate email for each.
+10. Does the authorization PRD's role management need screens in Phase 1?
+11. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) are intended for Parocare?
+12. Should the repository stay public?
 
 Still unset by the requirements: offer deadlines, rates, geofence policy, approvers, pilot pricing, and whether to enable drag-and-drop, GPS or signatures.

@@ -58,7 +58,7 @@ Tests: backend 308 passed, 12 skipped (PostgreSQL only); web 43; browser 16. Del
 
 ## Next: subphase 11, timesheets
 
-Periods, submit, approve and lock; employee and contractor payables kept separate from client billable; built on `ReviewService.worked()`. Needs decisions first: period length, who approves (currently Owner and Admin), and pay rates.
+Periods, submit, approve and lock; employee and contractor payables kept separate from client billable; built on `ReviewService.worked()`. Three questions are open with the product team: period length, who approves, and pay rates. They are listed in [DECISIONS.md](./DECISIONS.md); build so each is easy to change once answered.
 
 ## Earlier: subphase 10, verification (now done)
 
