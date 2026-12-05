@@ -45,6 +45,8 @@ export class ReviewService {
     private readonly records: Records,
     private readonly clock: AgencyClock,
     private readonly tolerance: (tenantId: string) => Promise<number>,
+    /** Set later: whether a submitted or approved pay period covers a date. */
+    private readonly settled: () => (tenantId: string, date: string) => Promise<boolean>,
   ) {}
 
   /** Visits that ended and need a decision, oldest first. */
@@ -98,6 +100,9 @@ export class ReviewService {
       }
       const [checked] = await this.checkVisits(actor.tenantId, [visit]);
       const outcome = (checked as CheckedVisit).outcome;
+      if (await this.settled()(actor.tenantId, visit.date)) {
+        throw new ValidationError('The pay period for this visit is submitted or approved');
+      }
       if (visit.status === 'cancelled' || outcome.state === 'pending') {
         throw new ValidationError('This visit has not finished yet');
       }

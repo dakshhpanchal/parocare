@@ -18,6 +18,7 @@ export function createVerificationModule(deps: {
   clients: ClientLookup;
   clock: AgencyClock;
   tolerance: (tenantId: string) => Promise<number>;
+  settled: () => (tenantId: string, date: string) => Promise<boolean>;
 }) {
   const clocks = {
     store: new DrizzleRecordStore<ClockEvent>(deps.database, clockEventsTable, 'Clock event'),
@@ -37,6 +38,7 @@ export function createVerificationModule(deps: {
       deps.records,
       deps.clock,
       deps.tolerance,
+      deps.settled,
     ),
     work: new VisitWorkService(
       clocks,

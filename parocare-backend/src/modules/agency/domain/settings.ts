@@ -12,6 +12,9 @@ export type SettingsValues = {
   offerDeadlineMinutes: number | null;
   /** How far off schedule a visit may run before someone reviews it. */
   visitToleranceMinutes: number;
+  timesheetPeriod: 'weekly' | 'biweekly' | 'semimonthly';
+  /** A Monday that weekly and two-weekly periods count from. */
+  timesheetAnchor: string;
 };
 
 export type Settings = SettingsValues & { version: number };
@@ -39,6 +42,9 @@ export function validateSettings(input: SettingsValues): SettingsValues {
     input.visitToleranceMinutes > 240
   ) {
     throw new ValidationError('The tolerance must be between 0 and 240 minutes');
+  }
+  if (new Date(`${input.timesheetAnchor}T00:00:00Z`).getUTCDay() !== 1) {
+    throw new ValidationError('Pay periods must start on a Monday');
   }
   return { ...input, name, opsEmail: input.opsEmail?.trim().toLowerCase() || null };
 }
