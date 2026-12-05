@@ -68,6 +68,13 @@ function Form({ settings }: { settings: Settings }) {
           error={errors.offerDeadlineHours?.message}
           {...form.register('offerDeadlineHours')}
         />
+        <TextField
+          label="Visit tolerance (minutes)"
+          inputMode="numeric"
+          hint="How far a visit may run off schedule before it needs review"
+          error={errors.tolerance?.message}
+          {...form.register('tolerance')}
+        />
         {canUpdate ? (
           <div>
             <Button type="submit" loading={save.isPending}>

@@ -18,6 +18,10 @@ export const settingsSchema = z.object({
       const hours = Number(value);
       return hours >= MIN_HOURS && hours <= MAX_HOURS && Number.isInteger(hours * 60);
     }, 'Use 0.25 to 168 hours, or leave blank'),
+  tolerance: z
+    .string()
+    .trim()
+    .refine((value) => /^\d+$/.test(value) && Number(value) <= 240, 'Use 0 to 240 minutes'),
 });
 
 export type SettingsForm = z.infer<typeof settingsSchema>;
@@ -27,6 +31,7 @@ type Stored = {
   timezone: string;
   opsEmail: string | null;
   offerDeadlineMinutes: number | null;
+  visitToleranceMinutes: number;
 };
 
 export function toForm(stored: Stored): SettingsForm {
@@ -36,6 +41,7 @@ export function toForm(stored: Stored): SettingsForm {
     opsEmail: stored.opsEmail ?? '',
     offerDeadlineHours:
       stored.offerDeadlineMinutes === null ? '' : String(stored.offerDeadlineMinutes / 60),
+    tolerance: String(stored.visitToleranceMinutes),
   };
 }
 
@@ -47,5 +53,6 @@ export function fromForm(form: SettingsForm): Stored {
     offerDeadlineMinutes: form.offerDeadlineHours
       ? Math.round(Number(form.offerDeadlineHours) * 60)
       : null,
+    visitToleranceMinutes: Number(form.tolerance),
   };
 }

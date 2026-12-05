@@ -7,6 +7,7 @@ const stored = {
   timezone: 'America/Vancouver',
   opsEmail: null,
   offerDeadlineMinutes: null,
+  visitToleranceMinutes: 15,
 };
 
 describe('settings form', () => {
