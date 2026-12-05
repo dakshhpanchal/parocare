@@ -22,7 +22,17 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .refine((value) => /^\d+$/.test(value) && Number(value) <= 240, 'Use 0 to 240 minutes'),
+  timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
+  timesheetAnchor: z.iso
+    .date('Choose a date')
+    .refine((value) => new Date(`${value}T00:00:00Z`).getUTCDay() === 1, 'Choose a Monday'),
 });
+
+export const PERIODS = [
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'biweekly', label: 'Every two weeks' },
+  { value: 'semimonthly', label: 'Twice a month (1st to 15th, 16th to month end)' },
+] as const;
 
 export type SettingsForm = z.infer<typeof settingsSchema>;
 
@@ -32,6 +42,8 @@ type Stored = {
   opsEmail: string | null;
   offerDeadlineMinutes: number | null;
   visitToleranceMinutes: number;
+  timesheetPeriod: SettingsForm['timesheetPeriod'];
+  timesheetAnchor: string;
 };
 
 export function toForm(stored: Stored): SettingsForm {
@@ -42,6 +54,8 @@ export function toForm(stored: Stored): SettingsForm {
     offerDeadlineHours:
       stored.offerDeadlineMinutes === null ? '' : String(stored.offerDeadlineMinutes / 60),
     tolerance: String(stored.visitToleranceMinutes),
+    timesheetPeriod: stored.timesheetPeriod,
+    timesheetAnchor: stored.timesheetAnchor,
   };
 }
 
@@ -54,5 +68,7 @@ export function fromForm(form: SettingsForm): Stored {
       ? Math.round(Number(form.offerDeadlineHours) * 60)
       : null,
     visitToleranceMinutes: Number(form.tolerance),
+    timesheetPeriod: form.timesheetPeriod,
+    timesheetAnchor: form.timesheetAnchor,
   };
 }
