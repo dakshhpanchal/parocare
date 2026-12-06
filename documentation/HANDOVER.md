@@ -1,10 +1,10 @@
-# Handover — 1 December 2026
+# Handover — 6 December 2026
 
 Earlier: [30 November 2026](./history/HANDOVER-2026-11-30.md).
 
 ## Summary
 
-Subphases 0–9 of [the plan](./PHASE_1_PLAN.md) are built: milestones 1 (foundation), 2 (records) and 3 (core operations). An agency can keep clients and caregivers, plan and publish a schedule, cover absences, and have caregivers clock in and out on a phone. Next is subphase 10, verification.
+Subphases 0–13 of [the plan](./PHASE_1_PLAN.md) are built. Up to `2db21c7` they are merged into `main` on the fork, with CI green; 0–9 are also merged upstream (PR #1). An agency can keep clients and caregivers, plan and publish a schedule, cover absences, have caregivers clock in and out on a phone, check visits, run timesheets, draft invoices and track incidents. Subphases 11–13 use default answers that the product team still has to confirm (see [DECISIONS.md](./DECISIONS.md)). Next: decide on a UI pass against the mockups, then subphases 14–16.
 
 To see it working, follow [GETTING_STARTED.md](./GETTING_STARTED.md), then [SAMPLE_DATA.md](./SAMPLE_DATA.md).
 
@@ -69,7 +69,20 @@ Tests: backend 346 passed and 13 skipped (PostgreSQL only); web 49; browser 19. 
 
 Not built: picking a visit when reporting an incident in the screens (the API accepts it), and exporting timesheets.
 
-## Next: subphase 14, dashboard and reports
+## End of day, 6 December 2026
+
+- The user tested the new screens. Two messages confused them, so the invoice draft dialog now fills in the last date that can be billed. All error messages and help text in timesheets, billing, incidents and engagements were rewritten in plain words. The user wants messages that don't sound machine-written.
+- The agency's "today" is Vancouver time, which is behind India. Late in the evening in Vancouver, "yesterday" there is two days ago in India. This caused one mix-up.
+- Subphases 10–13 were merged into `main` on the fork by fast-forward. This handover commit is on `feat/phase1-hours-money-incidents` only. There is no upstream pull request for 10–13 yet; ask before raising one.
+- Tests at the end: backend 346 passed and 13 skipped; web 49; browser 19; CI green.
+
+## Next
+
+1. **UI pass (proposed, not yet agreed).** The screens work but have not been compared with the mockups in `parocare-web/design`. The proposal is to go module by module, starting with schedule, coverage and visits, before building 14. The user asked "when do we do the UI"; ask whether to do it next or after 14–15.
+2. Subphase 14, dashboard and reports; 15, admin portal; 16, hardening and pilot.
+3. Bring in the product team's answers on pay periods, approvers, rates and tax when they arrive.
+
+## Subphase 14, dashboard and reports
 
 ## Earlier: subphase 11, timesheets (now done)
 
