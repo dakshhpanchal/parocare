@@ -84,7 +84,7 @@ export function BillingPage() {
     <>
       <PageHeader
         title="Billing"
-        description="Invoice drafts from decided visits, priced by each client’s agreement. Parocare does not send invoices or take payments."
+        description="Invoice drafts for your clients, based on checked visits and each client’s agreement. Parocare doesn’t send invoices or take payments."
       />
       {shown.length > 0 ? <Tabs label="Billing" tabs={shown} /> : <NoAccessState />}
     </>

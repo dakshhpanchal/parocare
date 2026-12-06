@@ -471,7 +471,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
           startsOn: '2026-01-01',
           endsOn: '2026-01-31',
         }),
-      ).toMatch(/over/);
+      ).toMatch(/2026-01-30|30 Jan 2026/);
       expect(await draft({ endsOn: '2025-12-01' })).toBe('VALIDATION_ERROR');
       expect(await draft({})).toBe('VALIDATION_ERROR');
       expect(await draft({ startsOn: '2025-09-01' })).toBe('VALIDATION_ERROR');

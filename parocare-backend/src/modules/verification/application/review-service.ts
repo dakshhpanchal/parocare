@@ -101,7 +101,9 @@ export class ReviewService {
       const [checked] = await this.checkVisits(actor.tenantId, [visit]);
       const outcome = (checked as CheckedVisit).outcome;
       if (await this.settled()(actor.tenantId, visit.date)) {
-        throw new ValidationError('The pay period for this visit is submitted or approved');
+        throw new ValidationError(
+          'This visit’s pay period has been submitted, so it can’t be changed. Reopen the pay period first.',
+        );
       }
       if (visit.status === 'cancelled' || outcome.state === 'pending') {
         throw new ValidationError('This visit has not finished yet');

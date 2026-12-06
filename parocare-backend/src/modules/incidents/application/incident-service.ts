@@ -129,7 +129,7 @@ export class IncidentService {
     return this.records.run(async () => {
       const incident = await this.records.require(this.incidents, actor.tenantId, id);
       if (incident.status === 'resolved') {
-        throw new ValidationError('This incident is already resolved');
+        throw new ValidationError('This incident is already resolved.');
       }
       await this.records.change(
         this.incidents,
@@ -154,7 +154,7 @@ export class IncidentService {
     return this.records.run(async () => {
       const incident = await this.records.require(this.incidents, actor.tenantId, id);
       if (incident.status !== 'resolved') {
-        throw new ValidationError('This incident is open');
+        throw new ValidationError('This incident is still open, so there’s nothing to reopen.');
       }
       await this.records.change(
         this.incidents,
@@ -195,13 +195,13 @@ export class IncidentService {
   /** Every link must be to this agency's own records, and the owner an active office account. */
   private async assertLinks(tenantId: string, input: IncidentInput): Promise<void> {
     if (input.clientId && (await this.clients.facts(tenantId, [input.clientId])).length === 0) {
-      throw new ValidationError('Unknown client');
+      throw new ValidationError('That client isn’t in your agency.');
     }
     if (
       input.caregiverId &&
       (await this.caregivers.existingCaregivers(tenantId, [input.caregiverId])).length === 0
     ) {
-      throw new ValidationError('Unknown caregiver');
+      throw new ValidationError('That caregiver isn’t in your agency.');
     }
     if (input.visitId) {
       const visit = await this.scheduling.find(tenantId, input.visitId);
@@ -209,14 +209,14 @@ export class IncidentService {
         throw new NotFoundError('Visit', input.visitId);
       }
       if (input.clientId && visit.clientId !== input.clientId) {
-        throw new ValidationError('That visit is for another client');
+        throw new ValidationError('That visit belongs to a different client.');
       }
     }
     if (input.ownerId) {
       const holders = await this.staff().holders(tenantId, P.incidents.records.update);
       if (!holders.includes(input.ownerId)) {
         throw new ValidationError(
-          'The owner must be an active staff member who can work on incidents',
+          'The owner has to be an active staff member who handles incidents.',
         );
       }
     }

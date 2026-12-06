@@ -43,7 +43,7 @@ function VoidDialog({ draft }: { draft: DraftDetail }) {
   return (
     <Dialog
       title={`Void ${draftNumber(draft)}`}
-      description="Its visits become free to draft again. The draft stays on record."
+      description="Its visits can then go on a new draft. This one stays on record, marked void."
       open={open}
       onOpenChange={setOpen}
       trigger={<Button variant="outline">Void</Button>}
@@ -142,7 +142,7 @@ function Body({ id }: { id: string }) {
             ]}
           />
           {record.subtotalCents === null ? (
-            <Alert>No rate is agreed yet, so this draft shows hours only.</Alert>
+            <Alert>No rate has been agreed yet, so this draft shows hours only.</Alert>
           ) : null}
           <DataTable
             caption="Lines, one per visit"

@@ -17,6 +17,8 @@ import {
   type PeriodKind,
   type Span,
 } from '../domain/period.js';
+import { addDays } from '../../../shared/eligibility/dates.js';
+import { dayText } from '../../../shared/time/zoned.js';
 
 export type PeriodSettings = (tenantId: string) => Promise<{ kind: PeriodKind; anchor: string }>;
 
@@ -137,10 +139,12 @@ export class TimesheetService {
       await this.assertPeriod(actor.tenantId, span);
       const { date: today } = await this.clock.now(actor.tenantId);
       if (span.endsOn >= today) {
-        throw new ValidationError('A period can be submitted once it has ended');
+        throw new ValidationError(
+          `This pay period isn't over yet. You can submit it from ${dayText(addDays(span.endsOn, 1))}.`,
+        );
       }
       if (await this.find(actor.tenantId, span)) {
-        throw new ConflictError('ALREADY_SUBMITTED', 'This period was already submitted');
+        throw new ConflictError('ALREADY_SUBMITTED', 'This pay period has already been submitted.');
       }
       await this.assertNothingToReview(actor.tenantId, span);
       return this.records.create(this.periods, actor, {
@@ -162,7 +166,7 @@ export class TimesheetService {
       if (period.status !== 'submitted' || period.version !== version) {
         throw new ConflictError(
           'CONFLICT',
-          'Only a submitted period, as you saw it, can be reopened',
+          'Only a submitted pay period can be reopened. Someone may have just changed it, so reload the page.',
         );
       }
       await this.records.remove(this.periods, actor, period.id);
@@ -177,7 +181,7 @@ export class TimesheetService {
       if (period.status !== 'submitted' || period.version !== version) {
         throw new ConflictError(
           'CONFLICT',
-          'Only a submitted period, as you saw it, can be approved',
+          'Only a submitted pay period can be approved. Someone may have just changed it, so reload the page.',
         );
       }
       await this.assertNothingToReview(actor.tenantId, span);
@@ -300,7 +304,7 @@ export class TimesheetService {
     if (open.length > 0) {
       throw new ConflictError(
         'VISITS_TO_REVIEW',
-        `${open.length} ${open.length === 1 ? 'visit needs' : 'visits need'} a decision first`,
+        `${open.length === 1 ? 'One visit' : `${open.length} visits`} in this period ${open.length === 1 ? 'still needs' : 'still need'} a decision. Sort ${open.length === 1 ? 'it' : 'them'} out on the Visits page, then submit.`,
       );
     }
   }
@@ -309,7 +313,9 @@ export class TimesheetService {
     const { kind, anchor } = await this.settings(tenantId);
     const expected = periodOf(span.startsOn, kind, anchor);
     if (expected.startsOn !== span.startsOn || expected.endsOn !== span.endsOn) {
-      throw new ValidationError('That is not one of the agency’s pay periods');
+      throw new ValidationError(
+        'These dates don’t match your pay periods. Check the pay period setting.',
+      );
     }
   }
 

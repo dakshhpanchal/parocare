@@ -1,21 +1,22 @@
 'use client';
 
-import { Alert, Button, Dialog, SelectField, TextField } from '@parocare/ui';
+import { Alert, Button, Dialog, LoadingState, SelectField, TextField } from '@parocare/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { useRecordPage, useWrite } from '../../records/api';
+import { useRecord, useRecordPage, useWrite } from '../../records/api';
+import { addDays, dayLabel } from '../../records/clock-text';
 import type { Client } from '../../clients/records/model';
 import { draftNumber, type Created } from './model';
 
-function Form({ close }: { close: () => void }) {
+function Form({ close, lastDay }: { close: () => void; lastDay: string }) {
   const clients = useRecordPage<Client>('/clients', { pageSize: 100, direction: 'asc' });
   const write = useWrite();
   const router = useRouter();
   const [clientId, setClientId] = useState('');
   const [startsOn, setStartsOn] = useState('');
-  const [endsOn, setEndsOn] = useState('');
+  const [endsOn, setEndsOn] = useState(lastDay);
   const [problem, setProblem] = useState<string | null>(null);
   const options = (clients.data?.items ?? []).map((client) => ({
     value: client.id,
@@ -24,7 +25,7 @@ function Form({ close }: { close: () => void }) {
 
   async function save() {
     if (!clientId || !startsOn || !endsOn) {
-      setProblem('Choose a client and both dates');
+      setProblem('Pick a client and both dates.');
       return;
     }
     setProblem(null);
@@ -76,10 +77,11 @@ function Form({ close }: { close: () => void }) {
         type="date"
         value={endsOn}
         onChange={(event) => setEndsOn(event.target.value)}
+        {...(lastDay ? { hint: `${dayLabel(lastDay)} at the latest, since today isn’t over` } : {})}
       />
       <p className="text-muted-foreground">
-        Takes visits in this range that are decided and not yet on another draft, priced by the
-        client’s agreement. The range must be over and at most 92 days.
+        Includes visits that have been checked and aren’t on another draft yet, priced with the
+        client’s agreement. Up to three months at a time.
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={close}>
@@ -93,6 +95,15 @@ function Form({ close }: { close: () => void }) {
   );
 }
 
+/** Starts "To" at the agency's yesterday, the last day that can be billed. */
+function Body({ close }: { close: () => void }) {
+  const week = useRecord<{ today: string }>('/schedule/week');
+  if (week.isLoading) {
+    return <LoadingState />;
+  }
+  return <Form close={close} lastDay={week.data ? addDays(week.data.today, -1) : ''} />;
+}
+
 export function CreateDraft() {
   const [open, setOpen] = useState(false);
   return (
@@ -102,7 +113,7 @@ export function CreateDraft() {
       onOpenChange={setOpen}
       trigger={<Button>New draft</Button>}
     >
-      {open ? <Form close={() => setOpen(false)} /> : null}
+      {open ? <Body close={() => setOpen(false)} /> : null}
     </Dialog>
   );
 }

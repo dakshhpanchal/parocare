@@ -508,7 +508,9 @@ export class CaregiverService {
     assertPeriod(input);
     const others = await this.engagement.store.list(tenantId, { where: { caregiverId } });
     if (others.some((other) => other.id !== keep && periodsOverlap(other, input))) {
-      throw new ValidationError('This overlaps another engagement. End that one first.');
+      throw new ValidationError(
+        'This caregiver already has an engagement for some of these dates. To change the pay rate or dates, click Edit on that engagement instead.',
+      );
     }
   }
 

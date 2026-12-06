@@ -59,17 +59,17 @@ const fields: readonly Field[] = [
   {
     name: 'rate',
     label: 'Rate per hour ($)',
-    hint: 'Leave blank until agreed; drafts then show hours only',
+    hint: 'Leave blank if it isn’t agreed yet. Drafts will show hours only.',
   },
   {
     name: 'minimumMinutes',
     label: 'Minimum minutes per visit',
-    hint: 'For example 60: a 40-minute visit bills as 60',
+    hint: 'For example, with 60, a 40-minute visit is billed as 60 minutes',
   },
   {
     name: 'roundingMinutes',
     label: 'Round up to (minutes)',
-    hint: 'For example 15: 47 minutes bills as 60',
+    hint: 'For example, with 15, a 47-minute visit is billed as 60 minutes',
   },
   { name: 'taxPercent', label: 'Tax (%)', hint: 'Leave blank if none' },
   { name: 'startsOn', label: 'Starts', type: 'date' },
@@ -132,7 +132,7 @@ export function AddAgreement({ clientId }: { clientId: string }) {
       <div>
         <FormDialog
           title="Add billing agreement"
-          description="What this client is charged. Agreements for one client may not overlap in time."
+          description="What this client pays. A client can’t have two agreements covering the same dates."
           trigger={<Button variant="outline">Add agreement</Button>}
           schema={schema}
           fields={fields}
@@ -154,7 +154,7 @@ export function EditAgreement({ agreement }: { agreement: Agreement }) {
     <Can need={Permission.billing.agreements.update}>
       <FormDialog
         title="Edit billing agreement"
-        description="Drafts already made keep the terms they were made with."
+        description="Drafts you’ve already made won’t change."
         trigger={
           <Button
             variant="outline"

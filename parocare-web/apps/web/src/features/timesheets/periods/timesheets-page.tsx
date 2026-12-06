@@ -56,7 +56,7 @@ export function TimesheetsPage() {
     <>
       <PageHeader
         title="Timesheets"
-        description="Worked hours per pay period. Submit once every visit is decided; approval freezes the period."
+        description="Hours worked in each pay period. Submit a period once every visit in it has been checked, then an owner or admin approves it."
       />
       {canRead ? <Periods /> : <NoAccessState />}
     </>

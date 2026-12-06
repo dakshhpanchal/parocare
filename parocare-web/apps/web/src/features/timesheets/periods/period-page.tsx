@@ -169,8 +169,8 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
               />
             )}
             <p className="text-muted-foreground">
-              Employee and contractor hours are kept apart. Parocare does not run payroll; send
-              these figures to your payroll provider.
+              Employee and contractor hours are shown separately. Parocare doesn’t run payroll, so
+              send these figures to your payroll provider.
             </p>
           </>
         );

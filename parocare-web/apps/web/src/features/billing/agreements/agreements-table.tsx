@@ -22,7 +22,7 @@ export function AgreementsTable({ clientId }: { clientId?: string }) {
               title="No billing agreements"
               message={
                 clientId
-                  ? 'Visits cannot be drafted for billing until there is one.'
+                  ? 'You need one before you can bill this client.'
                   : 'Add one from a client’s Billing tab.'
               }
             />

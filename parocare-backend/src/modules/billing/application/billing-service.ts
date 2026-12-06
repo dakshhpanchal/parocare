@@ -7,6 +7,7 @@ import {
 } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import { addDays } from '../../../shared/eligibility/dates.js';
+import { dayText } from '../../../shared/time/zoned.js';
 import {
   ConflictError,
   NotFoundError,
@@ -104,13 +105,18 @@ export class BillingService {
   createDraft(actor: ActorContext, input: { clientId: string; startsOn: string; endsOn: string }) {
     authorize(actor, P.billing.drafts.create);
     const { clientId, startsOn, endsOn } = input;
-    if (endsOn < startsOn || addDays(startsOn, LONGEST_DAYS) < endsOn) {
-      throw new ValidationError('Choose a range of up to three months');
+    if (endsOn < startsOn) {
+      throw new ValidationError('The “To” date is before the “From” date.');
+    }
+    if (addDays(startsOn, LONGEST_DAYS) < endsOn) {
+      throw new ValidationError('That’s more than three months. Pick a shorter range.');
     }
     return this.records.run(async () => {
       const { date: today } = await this.clock.now(actor.tenantId);
       if (endsOn >= today) {
-        throw new ValidationError('Draft only days that are over');
+        throw new ValidationError(
+          `Today isn’t over yet, so the “To” date has to be ${dayText(addDays(today, -1))} or earlier.`,
+        );
       }
       if (!(await this.clients.lock(actor.tenantId, clientId))) {
         throw new NotFoundError('Client', clientId);
@@ -140,7 +146,7 @@ export class BillingService {
         if (billed.has(visit.visitId)) {
           skip('Already on another draft');
         } else if (!agreement) {
-          skip('No agreement covers this date');
+          skip('No billing agreement for this date');
         } else if (visit.state !== 'clean' && visit.state !== 'reviewed') {
           skip('Still needs a decision on the Visits page');
         } else {
@@ -148,7 +154,7 @@ export class BillingService {
             agreement.basis === 'actual' ? (visit.actualMinutes ?? 0) : visit.scheduledMinutes;
           const charged = billedMinutes(agreement, minutes);
           if (charged === 0) {
-            skip('Not worked');
+            skip('Marked as not worked');
             continue;
           }
           lines.push({
@@ -167,13 +173,13 @@ export class BillingService {
       if (lines.length === 0) {
         throw new ValidationError(
           excluded.length > 0
-            ? `Nothing to bill: ${[...new Set(excluded.map((item) => item.reason.toLowerCase()))].join('; ')}`
-            : 'No visits in this range',
+            ? `There’s nothing to bill for these dates. Visits left out: ${[...new Set(excluded.map((item) => item.reason.toLowerCase()))].join('; ')}.`
+            : 'This client has no visits in these dates.',
         );
       }
       if (Number.isNaN(tax)) {
         throw new ValidationError(
-          'The tax rate changes within this range; draft each part separately',
+          'The tax rate changes partway through these dates. Make a separate draft for each part.',
         );
       }
       const subtotal = sumCents(lines.map((line) => line.amountCents));
@@ -200,7 +206,7 @@ export class BillingService {
           .catch(() => {
             throw new ConflictError(
               'ALREADY_BILLED',
-              'A visit was drafted by someone else meanwhile',
+              'Someone else just put one of these visits on a draft. Try again.',
             );
           });
       }
@@ -213,7 +219,7 @@ export class BillingService {
     return this.records.run(async () => {
       const draft = await this.records.require(this.drafts, actor.tenantId, id);
       if (draft.status !== 'draft') {
-        throw new ValidationError('Only a draft can be marked ready');
+        throw new ValidationError('This draft is already marked ready or has been voided.');
       }
       return this.records.change(this.drafts, actor, id, version, { status: 'ready' }, 'ready');
     });
@@ -228,7 +234,7 @@ export class BillingService {
         throw new NotFoundError('Draft', id);
       }
       if (draft.status === 'void') {
-        throw new ValidationError('This draft is already void');
+        throw new ValidationError('This draft has already been voided.');
       }
       const lines = await this.lines.store.list(actor.tenantId, { where: { draftId: id } });
       for (const line of lines) {
@@ -251,14 +257,17 @@ export class BillingService {
 
   private overlap = (error: unknown): never => {
     if (error instanceof ConflictError && error.code === 'DOUBLE_BOOKED') {
-      throw new ConflictError('AGREEMENTS_OVERLAP', 'Another agreement covers some of these dates');
+      throw new ConflictError(
+        'AGREEMENTS_OVERLAP',
+        'This client already has an agreement for some of these dates. Give that one an end date first, or change these dates.',
+      );
     }
     throw error;
   };
 
   private assertAgreement(input: AgreementInput): void {
     if (input.endsOn !== null && input.endsOn < input.startsOn) {
-      throw new ValidationError('The end date is before the start date');
+      throw new ValidationError('The end date is before the start date.');
     }
   }
 

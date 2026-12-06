@@ -96,7 +96,7 @@ export function ReportIncident() {
   return (
     <FormDialog
       title="Report an incident"
-      description="A fall, a complaint, a medication error, a safety concern: anything that needs following up."
+      description="For example a fall, a complaint, a medication mistake or a safety worry."
       trigger={<Button>Report incident</Button>}
       schema={schema}
       fields={fields}
@@ -112,7 +112,7 @@ export function EditIncident({ incident }: { incident: IncidentDetail }) {
   return (
     <FormDialog
       title="Edit incident"
-      description="Changes to severity and owner are added to the timeline."
+      description="Changes to the severity or owner are added to the timeline."
       trigger={<Button variant="outline">Edit</Button>}
       schema={schema}
       fields={fields}

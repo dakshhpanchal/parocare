@@ -132,7 +132,7 @@ function Actions({ incident }: { incident: IncidentDetail }) {
           <TextDialog
             title={`Reopen ${incidentNumber(incident)}`}
             trigger="Reopen"
-            label="Why it is reopened (required)"
+            label="Why are you reopening it? (required)"
             path={`${path}/reopen`}
             body={(text) => ({ reason: text, version: incident.version })}
             done="Incident reopened"
@@ -173,7 +173,7 @@ function Body({ id }: { id: string }) {
           />
           <section aria-label="Timeline" className="flex flex-col gap-2">
             <h2 className="font-medium">Timeline</h2>
-            <p className="text-muted-foreground">Entries are never changed or removed.</p>
+            <p className="text-muted-foreground">Entries can’t be edited or deleted.</p>
             <ol className="flex flex-col gap-2">
               {record.timeline.map((entry, index) => (
                 <li key={`${entry.at}${index}`} className="rounded-md border p-3">
