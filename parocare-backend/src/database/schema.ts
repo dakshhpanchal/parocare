@@ -5,6 +5,7 @@ import {
   idempotencyKeysTable,
   outboxEventsTable,
   supportSessionsTable,
+  demoRequestsTable,
 } from './platform.tables.js';
 import {
   oneTimeTokensTable,
@@ -94,6 +95,7 @@ export const schema = {
   outboxEvents: outboxEventsTable,
   idempotencyKeys: idempotencyKeysTable,
   supportSessions: supportSessionsTable,
+  demoRequests: demoRequestsTable,
 };
 
 export type AppSchema = typeof schema;

@@ -34,6 +34,8 @@ function ProfileTab({ caregiver }: { caregiver: Caregiver }) {
           ['Phone', caregiver.phone],
           ['Skills', caregiver.skills.join(', ')],
           ['Preferred weekly hours', hours(caregiver.preferredWeeklyMinutes)],
+          ['Service areas', caregiver.serviceAreas.join(', ')],
+          ['Work preferences', caregiver.workPreferences],
         ]}
       />
       {canLink ? <AccountPanel caregiver={caregiver} /> : null}

@@ -55,6 +55,10 @@ These choices are present in the implementation but have not been confirmed as p
 - Clock-in is allowed on the visit day until the visit ends; clock-out is allowed until the end of the following day. Entry instructions are hidden after the visit.
 - Emails do not name clients. Linking a caregiver account is restricted to Owners and Admins.
 
+- Imported caregivers default to *onboarding* unless the file says otherwise, so they are reviewed before they can be scheduled. Imported clients default to *inquiry*.
+- An import row is a possible duplicate when a client has the same name and the same (or a blank) birth date, or a caregiver has the same email, or the same name and phone number. Duplicates are skipped, never merged.
+- Demo requests from the website are stored and listed in the admin portal. No email is sent until an email provider is chosen.
+
 ## Defaults in use; confirm if needed
 
 | Default | Where it matters |

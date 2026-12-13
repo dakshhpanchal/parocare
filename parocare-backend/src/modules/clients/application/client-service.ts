@@ -116,6 +116,30 @@ export class ClientService {
     };
   }
 
+  /** Every client with their primary contact and location, for import checks and exports. */
+  async all(actor: ActorContext): Promise<
+    (Client & { contact: Contact | null; location: Location | null; requirements: Requirements | null })[]
+  > {
+    authorize(actor, P.clients.records.read);
+    const { tenantId } = actor;
+    const clients = await this.client.store.list(tenantId, { orderBy: 'name' });
+    const contacts = actor.permissions.includes(P.clients.contacts.read)
+      ? await this.contact.store.list(tenantId, { where: { isPrimary: true } })
+      : [];
+    const locations = actor.permissions.includes(P.clients.locations.read)
+      ? await this.location.store.list(tenantId, { where: { isPrimary: true } })
+      : [];
+    const needs = actor.permissions.includes(P.clients.requirements.read)
+      ? await this.requirement.store.list(tenantId)
+      : [];
+    return clients.map((client) => ({
+      ...client,
+      contact: contacts.find((item) => item.clientId === client.id) ?? null,
+      location: locations.find((item) => item.clientId === client.id) ?? null,
+      requirements: needs.find((item) => item.clientId === client.id) ?? null,
+    }));
+  }
+
   get(actor: ActorContext, id: string): Promise<Client> {
     authorize(actor, P.clients.records.read);
     return this.records.require(this.client, actor.tenantId, id);

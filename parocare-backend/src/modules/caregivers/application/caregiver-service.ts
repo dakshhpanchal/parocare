@@ -168,6 +168,23 @@ export class CaregiverService {
     };
   }
 
+  /** Every caregiver with their current engagement, for import checks and exports. */
+  async all(actor: ActorContext): Promise<(Caregiver & { engagement: Engagement['type'] | null })[]> {
+    authorize(actor, P.caregivers.profiles.read);
+    const { tenantId } = actor;
+    const people = await this.caregiver.store.list(tenantId, { orderBy: 'name' });
+    const today = await this.today(tenantId);
+    const engagements = actor.permissions.includes(P.caregivers.engagements.read)
+      ? await this.engagement.store.list(tenantId)
+      : [];
+    return people.map((person) => ({
+      ...person,
+      engagement:
+        engagements.find((one) => one.caregiverId === person.id && current(one, today))?.type ??
+        null,
+    }));
+  }
+
   get(actor: ActorContext, id: string): Promise<Caregiver> {
     authorize(actor, P.caregivers.profiles.read);
     return this.records.require(this.caregiver, actor.tenantId, id);

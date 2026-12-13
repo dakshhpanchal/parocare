@@ -8,8 +8,10 @@ export const profileSchema = z.object({
   name: required('a name'),
   email: optionalEmail,
   phone: optional(40),
-  status: z.enum(['active', 'inactive']),
+  status: z.enum(['onboarding', 'active', 'on_leave', 'inactive']),
   skills: optional(2000),
+  serviceAreas: optional(2000),
+  workPreferences: optional(2000),
   // Text, so that blank stays blank instead of becoming zero.
   preferredHours: z
     .string()
@@ -29,8 +31,11 @@ export const profileFields: readonly Field[] = [
     name: 'status',
     label: 'Status',
     type: 'select',
+    hint: 'Only active caregivers can be scheduled',
     options: [
+      { value: 'onboarding', label: 'Onboarding' },
       { value: 'active', label: 'Active' },
+      { value: 'on_leave', label: 'On leave' },
       { value: 'inactive', label: 'Inactive' },
     ],
   },
@@ -39,6 +44,17 @@ export const profileFields: readonly Field[] = [
     name: 'preferredHours',
     label: 'Preferred weekly hours',
     hint: 'For suggestions only, not a legal limit',
+  },
+  {
+    name: 'serviceAreas',
+    label: 'Service areas',
+    hint: 'Cities or neighbourhoods they will travel to. Separate with commas',
+  },
+  {
+    name: 'workPreferences',
+    label: 'Work preferences',
+    type: 'textarea',
+    hint: 'For example preferred shifts or visit types. Guidance only',
   },
 ];
 
@@ -50,6 +66,8 @@ export function profileValues(caregiver?: Caregiver): ProfileValues {
     phone: caregiver?.phone ?? '',
     status: caregiver?.status ?? 'active',
     skills: caregiver?.skills.join(', ') ?? '',
+    serviceAreas: caregiver?.serviceAreas.join(', ') ?? '',
+    workPreferences: caregiver?.workPreferences ?? '',
     preferredHours: minutes === null ? '' : String(minutes / 60),
   };
 }
@@ -61,6 +79,8 @@ export function profileBody(values: ProfileValues) {
     phone: blankToNull(values.phone),
     status: values.status,
     skills: toList(values.skills),
+    serviceAreas: toList(values.serviceAreas),
+    workPreferences: blankToNull(values.workPreferences),
     preferredWeeklyMinutes: values.preferredHours
       ? Math.round(Number(values.preferredHours) * 60)
       : null,

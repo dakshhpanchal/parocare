@@ -14,7 +14,9 @@ export type AffectedVisit = Data<'/api/v1/time-off/{id}/impact'>[number];
 type Badge = { label: string; tone: StatusTone };
 
 export const STATUSES: Record<Caregiver['status'], Badge> = {
+  onboarding: { label: 'Onboarding', tone: 'info' },
   active: { label: 'Active', tone: 'success' },
+  on_leave: { label: 'On leave', tone: 'warning' },
   inactive: { label: 'Inactive', tone: 'neutral' },
 };
 

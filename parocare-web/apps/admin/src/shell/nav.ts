@@ -1,5 +1,5 @@
 import { PlatformPermission } from '@parocare/permissions/platform';
-import { Building2, LifeBuoy, type LucideIcon } from 'lucide-react';
+import { Building2, LifeBuoy, Mail, type LucideIcon } from 'lucide-react';
 
 type Entry = { href: string; label: string; icon: LucideIcon; permission: string };
 
@@ -16,5 +16,11 @@ export const adminNav: readonly Entry[] = [
     label: 'Support sessions',
     icon: LifeBuoy,
     permission: PlatformPermission.supportSessions.read,
+  },
+  {
+    href: '/demo-requests',
+    label: 'Demo requests',
+    icon: Mail,
+    permission: PlatformPermission.demoRequests.read,
   },
 ];

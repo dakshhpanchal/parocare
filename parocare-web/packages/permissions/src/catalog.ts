@@ -200,6 +200,10 @@ export const PlatformPermission = {
     start: 'platform.supportSessions.start',
     read: 'platform.supportSessions.read',
   },
+  demoRequests: {
+    read: 'platform.demoRequests.read',
+    update: 'platform.demoRequests.update',
+  },
 } as const;
 
 function collectStrings(value: unknown, out: string[]): void {

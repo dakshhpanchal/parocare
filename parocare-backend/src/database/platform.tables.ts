@@ -86,3 +86,19 @@ export const idempotencyKeysTable = pgTable(
   },
   (table) => [primaryKey({ columns: [table.tenantId, table.actorId, table.key] })],
 );
+
+/** Demo and contact requests from the public website. Not tenant data. */
+export const demoRequestsTable = pgTable('demo_requests', {
+  id: uuid('id').primaryKey(),
+  name: varchar('name', { length: 200 }).notNull(),
+  email: varchar('email', { length: 320 }).notNull(),
+  organization: varchar('organization', { length: 200 }).notNull(),
+  phone: varchar('phone', { length: 40 }),
+  caregiverCount: varchar('caregiver_count', { length: 20 }),
+  message: text('message'),
+  status: varchar('status', { length: 20 }).$type<'new' | 'contacted' | 'closed'>().notNull(),
+  createdAt: instant('created_at').notNull(),
+  handledAt: instant('handled_at'),
+  handledBy: uuid('handled_by').references(() => operatorsTable.id),
+  version: integer('version').notNull().default(1),
+});

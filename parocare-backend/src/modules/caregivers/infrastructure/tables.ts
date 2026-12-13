@@ -25,6 +25,8 @@ export const caregiversTable = pgTable('caregivers', {
   userId: uuid('user_id'),
   skills: text('skills').array().notNull(),
   preferredWeeklyMinutes: integer('preferred_weekly_minutes'),
+  serviceAreas: text('service_areas').array().notNull().default([]),
+  workPreferences: text('work_preferences'),
   ...auditColumns(),
 });
 

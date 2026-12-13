@@ -127,7 +127,7 @@ export function checkEligibility(input: EligibilityInput): Eligibility {
   const dates = parts.map((part) => part.date);
 
   if (!caregiver.active) {
-    block('inactive', 'This caregiver is inactive');
+    block('inactive', 'This caregiver is not active');
   }
   const engaged = dates.every((date) =>
     caregiver.engagements.some(

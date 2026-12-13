@@ -2,7 +2,8 @@ import { MINUTES_PER_DAY } from '../../../shared/eligibility/dates.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { RecordMeta } from '../../../shared/persistence/record-store.js';
 
-export const CAREGIVER_STATUSES = ['active', 'inactive'] as const;
+/** Only active caregivers can be scheduled. */
+export const CAREGIVER_STATUSES = ['onboarding', 'active', 'on_leave', 'inactive'] as const;
 export const ENGAGEMENT_TYPES = ['employee', 'contractor'] as const;
 export const TIME_OFF_STATUSES = ['pending', 'approved', 'declined'] as const;
 
@@ -16,6 +17,9 @@ export type Caregiver = RecordMeta & {
   userId: string | null;
   /** Guidance for suggestions, never a legal limit. */
   preferredWeeklyMinutes: number | null;
+  /** Cities or neighbourhoods the caregiver will travel to. */
+  serviceAreas: string[];
+  workPreferences: string | null;
 };
 
 /** Employee and contractor work are separate records, not a flag on the profile. */

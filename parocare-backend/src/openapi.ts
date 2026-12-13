@@ -23,6 +23,7 @@ export async function renderOpenApiDocument(): Promise<string> {
       billing: {},
       incidents: {},
       reporting: { reporting: {} },
+      portability: { portability: {} },
     } as AppDependencies['operations'],
     idempotent: (_request, _reply, _statusCode, work) => work(),
     checkDatabase: () => Promise.resolve(false),

@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
+  ArrowDownUp,
   Clock,
   HandHelping,
   HeartHandshake,
@@ -95,6 +96,12 @@ export const agencyNav: readonly Entry[] = [
     label: 'Notifications',
     icon: Bell,
     permission: Permission.notifications.inbox.read,
+  },
+  {
+    href: '/data',
+    label: 'Import & export',
+    icon: ArrowDownUp,
+    permission: Permission.clients.records.create,
   },
   { href: '/staff', label: 'Staff', icon: UserCog, permission: Permission.identity.accounts.read },
   {

@@ -5,9 +5,7 @@ import { Button, DataTable, EmptyState, LoadingState, PageHeader, Pagination, Ta
 import { useState } from 'react';
 
 import { useRecord, useRecordPage } from '../../records/api';
-import { getSupportSessionHeaders, requestSupportTokenRefresh } from '@/features/support/access-state';
-import { API_BASE_URL } from '@/lib/config';
-import { auth, sessionStore } from '@/lib/session';
+import { downloadCsv } from '../../records/download';
 
 type ReportItem = Record<string, unknown>;
 
@@ -20,25 +18,6 @@ const REPORTS = [
   { key: 'timesheets-drafts', label: 'Timesheets & drafts' },
 ] as const;
 
-async function fetchReportCsv(report: string): Promise<Response> {
-  const send = () => {
-    const token = sessionStore.getState().token;
-    return fetch(`${API_BASE_URL}/api/v1/reporting/reports/${report}/export`, {
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...getSupportSessionHeaders(),
-      },
-      credentials: 'include',
-    });
-  };
-  const response = await send();
-  if (response.status !== 401) return response;
-  const refreshed = getSupportSessionHeaders()['x-support-session-id']
-    ? await requestSupportTokenRefresh()
-    : await auth.restoreForRequest();
-  return refreshed ? send() : response;
-}
-
 export function ExportButton({ report }: { report: string }) {
   const canExport = useCan(Permission.reporting.exports.create);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -50,17 +29,7 @@ export function ExportButton({ report }: { report: string }) {
         onClick={async () => {
           setExportError(null);
           try {
-            const response = await fetchReportCsv(report);
-            if (!response.ok) throw new Error('Could not export the report');
-            const blob = await response.blob();
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = `${report}.csv`;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            await downloadCsv(`/api/v1/reporting/reports/${report}/export`, `${report}.csv`);
           } catch (error) {
             setExportError(error instanceof Error ? error.message : 'Could not export the report');
           }

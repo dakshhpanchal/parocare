@@ -19,6 +19,7 @@ import { createIncidentsModule } from './incidents/incidents.module.js';
 import { createTimesheetsModule } from './timesheets/timesheets.module.js';
 import { createVerificationModule } from './verification/verification.module.js';
 import { createReportingModule } from './reporting/reporting.module.js';
+import { createPortabilityModule } from './portability/portability.module.js';
 
 /** Builds the modules that work on visits. They refer to each other, so some links are late. */
 export function createOperations(deps: {
@@ -116,6 +117,7 @@ export function createOperations(deps: {
     clock: agency.clock,
     reviews: verification.reviews,
   });
+  const portability = createPortabilityModule({ records, clients, caregivers, scheduling });
   const outboxHandlers: OutboxHandlers = new Map([
     ...scheduling.outboxHandlers,
     ...coverage.outboxHandlers,
@@ -130,6 +132,7 @@ export function createOperations(deps: {
     billing,
     incidents,
     reporting,
+    portability,
     outboxHandlers,
   };
 }

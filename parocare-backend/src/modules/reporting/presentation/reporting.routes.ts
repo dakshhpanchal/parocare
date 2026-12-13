@@ -9,7 +9,7 @@ import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, successSchema } from '../../../shared/http/schemas.js';
 import type { ReportingService } from '../application/reporting-service.js';
 import { REPORT_IDS } from '../domain/reporting.js';
-import { csvDocument } from './csv.js';
+import { csvDocument } from '../../../shared/csv/csv.js';
 
 const dateRange = z.object({
   from: z.iso.date().optional(),

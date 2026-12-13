@@ -14,8 +14,9 @@
   "scripts": {
     "dev:web": "npm run dev -w @parocare/web",
     "dev:admin": "npm run dev -w @parocare/admin",
-    "build": "npm run build -w @parocare/web -w @parocare/admin",
-    "typecheck": "tsc -p tsconfig.e2e.json && npm run typecheck -w @parocare/permissions -w @parocare/auth -w @parocare/api -w @parocare/ui -w @parocare/web -w @parocare/admin",
+    "dev:site": "npm run dev -w @parocare/site",
+    "build": "npm run build -w @parocare/web -w @parocare/admin -w @parocare/site",
+    "typecheck": "tsc -p tsconfig.e2e.json && npm run typecheck -w @parocare/permissions -w @parocare/auth -w @parocare/api -w @parocare/ui -w @parocare/web -w @parocare/admin -w @parocare/site",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
