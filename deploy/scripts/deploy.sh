@@ -9,6 +9,9 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+# Reads one value from deploy/.env without running the file as shell code.
+env_value() { sed -n "s/^$1=//p" .env | tail -1 | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+
 # A backup before every deploy, once the database exists.
 if docker compose ps --status running --services 2>/dev/null | grep -qx postgres; then
   bash scripts/backup.sh
@@ -32,7 +35,7 @@ docker image prune -f >/dev/null
 echo 'Waiting for the API to report ready...'
 for _ in $(seq 1 60); do
   if [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q api)")" = healthy ]; then
-    set -a; . ./.env; set +a
+    BASE_DOMAIN=$(env_value BASE_DOMAIN)
     echo "Up: https://${BASE_DOMAIN}  https://app.${BASE_DOMAIN}  https://admin.${BASE_DOMAIN}  https://api.${BASE_DOMAIN}"
     exit 0
   fi
