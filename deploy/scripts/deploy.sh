@@ -14,7 +14,12 @@ if docker compose ps --status running --services 2>/dev/null | grep -qx postgres
   bash scripts/backup.sh
 fi
 
-docker compose build
+# One image at a time: parallel web builds each install every package, which exhausts memory
+# on small servers. The web apps share the install step, so the second and third reuse it.
+for service in api web admin site; do
+  echo "== Building $service"
+  docker compose build --progress=plain "$service"
+done
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
 
