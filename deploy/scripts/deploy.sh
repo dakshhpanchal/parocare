@@ -18,7 +18,7 @@ fi
 # on small servers. The web apps share the install step, so the second and third reuse it.
 for service in api web admin site; do
   echo "== Building $service"
-  docker compose build --progress=plain "$service"
+  docker compose --progress plain build "$service"
 done
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
