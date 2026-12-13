@@ -1,0 +1,22 @@
+# Append to the server's /etc/caddy/Caddyfile, replacing BASE_DOMAIN with the value in
+# deploy/.env, then: sudo systemctl reload caddy
+
+BASE_DOMAIN {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4003
+}
+
+app.BASE_DOMAIN {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4001
+}
+
+admin.BASE_DOMAIN {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4002
+}
+
+api.BASE_DOMAIN {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4000
+}

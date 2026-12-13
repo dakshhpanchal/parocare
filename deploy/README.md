@@ -81,6 +81,16 @@ request to each address. To build on the server instead, run
 
 Check: `https://api.BASE_DOMAIN/ready` returns 200, and each address loads.
 
+### If the server already runs a web server on ports 80 and 443
+
+Keep it, and let it forward to Parocare instead of running a second one:
+
+1. Add `COMPOSE_FILE=docker-compose.yml:docker-compose.host-proxy.yml` to `deploy/.env`.
+   Parocare's own Caddy is then off, and its apps listen on `127.0.0.1:4000`–`4003`.
+2. Append `deploy/Caddyfile.host-proxy` to the server's Caddyfile, replacing `BASE_DOMAIN`,
+   and reload it (`sudo systemctl reload caddy`). For nginx, forward the same four names
+   to the same ports.
+
 ## 4. Create the first accounts
 
 A Parocare operator, for the admin portal:
