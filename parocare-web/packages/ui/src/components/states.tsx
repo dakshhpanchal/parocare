@@ -68,12 +68,20 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function NoAccessState({ action }: { action?: ReactNode }) {
+export function NoAccessState({
+  title = 'You don’t have access',
+  message,
+  action,
+}: {
+  title?: string;
+  message?: string;
+  action?: ReactNode;
+}) {
   return (
     <State
       icon={Lock}
-      title="You don’t have access"
-      message="Ask an administrator if you need this page."
+      title={title}
+      message={message ?? (title === 'You don’t have access' ? 'Ask an administrator if you need this page.' : undefined)}
       action={action}
     />
   );

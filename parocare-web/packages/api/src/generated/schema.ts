@@ -2774,6 +2774,8 @@ export interface paths {
                     to?: string;
                     page?: number;
                     pageSize?: number;
+                    status?: "scheduled" | "in_progress" | "completed" | "cancelled";
+                    grouping?: "status" | "day";
                     caregiverId?: string;
                     asOf?: string;
                 };

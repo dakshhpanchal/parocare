@@ -151,6 +151,13 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     });
     expect(platformRead.statusCode).toBe(403);
     expect(platformRead.json().error.code).toBe('SUPPORT_ACCESS_SCOPE');
+    const selfServiceRead = await h.app.inject({
+      method: 'GET',
+      url: '/api/v1/me/schedule',
+      headers: supportHeaders,
+    });
+    expect(selfServiceRead.statusCode).toBe(403);
+    expect(selfServiceRead.json().error.code).toBe('FORBIDDEN');
     const secondOperatorId = await h.identity.provisioning.createOperator({
       email: 'different-support-operator@test.example',
       name: 'Different Support Operator',

@@ -103,7 +103,7 @@ export class TimesheetService {
           id: span.stored?.id ?? null,
           status: span.stored?.status ?? 'open',
           version: span.stored?.version ?? 0,
-          caregivers: rows.length,
+          caregivers: new Set(rows.map((row) => row.caregiverId)).size,
           actualMinutes: rows.reduce((total, row) => total + row.actualMinutes, 0),
           needsReview: rows.reduce((total, row) => total + row.needsReview, 0),
           pending: rows.reduce((total, row) => total + row.pending, 0),
@@ -189,26 +189,26 @@ export class TimesheetService {
       }
       await this.assertNothingToReview(actor.tenantId, span);
       for (const row of await this.rows(actor.tenantId, span)) {
-        for (const engagement of ['employee', 'contractor'] as const) {
-          const payable =
-            engagement === 'employee' ? row.employeePayableMinutes : row.contractorPayableMinutes;
-          if (payable === 0 && row.engagement !== engagement) {
-            continue;
-          }
-          await this.lines.store.insert(
-            this.records.build<Line>(actor, {
-              periodId: period.id,
-              caregiverId: row.caregiverId,
-              engagement,
-              visits: row.visits,
-              scheduledMinutes: row.scheduledMinutes,
-              actualMinutes: row.actualMinutes,
-              payableMinutes: payable,
-              payRateCents: row.payRateCents,
-              payCents: centsFor(payable, row.payRateCents),
-            }),
-          );
+        const engagement =
+          row.engagement ?? (row.contractorPayableMinutes > 0 ? 'contractor' : 'employee');
+        const payable =
+          engagement === 'employee' ? row.employeePayableMinutes : row.contractorPayableMinutes;
+        if (payable === 0 && row.engagement === null) {
+          continue;
         }
+        await this.lines.store.insert(
+          this.records.build<Line>(actor, {
+            periodId: period.id,
+            caregiverId: row.caregiverId,
+            engagement,
+            visits: row.visits,
+            scheduledMinutes: row.scheduledMinutes,
+            actualMinutes: row.actualMinutes,
+            payableMinutes: payable,
+            payRateCents: row.payRateCents,
+            payCents: centsFor(payable, row.payRateCents),
+          }),
+        );
       }
       return this.records.change(
         this.periods,
@@ -237,12 +237,24 @@ export class TimesheetService {
       (item): item is WorkedVisit & { caregiverId: string } => item.caregiverId !== null,
     )) {
       const person = rates.filter((rate) => rate.caregiverId === visit.caregiverId);
-      const engagement =
+      const activeEngagement =
         person.find(
           (rate) =>
             rate.startsOn <= visit.date && (rate.endsOn === null || rate.endsOn >= visit.date),
         ) ?? null;
-      const row = rows.get(visit.caregiverId) ?? {
+      const settled = visit.state === 'clean' || visit.state === 'reviewed';
+      const minutes = settled ? (visit.actualMinutes ?? 0) : 0;
+      // Who the visit was booked as decides which pay it counts towards.
+      const as = visit.assignedAs ?? activeEngagement?.type ?? 'employee';
+      const engagement =
+        person.find(
+          (rate) =>
+            rate.type === as &&
+            rate.startsOn <= visit.date &&
+            (rate.endsOn === null || rate.endsOn >= visit.date),
+        ) ?? activeEngagement;
+      const key = `${visit.caregiverId}:${as}`;
+      const row = rows.get(key) ?? {
         caregiverId: visit.caregiverId,
         name: person[0]?.name ?? '',
         engagement: null,
@@ -256,19 +268,15 @@ export class TimesheetService {
         payRateCents: null,
         payCents: null,
       };
-      const settled = visit.state === 'clean' || visit.state === 'reviewed';
-      const minutes = settled ? (visit.actualMinutes ?? 0) : 0;
-      // Who the visit was booked as decides which pay it counts towards.
-      const as = visit.assignedAs ?? engagement?.type ?? 'employee';
       row.visits += 1;
       row.scheduledMinutes += visit.scheduledMinutes;
       row.actualMinutes += minutes;
       row.needsReview += visit.state === 'needsReview' ? 1 : 0;
       row.pending += visit.state === 'pending' ? 1 : 0;
       row[as === 'employee' ? 'employeePayableMinutes' : 'contractorPayableMinutes'] += minutes;
-      row.engagement = engagement?.type ?? row.engagement;
+      row.engagement = engagement?.type ?? visit.assignedAs ?? row.engagement;
       row.payRateCents = engagement?.payRateCents ?? row.payRateCents;
-      rows.set(visit.caregiverId, row);
+      rows.set(key, row);
     }
     return [...rows.values()]
       .map((row) => ({
@@ -278,7 +286,11 @@ export class TimesheetService {
           row.payRateCents,
         ),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          a.name.localeCompare(b.name) ||
+          (a.engagement ?? '').localeCompare(b.engagement ?? ''),
+      );
   }
 
   private async frozen(tenantId: string, period: Period): Promise<Row[]> {
@@ -299,7 +311,11 @@ export class TimesheetService {
         payRateCents: line.payRateCents,
         payCents: line.payCents,
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          a.name.localeCompare(b.name) ||
+          (a.engagement ?? '').localeCompare(b.engagement ?? ''),
+      );
   }
 
   private async assertNothingToReview(tenantId: string, span: Span): Promise<void> {

@@ -65,8 +65,8 @@ declare module 'fastify' {
 
 const PLATFORM_PREFIX = '/api/platform/';
 const SUPPORT_SESSION_HEADER = 'x-support-session-id';
-const SUPPORT_READ_PERMISSIONS = AGENCY_PERMISSIONS.filter((permission) =>
-  permission.endsWith('.read'),
+const SUPPORT_READ_PERMISSIONS = AGENCY_PERMISSIONS.filter(
+  (permission) => permission.endsWith('.read') && !permission.startsWith('selfService.'),
 ).concat(
   // CSV export is a GET that computes a response without changing agency state.
   Permission.reporting.exports.create,

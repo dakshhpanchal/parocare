@@ -121,7 +121,7 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
               <DataTable
                 caption="Hours per caregiver"
                 rows={period.rows}
-                rowKey={(row) => row.caregiverId}
+                rowKey={(row) => `${row.caregiverId}:${row.engagement ?? 'none'}`}
                 columns={[
                   { header: 'Caregiver', cell: (row) => row.name },
                   {

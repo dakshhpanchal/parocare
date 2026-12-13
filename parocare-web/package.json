@@ -19,7 +19,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run && npm run test -w @parocare/admin",
     "api:types": "openapi-typescript ../parocare-backend/openapi.json -o packages/api/src/generated/schema.ts && prettier --write packages/api/src/generated/schema.ts",
     "test:e2e": "playwright test"
   },

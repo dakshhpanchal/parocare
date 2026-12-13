@@ -344,6 +344,89 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       const [kept] = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}/engagements`);
       expect(kept.payRateCents).toBe(2500);
     });
+
+    it('keeps employee and contractor lines separate when a caregiver switches engagement mid-period', async () => {
+      const w = await setup();
+      const [employeeEng] = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}/engagements`);
+      await ok(w.owner, 'PATCH', `/caregivers/${w.people.Asha!.id}/engagements/${employeeEng.id}`, {
+        type: 'employee',
+        startsOn: '2025-12-01',
+        endsOn: '2026-01-12',
+        payRateCents: 2500,
+        version: employeeEng.version,
+      });
+      await ok(w.owner, 'POST', `/caregivers/${w.people.Asha!.id}/engagements`, {
+        type: 'contractor',
+        startsOn: '2026-01-13',
+        endsOn: null,
+        payRateCents: 4000,
+      });
+
+      const empVisit = await w.visit('2026-01-12', 540, 660, 'Asha');
+      const conVisit = await ok(w.owner, 'POST', '/schedule/visits', {
+        locationId: w.place.id,
+        startMinute: 540,
+        endMinute: 600,
+        service: null,
+        instructions: null,
+        clientId: w.client.id,
+        date: '2026-01-13',
+        caregiverId: null,
+        overrideReason: null,
+      });
+      await code(w.owner, 'POST', '/schedule/publication', { date: '2026-01-13' });
+      await ok(w.owner, 'POST', `/coverage/visits/${conVisit.id}/offers`, {
+        caregiverId: w.people.Asha!.id,
+        deadlineMinutes: 60,
+        message: null,
+      });
+      const [offer] = await ok(w.people.Asha!.actor, 'GET', '/me/offers');
+      await ok(w.people.Asha!.actor, 'POST', `/me/offers/${offer.id}/accept`);
+      await ok(w.owner, 'POST', `/coverage/offers/${offer.id}/confirm`);
+
+      await w.work(empVisit.id, 'Asha', ...morning('2026-01-12', 540, 120));
+      await w.work(conVisit.id, 'Asha', ...morning('2026-01-13', 540, 60));
+      toToday();
+
+      const [, past] = await ok(w.owner, 'GET', '/timesheets');
+      expect(past).toMatchObject({ ...PERIOD, caregivers: 1, actualMinutes: 180 });
+
+      await ok(w.owner, 'POST', '/timesheets/submit', PERIOD);
+      const query = `/timesheets/period?startsOn=${PERIOD.startsOn}&endsOn=${PERIOD.endsOn}`;
+      const submitted = await ok(w.owner, 'GET', query);
+      expect(submitted.rows).toHaveLength(2);
+      expect(submitted.rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            caregiverId: w.people.Asha!.id,
+            engagement: 'employee',
+            visits: 1,
+            scheduledMinutes: 120,
+            actualMinutes: 120,
+            employeePayableMinutes: 120,
+            contractorPayableMinutes: 0,
+            payRateCents: 2500,
+            payCents: 5000,
+          }),
+          expect.objectContaining({
+            caregiverId: w.people.Asha!.id,
+            engagement: 'contractor',
+            visits: 1,
+            scheduledMinutes: 60,
+            actualMinutes: 60,
+            employeePayableMinutes: 0,
+            contractorPayableMinutes: 60,
+            payRateCents: 4000,
+            payCents: 4000,
+          }),
+        ]),
+      );
+
+      await ok(w.owner, 'POST', '/timesheets/approve', { ...PERIOD, version: submitted.version });
+      const approved = await ok(w.owner, 'GET', query);
+      expect(approved.rows).toHaveLength(2);
+      expect(approved.rows).toEqual(submitted.rows);
+    });
   });
 
   describe('billing', () => {

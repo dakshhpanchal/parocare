@@ -1,12 +1,13 @@
 'use client';
 
 import { Permission, useCan, useCanAll } from '@parocare/permissions';
-import { useSessionStore } from '@parocare/auth';
 import { Button, DataTable, EmptyState, LoadingState, PageHeader, Pagination, Tabs } from '@parocare/ui';
 import { useState } from 'react';
 
 import { useRecord, useRecordPage } from '../../records/api';
-import { getSupportSessionHeaders } from '@/features/support/access-state';
+import { getSupportSessionHeaders, requestSupportTokenRefresh } from '@/features/support/access-state';
+import { API_BASE_URL } from '@/lib/config';
+import { auth, sessionStore } from '@/lib/session';
 
 type ReportItem = Record<string, unknown>;
 
@@ -19,9 +20,27 @@ const REPORTS = [
   { key: 'timesheets-drafts', label: 'Timesheets & drafts' },
 ] as const;
 
+async function fetchReportCsv(report: string): Promise<Response> {
+  const send = () => {
+    const token = sessionStore.getState().token;
+    return fetch(`${API_BASE_URL}/api/v1/reporting/reports/${report}/export`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...getSupportSessionHeaders(),
+      },
+      credentials: 'include',
+    });
+  };
+  const response = await send();
+  if (response.status !== 401) return response;
+  const refreshed = getSupportSessionHeaders()['x-support-session-id']
+    ? await requestSupportTokenRefresh()
+    : await auth.restoreForRequest();
+  return refreshed ? send() : response;
+}
+
 export function ExportButton({ report }: { report: string }) {
   const canExport = useCan(Permission.reporting.exports.create);
-  const token = useSessionStore((state) => state.token);
   const [exportError, setExportError] = useState<string | null>(null);
   if (!canExport) return null;
   return (
@@ -31,16 +50,7 @@ export function ExportButton({ report }: { report: string }) {
         onClick={async () => {
           setExportError(null);
           try {
-            const response = await fetch(
-              `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000'}${`/api/v1/reporting/reports/${report}/export`}`,
-              {
-                headers: {
-                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                  ...getSupportSessionHeaders(),
-                },
-                credentials: 'include',
-              },
-            );
+            const response = await fetchReportCsv(report);
             if (!response.ok) throw new Error('Could not export the report');
             const blob = await response.blob();
             const url = URL.createObjectURL(blob);

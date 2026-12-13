@@ -5,7 +5,6 @@ import { createAuthClient } from '@parocare/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { Permission, listAgencyPermissions } from '@parocare/permissions';
 
 import { API_BASE_URL } from '@/lib/config';
 import { api } from '@/lib/api';
@@ -17,6 +16,7 @@ import {
   endSupportAccess,
   getSupportAccessState,
   hasStoredSupportContext,
+  listSupportPermissions,
   persistSupportAccess,
   pauseSupportAccess,
   readStoredSupportAccess,
@@ -55,10 +55,7 @@ type AccessGrant = {
   session: { id: string; tenantId: string; operatorId: string; expiresAt: string; status: 'active' };
 };
 
-const supportPermissions = [
-  ...listAgencyPermissions().filter((permission) => permission.endsWith('.read')),
-  Permission.reporting.exports.create,
-];
+const supportPermissions = listSupportPermissions();
 
 const SupportAccessContext = createContext<SupportAccessState>({ status: 'inactive', access: null });
 const serverSupportAccessState = { status: 'inactive', access: null } as const;

@@ -3,7 +3,7 @@
 import { ApiError } from '@parocare/api';
 import { useSession } from '@parocare/auth';
 import { PlatformPermission, useCan } from '@parocare/permissions/platform';
-import { Alert, Button, Dialog, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '@parocare/ui';
+import { Alert, Button, Dialog, ErrorState, LoadingState, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -27,7 +27,7 @@ export function SupportSessionDetail() {
   const isOwner = session?.operatorId === user?.id;
   const canUseSupport = session?.status === 'active' && isOwner && canEnd;
   const agencySettings = useQuery({
-    queryKey: ['support-agency-settings', session?.tenantId],
+    queryKey: ['support-agency-settings', session?.id, session?.tenantId],
     queryFn: () => supportAgencyApi(session!.id).settings(),
     enabled: Boolean(canUseSupport),
     retry: false,
@@ -59,7 +59,7 @@ export function SupportSessionDetail() {
     }
   }, [agencySettings.error, clearActiveSession, id, queryClient]);
 
-  if (!canRead) return <EmptyState title="You don’t have support-session access" />;
+  if (!canRead) return <NoAccessState title="You don’t have support-session access" />;
   if (query.isPending) return <LoadingState label="Loading support session" />;
   if (query.isError) {
     return <ErrorState message={query.error instanceof ApiError ? query.error.message : 'Could not load this support session.'} onRetry={() => void query.refetch()} />;

@@ -3,7 +3,7 @@
 import { ApiError } from '@parocare/api';
 import { useCan } from '@parocare/permissions/platform';
 import { PlatformPermission } from '@parocare/permissions/platform';
-import { Alert, Button, EmptyState, PageHeader, TextField } from '@parocare/ui';
+import { Alert, Button, NoAccessState, PageHeader, TextField } from '@parocare/ui';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -19,7 +19,7 @@ export function AgencyCreateForm() {
   const [ownerEmail, setOwnerEmail] = useState('');
   const create = useMutation({ mutationFn: () => agenciesApi.create({ agencyName: agencyName.trim(), ownerName: ownerName.trim(), ownerEmail: ownerEmail.trim() }) });
 
-  if (!canCreate) return <EmptyState title="You don’t have permission to create agencies" />;
+  if (!canCreate) return <NoAccessState title="You don’t have permission to create agencies" />;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
