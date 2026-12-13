@@ -1,0 +1,90 @@
+name: Images
+
+# Builds the production images on GitHub's machines, for Intel and Arm servers, and publishes
+# them to GitHub Container Registry. The server only pulls them: building there is too slow
+# on small Oracle shapes.
+#
+# The web apps compile their addresses in, so set the repository variable BASE_DOMAIN
+# (Settings > Secrets and variables > Actions > Variables) to the same value as deploy/.env.
+
+on:
+  push:
+    branches: [main, feat/phase1-gaps]
+    paths:
+      - 'parocare-backend/**'
+      - 'parocare-web/**'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, web, admin, site]
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check BASE_DOMAIN
+        if: matrix.service != 'api' && vars.BASE_DOMAIN == ''
+        run: |
+          echo "::error::Set the repository variable BASE_DOMAIN (for example 80-225-232-221.sslip.io)"
+          exit 1
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service == 'api' && 'parocare-backend' || 'parocare-web' }}
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          provenance: false
+          tags: ${{ env.REGISTRY }}/parocare-${{ matrix.service }}:${{ github.sha }}-${{ matrix.arch }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          build-args: |
+            APP=${{ matrix.service }}
+            NEXT_PUBLIC_API_BASE_URL=https://api.${{ vars.BASE_DOMAIN }}
+            NEXT_PUBLIC_ADMIN_API_BASE_URL=https://api.${{ vars.BASE_DOMAIN }}
+            NEXT_PUBLIC_AGENCY_APP_URL=https://app.${{ vars.BASE_DOMAIN }}
+            NEXT_PUBLIC_ADMIN_APP_URL=https://admin.${{ vars.BASE_DOMAIN }}
+          cache-from: type=gha,scope=${{ matrix.service }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}-${{ matrix.arch }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        service: [api, web, admin, site]
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: One tag for both architectures
+        run: |
+          image=${REGISTRY}/parocare-${{ matrix.service }}
+          docker buildx imagetools create \
+            -t "$image:${GITHUB_SHA}" -t "$image:latest" \
+            "$image:${GITHUB_SHA}-amd64" "$image:${GITHUB_SHA}-arm64"

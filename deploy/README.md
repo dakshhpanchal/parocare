@@ -60,13 +60,24 @@ Never commit `deploy/.env`; the repository is public. It is ignored by git.
 
 ## 3. Deploy
 
+The images are built by GitHub Actions (`.github/workflows/images.yml`) for Intel and Arm
+servers and published to GitHub Container Registry, so the server only downloads them.
+Building on a small Oracle shape takes far too long.
+
+1. In GitHub: Settings › Secrets and variables › Actions › **Variables**, set `BASE_DOMAIN`
+   to the same value as in `deploy/.env`. The web apps compile their addresses in, so
+   changing it later means a new image build (push, or run the workflow by hand).
+2. Wait for the **Images** workflow (Actions tab) to finish.
+3. On the server:
+
 ```bash
 bash deploy/scripts/deploy.sh
 ```
 
-The first build takes several minutes. The script backs up the database (after the first
-deploy), builds, starts everything, and waits until the API is healthy. Certificates are
-issued on the first HTTPS request to each address.
+The script backs up the database (after the first deploy), pulls the images, starts
+everything, and waits until the API is healthy. Certificates are issued on the first HTTPS
+request to each address. To build on the server instead, run
+`BUILD_LOCALLY=1 bash deploy/scripts/deploy.sh`.
 
 Check: `https://api.BASE_DOMAIN/ready` returns 200, and each address loads.
 

@@ -14,13 +14,19 @@ if docker compose ps --status running --services 2>/dev/null | grep -qx postgres
   bash scripts/backup.sh
 fi
 
-# One image at a time: parallel web builds each install every package, which exhausts memory
-# on small servers. The web apps share the install step, so the second and third reuse it.
-for service in api web admin site; do
-  echo "== Building $service"
-  docker compose --progress plain build "$service"
-done
-docker compose up -d --remove-orphans
+if [ "${BUILD_LOCALLY:-0}" = 1 ]; then
+  # One image at a time: parallel web builds each install every package, which exhausts
+  # memory on small servers. The web apps share the install step.
+  for service in api web admin site; do
+    echo "== Building $service"
+    docker compose --progress plain build "$service"
+  done
+else
+  # Built by GitHub Actions (.github/workflows/images.yml) for this server's architecture.
+  echo "== Pulling images (tag ${IMAGE_TAG:-latest})"
+  docker compose pull api web admin site
+fi
+docker compose up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
 
 echo 'Waiting for the API to report ready...'

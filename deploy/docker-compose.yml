@@ -1,5 +1,5 @@
 # Parocare on one server: Postgres, the API, three Next.js apps and Caddy for HTTPS.
-# Run from this folder: docker compose up -d --build
+# deploy/scripts/deploy.sh pulls the images GitHub Actions builds; BUILD_LOCALLY=1 builds here.
 
 x-web-build: &web-build
   context: ../parocare-web
@@ -35,6 +35,7 @@ services:
     # No published port: only the API reaches the database.
 
   api:
+    image: ghcr.io/vedantsinggh/parocare-api:${IMAGE_TAG:-latest}
     build: ../parocare-backend
     restart: unless-stopped
     depends_on:
@@ -67,6 +68,7 @@ services:
     logging: *logging
 
   web:
+    image: ghcr.io/vedantsinggh/parocare-web:${IMAGE_TAG:-latest}
     build:
       <<: *web-build
       args:
@@ -76,6 +78,7 @@ services:
     logging: *logging
 
   admin:
+    image: ghcr.io/vedantsinggh/parocare-admin:${IMAGE_TAG:-latest}
     build:
       <<: *web-build
       args:
@@ -85,6 +88,7 @@ services:
     logging: *logging
 
   site:
+    image: ghcr.io/vedantsinggh/parocare-site:${IMAGE_TAG:-latest}
     build:
       <<: *web-build
       args:
