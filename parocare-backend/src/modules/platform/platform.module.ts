@@ -18,6 +18,7 @@ export function createPlatformModule(deps: {
   audit: AuditLog;
   clock: Clock;
   ids: IdGenerator;
+  demoRequestNotify?: ConstructorParameters<typeof DemoRequestService>[3];
 }) {
   const agencies = new DrizzleAgencyDirectoryRepository(deps.database);
   const supportSessions = new SupportSessionService(
@@ -41,6 +42,7 @@ export function createPlatformModule(deps: {
       new DrizzleDemoRequestRepository(deps.database),
       deps.clock,
       deps.ids,
+      deps.demoRequestNotify,
     ),
   };
 }

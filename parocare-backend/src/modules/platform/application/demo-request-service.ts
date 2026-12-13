@@ -4,6 +4,8 @@ import type { Clock } from '../../../shared/clock/clock.js';
 import { ConcurrentModificationError, NotFoundError } from '../../../shared/errors/domain-error.js';
 import type { OperatorPrincipal } from '../../../shared/http/actor.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
+import type { Logger } from '../../../shared/logging/logger.js';
+import type { Mailer } from '../../../shared/mail/mailer.js';
 import type {
   DemoRequest,
   DemoRequestRepository,
@@ -17,6 +19,8 @@ export class DemoRequestService {
     private readonly repository: DemoRequestRepository,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    /** Who hears of each new request by email. Absent: the admin portal only. */
+    private readonly notify?: { mailer: Mailer; to: string; logger: Logger },
   ) {}
 
   /** Anyone may submit; nothing is returned but the request's id. */
@@ -32,7 +36,38 @@ export class DemoRequestService {
       version: 1,
     };
     await this.repository.insert(request);
+    this.announce(request);
     return { id: request.id };
+  }
+
+  /** Best effort: the request is already saved, so a mail failure is only logged. */
+  private announce(request: DemoRequest): void {
+    if (!this.notify) return;
+    const { mailer, to, logger } = this.notify;
+    const lines = [
+      `${request.name} from ${request.organization} asked for a Parocare demo.`,
+      '',
+      `Email: ${request.email}`,
+      `Phone: ${request.phone ?? 'not given'}`,
+      `Caregivers: ${request.caregiverCount ?? 'not given'}`,
+      '',
+      request.message ?? '(no message)',
+      '',
+      'Mark it contacted in the admin portal under Demo requests.',
+    ];
+    mailer
+      .send({
+        to,
+        subject: `Demo request: ${request.organization}`,
+        text: lines.join('\n'),
+        replyTo: request.email,
+      })
+      .catch((error: unknown) =>
+        logger.error('demo request email failed', {
+          requestId: request.id,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
   }
 
   list(

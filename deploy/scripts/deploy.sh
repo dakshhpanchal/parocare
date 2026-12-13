@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Builds and (re)starts Parocare from the current checkout. Run from the repository root:
+#   bash deploy/scripts/deploy.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ ! -f .env ]; then
+  echo 'deploy/.env is missing. Copy deploy/.env.example to deploy/.env and fill it in.' >&2
+  exit 1
+fi
+
+# A backup before every deploy, once the database exists.
+if docker compose ps --status running --services 2>/dev/null | grep -qx postgres; then
+  bash scripts/backup.sh
+fi
+
+docker compose build
+docker compose up -d --remove-orphans
+docker image prune -f >/dev/null
+
+echo 'Waiting for the API to report ready...'
+for _ in $(seq 1 60); do
+  if [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q api)")" = healthy ]; then
+    set -a; . ./.env; set +a
+    echo "Up: https://${BASE_DOMAIN}  https://app.${BASE_DOMAIN}  https://admin.${BASE_DOMAIN}  https://api.${BASE_DOMAIN}"
+    exit 0
+  fi
+  sleep 2
+done
+echo 'The API did not become healthy. Check: docker compose logs api' >&2
+exit 1

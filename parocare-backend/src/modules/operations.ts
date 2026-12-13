@@ -86,6 +86,7 @@ export function createOperations(deps: {
     scheduling: scheduling.scheduling,
     tolerance: agency.visitTolerance,
     settled: () => (tenantId, date) => timesheets.timesheets.isSettled(tenantId, date),
+    notifier,
   });
   const timesheets = createTimesheetsModule({
     database,

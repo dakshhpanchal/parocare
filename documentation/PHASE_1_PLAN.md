@@ -34,7 +34,11 @@ A review against the 3 November founder requirements found work missing outside 
 - **Client care requirements (§3.2).** Service frequency and preferences.
 - **Schedule (§4.2).** Day view beside the week view, and search by client, caregiver or service.
 
-Role editing (§3.1) was not built; it remains open question 6 in [DECISIONS.md](./DECISIONS.md).
+Role editing (§3.1) is not part of Phase 1 (reconfirmed 13 Dec 2026). Open product questions were answered on 13 Dec 2026; see [DECISIONS.md](./DECISIONS.md). Caregivers are now told when the office corrects their visit times.
+
+### Deployment (2026-12-13)
+
+[`deploy/`](../deploy/README.md) runs the whole product on one Oracle Cloud VPS with Docker Compose and Caddy (automatic HTTPS; `sslip.io` names until a domain is chosen), runs migrations on API start, and includes backup and restore-check scripts. The full stack was built and smoke-tested locally, including a backup and restore check. It has not yet been deployed to the VPS.
 
 ## Working defaults (change if the team answers otherwise)
 - **Docs:** `HANDOVER_DOC.md` mentions FastAPI, leads, branches, Aadhaar/PAN, and `DESIGN_SYSTEM.md` uses document/loan examples. Take only their stack, testing, PII and visual rules. Backend stays Fastify + Postgres.
