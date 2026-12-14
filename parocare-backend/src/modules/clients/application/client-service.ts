@@ -34,6 +34,8 @@ export type ClientStores = {
 
 /** Which of the given ids are live areas of the agency. */
 export type AreaCheck = (tenantId: string, ids: readonly string[]) => Promise<string[]>;
+/** The area a postal code falls in, from the agency's postal prefixes. */
+export type AreaForPostal = (tenantId: string, postalCode: string) => Promise<string | null>;
 
 export type ClientInput = Pick<
   Client,
@@ -76,6 +78,7 @@ export class ClientService {
     private readonly visits: FutureVisits,
     private readonly today: AgencyToday,
     private readonly areas: AreaCheck,
+    private readonly areaForPostal: AreaForPostal = async () => null,
   ) {
     this.client = { store: stores.clients, label: 'Client', audit: 'clients.record' };
     this.contact = { store: stores.contacts, label: 'Contact', audit: 'clients.contact' };
@@ -281,7 +284,9 @@ export class ClientService {
   addLocation(actor: ActorContext, clientId: string, input: LocationInput): Promise<Location> {
     authorize(actor, P.clients.locations.create);
     return this.underClient(actor, clientId, async () => {
-      const areaId = await this.liveArea(actor.tenantId, input.areaId, null);
+      const areaId =
+        (await this.liveArea(actor.tenantId, input.areaId, null)) ??
+        (await this.areaForPostal(actor.tenantId, input.postalCode));
       await this.demoteOthers(this.location, actor, clientId, input.isPrimary);
       return this.records.create(this.location, actor, { ...input, areaId, clientId });
     });
@@ -297,7 +302,13 @@ export class ClientService {
     const { version, ...patch } = input;
     return this.underClient(actor, clientId, async () => {
       const current = await this.child(this.location, actor, clientId, id);
-      const areaId = await this.liveArea(actor.tenantId, patch.areaId, current.areaId);
+      const chosen = await this.liveArea(actor.tenantId, patch.areaId, current.areaId);
+      // Filled from the postal code only when none is chosen and the postal code changed.
+      const areaId =
+        chosen ??
+        (patch.postalCode !== current.postalCode
+          ? await this.areaForPostal(actor.tenantId, patch.postalCode)
+          : null);
       await this.demoteOthers(this.location, actor, clientId, patch.isPrimary, id);
       return this.records.change(this.location, actor, id, version, { ...patch, areaId });
     });

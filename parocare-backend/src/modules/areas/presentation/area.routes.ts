@@ -9,7 +9,8 @@ import { successSchema } from '../../../shared/http/schemas.js';
 import type { AreaService } from '../application/area-service.js';
 import { MAX_TRAVEL_MINUTES } from '../domain/area.js';
 
-const area = z.object({ ...saved, name: z.string() });
+const area = z.object({ ...saved, name: z.string(), postalPrefixes: z.array(z.string()) });
+const prefixes = z.array(z.string().max(10)).max(50);
 const pair = z.object({
   ...saved,
   firstAreaId: z.uuid(),
@@ -31,7 +32,7 @@ export function registerAreaRoutes(app: FastifyInstance, areas: AreaService): vo
     base,
     {
       schema: {
-        body: z.strictObject({ name: requiredText(100) }),
+        body: z.strictObject({ name: requiredText(100), postalPrefixes: prefixes.optional() }),
         response: { 201: successSchema(area) },
       },
     },
@@ -39,7 +40,7 @@ export function registerAreaRoutes(app: FastifyInstance, areas: AreaService): vo
       reply.code(201);
       return success(
         request.id,
-        await areas.add(actorFrom(request), request.body.name),
+        await areas.add(actorFrom(request), request.body.name, request.body.postalPrefixes),
         'Area added',
       );
     },
@@ -50,15 +51,19 @@ export function registerAreaRoutes(app: FastifyInstance, areas: AreaService): vo
     {
       schema: {
         params: idParams,
-        body: z.strictObject({ name: requiredText(100), version }),
+        body: z.strictObject({
+          name: requiredText(100),
+          postalPrefixes: prefixes.optional(),
+          version,
+        }),
         response: { 200: successSchema(area) },
       },
     },
     async (request) =>
       success(
         request.id,
-        await areas.rename(actorFrom(request), request.params.id, request.body),
-        'Area renamed',
+        await areas.update(actorFrom(request), request.params.id, request.body),
+        'Area saved',
       ),
   );
 

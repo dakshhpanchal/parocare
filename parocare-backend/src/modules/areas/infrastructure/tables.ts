@@ -1,4 +1,4 @@
-import { integer, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { auditColumns } from '../../../database/columns.js';
 
@@ -6,6 +6,7 @@ export const serviceAreasTable = pgTable('service_areas', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
   name: varchar('name', { length: 100 }).notNull(),
+  postalPrefixes: text('postal_prefixes').array().notNull().default([]),
   ...auditColumns(),
 });
 

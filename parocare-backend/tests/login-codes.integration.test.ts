@@ -21,7 +21,7 @@ describe.each(engines)('sign-in codes on $engine (demo mode)', ({ open }) => {
     h = await createHarness(open);
   });
   afterAll(async () => {
-    await h.app.close();
+    await h.close();
   });
 
   it('asks an Owner for a code before giving a session, and the code works once', async () => {
@@ -94,7 +94,7 @@ describe('sign-in codes by email', () => {
     h = await createHarness(undefined, {}, undefined, { emailLoginCodes: true });
   });
   afterAll(async () => {
-    await h.app.close();
+    await h.close();
   });
 
   it('emails the code and never returns it', async () => {

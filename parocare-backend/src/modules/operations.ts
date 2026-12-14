@@ -64,6 +64,7 @@ export function createOperations(deps: {
     visits,
     today: agency.today,
     areas: areas.lookup.existing,
+    areaForPostal: areas.lookup.areaForPostal,
   });
   const travel: TravelLookup = async (tenantId) =>
     travelFrom({
