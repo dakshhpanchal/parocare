@@ -37,6 +37,8 @@ export function createAgencyModule(deps: {
     },
     visitTolerance: async (tenantId: string): Promise<number> =>
       (await repository.find(tenantId))?.visitToleranceMinutes ?? 15,
+    normalTravelMinutes: async (tenantId: string): Promise<number> =>
+      (await repository.find(tenantId))?.normalTravelMinutes ?? 15,
     offerDeadlineMinutes: async (tenantId: string): Promise<number | null> =>
       (await repository.find(tenantId))?.offerDeadlineMinutes ?? null,
   };

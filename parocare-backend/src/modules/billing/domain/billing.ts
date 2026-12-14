@@ -34,6 +34,8 @@ export type DraftLine = RecordMeta & {
   date: string;
   actualMinutes: number | null;
   billedMinutes: number;
+  /** Travel above normal, billed because the client was told beforehand. */
+  travelMinutes: number;
   rateCents: number | null;
   amountCents: number | null;
   live: boolean;

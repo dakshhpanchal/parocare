@@ -31,7 +31,10 @@ export type WorkedVisit = {
   caregiverId: string | null;
   assignedAs: Visit['assignedAs'];
   clientId: string;
+  locationId: string;
   date: string;
+  startMinute: number;
+  extraTravelAgreed: boolean;
   status: Visit['status'];
   verificationAction: Review['action'] | null;
   scheduledMinutes: number;
@@ -177,7 +180,10 @@ export class ReviewService {
       caregiverId: visit.caregiverId,
       assignedAs: visit.assignedAs,
       clientId: visit.clientId,
+      locationId: visit.locationId,
       date: visit.date,
+      startMinute: visit.startMinute,
+      extraTravelAgreed: visit.extraTravelAgreed,
       status: visit.status,
       verificationAction: outcome.review?.action ?? null,
       scheduledMinutes: visit.endMinute - visit.startMinute,

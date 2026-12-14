@@ -1,7 +1,15 @@
 'use client';
 
 import { Permission, useCan, useCanAll } from '@parocare/permissions';
-import { Button, DataTable, EmptyState, LoadingState, PageHeader, Pagination, Tabs } from '@parocare/ui';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  Tabs,
+} from '@parocare/ui';
 import { useState } from 'react';
 
 import { useRecord, useRecordPage } from '../../records/api';
@@ -37,7 +45,11 @@ export function ExportButton({ report }: { report: string }) {
       >
         Export CSV
       </Button>
-      {exportError ? <p role="alert" className="mt-2 text-sm text-destructive">{exportError}</p> : null}
+      {exportError ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {exportError}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -54,15 +66,14 @@ function Report({ report }: { report: string }) {
     pagination: { page: number; pageSize: number; totalItems: number };
     methodology: string;
     version: string;
-  }>(
-    `/reporting/reports/continuity?page=${page}&pageSize=25`,
-    report === 'continuity',
-  );
+  }>(`/reporting/reports/continuity?page=${page}&pageSize=25`, report === 'continuity');
   const query = report === 'continuity' ? continuity : paged;
-  if (query.error) return <EmptyState title="Could not load report" message={query.error.message} />;
+  if (query.error)
+    return <EmptyState title="Could not load report" message={query.error.message} />;
   if (!query.data) return <LoadingState />;
   const data = query.data.items;
-  if (data.length === 0) return <EmptyState title="No report rows" message="No data matches this report." />;
+  if (data.length === 0)
+    return <EmptyState title="No report rows" message="No data matches this report." />;
 
   const first = data[0] ?? {};
   const columns = Object.keys(first)
@@ -75,7 +86,9 @@ function Report({ report }: { report: string }) {
         return typeof value === 'number'
           ? String(value)
           : typeof value === 'boolean'
-            ? value ? 'Yes' : 'No'
+            ? value
+              ? 'Yes'
+              : 'No'
             : value == null
               ? '—'
               : String(value);
@@ -88,7 +101,14 @@ function Report({ report }: { report: string }) {
           Provisional methodology: {continuity.data.methodology} {continuity.data.version}
         </p>
       ) : null}
-      <DataTable caption={report} rows={data} rowKey={(row: ReportItem) => String(row.id ?? row.clientId ?? row.status ?? JSON.stringify(row))} columns={columns} />
+      <DataTable
+        caption={report}
+        rows={data}
+        rowKey={(row: ReportItem) =>
+          String(row.id ?? row.clientId ?? row.status ?? JSON.stringify(row))
+        }
+        columns={columns}
+      />
       <Pagination {...query.data.pagination} onPageChange={setPage} />
     </>
   );
@@ -115,7 +135,16 @@ export function ReportsPage() {
     Permission.timesheets.periods.read,
     Permission.billing.drafts.read,
   ]);
-  if (!canRead) return <><PageHeader title="Reports" description="Predefined agency reports" /><EmptyState title="No report access" message="Ask an owner or admin for reporting access." /></>;
+  if (!canRead)
+    return (
+      <>
+        <PageHeader title="Reports" description="Predefined agency reports" />
+        <EmptyState
+          title="No report access"
+          message="Ask an owner or admin for reporting access."
+        />
+      </>
+    );
   const accessibleReports = REPORTS.filter((report) => {
     switch (report.key) {
       case 'visit-counts':
@@ -148,7 +177,9 @@ export function ReportsPage() {
             label: report.label,
             content: (
               <>
-                <div className="mb-4 flex justify-end"><ExportButton report={report.key} /></div>
+                <div className="mb-4 flex justify-end">
+                  <ExportButton report={report.key} />
+                </div>
                 <Report report={report.key} />
               </>
             ),

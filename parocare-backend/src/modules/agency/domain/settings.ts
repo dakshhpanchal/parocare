@@ -15,6 +15,8 @@ export type SettingsValues = {
   timesheetPeriod: 'weekly' | 'biweekly' | 'semimonthly';
   /** A Monday that weekly and two-weekly periods count from. */
   timesheetAnchor: string;
+  /** Travel up to this is normal. Above it, the client is told first and pays the extra. */
+  normalTravelMinutes: number;
 };
 
 export type Settings = SettingsValues & { version: number };
@@ -42,6 +44,13 @@ export function validateSettings(input: SettingsValues): SettingsValues {
     input.visitToleranceMinutes > 240
   ) {
     throw new ValidationError('The tolerance must be between 0 and 240 minutes');
+  }
+  if (
+    !Number.isInteger(input.normalTravelMinutes) ||
+    input.normalTravelMinutes < 0 ||
+    input.normalTravelMinutes > 120
+  ) {
+    throw new ValidationError('Normal travel has to be between 0 and 120 minutes.');
   }
   if (new Date(`${input.timesheetAnchor}T00:00:00Z`).getUTCDay() !== 1) {
     throw new ValidationError('Pay periods must start on a Monday');

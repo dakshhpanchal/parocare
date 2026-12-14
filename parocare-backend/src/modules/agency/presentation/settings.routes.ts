@@ -22,6 +22,7 @@ const values = {
   visitToleranceMinutes: z.number().int().min(0).max(240),
   timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
   timesheetAnchor: z.iso.date(),
+  normalTravelMinutes: z.number().int().min(0).max(120).default(15),
   version: z.number().int().positive(),
 };
 const settingsSchema = z.object({
@@ -32,6 +33,7 @@ const settingsSchema = z.object({
   visitToleranceMinutes: z.number().int(),
   timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
   timesheetAnchor: z.string(),
+  normalTravelMinutes: z.number().int(),
   version: z.number().int(),
 });
 

@@ -1,5 +1,6 @@
 /** Questions one module asks about another's records. */
 import type { EligibilityInput, EngagementPeriod } from '../eligibility/policy.js';
+import type { Travel } from '../eligibility/travel.js';
 
 export type AffectedVisit = {
   visitId: string;
@@ -49,6 +50,9 @@ export interface CaregiverLookup {
   ): Promise<{ id: string; name: string; active: boolean } | null>;
 }
 
+/** Areas and travel times of one agency, read once per use. */
+export type TravelLookup = (tenantId: string) => Promise<Travel>;
+
 export type ClientFacts = {
   id: string;
   name: string;
@@ -57,6 +61,11 @@ export type ClientFacts = {
   requiredCredentialTypeIds: readonly string[];
   requiredSkills: readonly string[];
   excludedCaregiverIds: readonly string[];
+  priority: 'EP0' | 'EP1';
+  hasPets: boolean;
+  smokingHome: boolean;
+  genderPreference: 'female' | 'male' | null;
+  genderStrict: boolean;
 };
 
 export type LocationFacts = {
@@ -66,11 +75,14 @@ export type LocationFacts = {
   address: string;
   city: string;
   accessNotes: string | null;
+  areaId: string | null;
 };
 
 export interface ClientLookup {
   facts(tenantId: string, ids: readonly string[]): Promise<ClientFacts[]>;
   locations(tenantId: string, ids: readonly string[]): Promise<LocationFacts[]>;
+  /** The area of every location of the agency. */
+  locationAreas(tenantId: string): Promise<Map<string, string | null>>;
   /** Holds the client until the unit of work ends. */
   lock(tenantId: string, id: string): Promise<boolean>;
 }

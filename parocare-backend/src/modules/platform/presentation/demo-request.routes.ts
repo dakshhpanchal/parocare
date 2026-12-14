@@ -26,7 +26,10 @@ const submitBody = z.strictObject({
   email: z.email().max(320),
   organization: text(200),
   phone: optional(40),
-  caregiverCount: z.enum(CAREGIVER_COUNTS).nullish().transform((value) => value ?? null),
+  caregiverCount: z
+    .enum(CAREGIVER_COUNTS)
+    .nullish()
+    .transform((value) => value ?? null),
   message: optional(2000),
   /** Left blank by people; filled in by form-filling robots. */
   website: z.string().max(200).optional(),

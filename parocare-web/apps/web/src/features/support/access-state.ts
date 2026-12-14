@@ -49,14 +49,22 @@ export function readStoredSupportAccess(): SupportAccess | null {
   try {
     const value: unknown = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) ?? 'null');
     if (
-      typeof value === 'object' && value !== null &&
-      'sessionId' in value && typeof value.sessionId === 'string' &&
-      'tenantId' in value && typeof value.tenantId === 'string' &&
-      'operatorId' in value && typeof value.operatorId === 'string' &&
-      'operatorName' in value && typeof value.operatorName === 'string' &&
-      'agencyName' in value && typeof value.agencyName === 'string' &&
-      'expiresAt' in value && typeof value.expiresAt === 'string'
-    ) return value as SupportAccess;
+      typeof value === 'object' &&
+      value !== null &&
+      'sessionId' in value &&
+      typeof value.sessionId === 'string' &&
+      'tenantId' in value &&
+      typeof value.tenantId === 'string' &&
+      'operatorId' in value &&
+      typeof value.operatorId === 'string' &&
+      'operatorName' in value &&
+      typeof value.operatorName === 'string' &&
+      'agencyName' in value &&
+      typeof value.agencyName === 'string' &&
+      'expiresAt' in value &&
+      typeof value.expiresAt === 'string'
+    )
+      return value as SupportAccess;
   } catch {
     // Discard invalid browser state; the server still authorizes every request.
   }
@@ -119,9 +127,12 @@ export function leaveSupportMode(): void {
 }
 
 export function getSupportSessionHeaders(): Record<string, string> {
-  const sessionId = state.status === 'active'
-    ? state.access.sessionId
-    : state.status === 'connecting' ? state.sessionId : null;
+  const sessionId =
+    state.status === 'active'
+      ? state.access.sessionId
+      : state.status === 'connecting'
+        ? state.sessionId
+        : null;
   return sessionId ? { 'x-support-session-id': sessionId } : {};
 }
 

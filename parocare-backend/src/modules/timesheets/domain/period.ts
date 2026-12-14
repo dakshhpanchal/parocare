@@ -54,6 +54,8 @@ export type Line = RecordMeta & {
   scheduledMinutes: number;
   actualMinutes: number;
   payableMinutes: number;
+  /** Estimated travel between visits on the same day. Paid with the hours. */
+  travelMinutes: number;
   payRateCents: number | null;
   payCents: number | null;
 };

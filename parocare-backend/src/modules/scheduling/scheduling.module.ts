@@ -1,6 +1,10 @@
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
-import type { CaregiverLookup, ClientLookup } from '../../shared/application/ports.js';
+import type {
+  CaregiverLookup,
+  ClientLookup,
+  TravelLookup,
+} from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
 import type { Notifier } from '../../shared/notifications/ports.js';
 import type { Outbox } from '../../shared/outbox/outbox.js';
@@ -19,6 +23,7 @@ export function createSchedulingModule(deps: {
   records: Records;
   clients: ClientLookup;
   caregivers: CaregiverLookup;
+  travel: TravelLookup;
   clock: AgencyClock;
   notifier: Notifier;
   outbox: Outbox;
@@ -37,7 +42,15 @@ export function createSchedulingModule(deps: {
     audit: 'scheduling.series',
   };
   const notices = new VisitNotices(deps.notifier, caregivers);
-  const editor = new VisitEditor(visits, records, clients, caregivers, notices, deps.listener);
+  const editor = new VisitEditor(
+    visits,
+    records,
+    clients,
+    caregivers,
+    deps.travel,
+    notices,
+    deps.listener,
+  );
   const generator = new SeriesGenerator(series, editor, records, clock, deps.outbox);
   const scheduling = new SchedulingService(
     editor,

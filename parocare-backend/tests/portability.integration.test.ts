@@ -95,7 +95,9 @@ describe.each(engines)('import and export on $engine', ({ open }) => {
     expect(clients.headers['content-type']).toContain('text/csv');
     expect(clients.body).toContain('Margaret Chen,,1942-03-12,active,,David Chen');
     const people = await get(owner, '/api/v1/exports/caregivers');
-    expect(people.body).toContain('Asha Patel,asha@example.com,,active,Lifting,Vancouver; Burnaby,30');
+    expect(people.body).toContain(
+      'Asha Patel,asha@example.com,,active,Lifting,Vancouver; Burnaby,30',
+    );
     expect((await get(other, '/api/v1/exports/clients')).body).not.toContain('Margaret');
     const visits = await get(owner, '/api/v1/exports/visits?from=2026-01-01&to=2026-01-31');
     expect(visits.body.split('\r\n')[0]).toContain('date,start,end');

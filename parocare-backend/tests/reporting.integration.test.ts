@@ -7,11 +7,17 @@ import {
   credentialsTable,
   credentialTypesTable,
 } from '../src/modules/caregivers/infrastructure/tables.js';
-import { clientsTable, clientLocationsTable } from '../src/modules/clients/infrastructure/tables.js';
+import {
+  clientsTable,
+  clientLocationsTable,
+} from '../src/modules/clients/infrastructure/tables.js';
 import { callOffsTable, offersTable } from '../src/modules/coverage/infrastructure/tables.js';
 import { draftsTable } from '../src/modules/billing/infrastructure/tables.js';
 import { visitsTable } from '../src/modules/scheduling/infrastructure/tables.js';
-import { timesheetLinesTable, timesheetPeriodsTable } from '../src/modules/timesheets/infrastructure/tables.js';
+import {
+  timesheetLinesTable,
+  timesheetPeriodsTable,
+} from '../src/modules/timesheets/infrastructure/tables.js';
 import { clockEventsTable } from '../src/modules/verification/infrastructure/tables.js';
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
 
@@ -61,18 +67,20 @@ async function baseRecords(h: Harness, actor: SignedIn, caregivers = 1) {
     isPrimary: true,
     ...audit(actor),
   });
-  await db.insert(caregiversTable).values(people.map((person) => ({
-    id: person.id,
-    tenantId: actor.tenantId,
-    name: person.name,
-    email: null,
-    phone: null,
-    status: 'active' as const,
-    userId: null,
-    skills: [],
-    preferredWeeklyMinutes: null,
-    ...audit(actor),
-  })));
+  await db.insert(caregiversTable).values(
+    people.map((person) => ({
+      id: person.id,
+      tenantId: actor.tenantId,
+      name: person.name,
+      email: null,
+      phone: null,
+      status: 'active' as const,
+      userId: null,
+      skills: [],
+      preferredWeeklyMinutes: null,
+      ...audit(actor),
+    })),
+  );
   return { clientId, locationId, people };
 }
 
@@ -95,30 +103,34 @@ async function addVisit(
   } = {},
 ) {
   const id = randomUUID();
-  await h.context.current().insert(visitsTable).values({
-    id,
-    tenantId: actor.tenantId,
-    clientId: base.clientId,
-    locationId: base.locationId,
-    seriesId: null,
-    seriesDate: null,
-    isException: false,
-    date: input.date ?? '2026-01-30',
-    startMinute: input.startMinute ?? 540,
-    endMinute: input.endMinute ?? 600,
-    service: 'Personal care',
-    instructions: null,
-    status: input.status ?? 'completed',
-    caregiverId: input.caregiverId === undefined ? base.people[0]?.id ?? null : input.caregiverId,
-    assignedAs: input.caregiverId === null ? null : 'employee',
-    overrideCodes: [],
-    overrideReason: null,
-    overrideBy: null,
-    publishedAt: NOW,
-    escalatedAt: null,
-    cancelReason: input.status === 'cancelled' ? 'Cancelled' : null,
-    ...audit(actor),
-  });
+  await h.context
+    .current()
+    .insert(visitsTable)
+    .values({
+      id,
+      tenantId: actor.tenantId,
+      clientId: base.clientId,
+      locationId: base.locationId,
+      seriesId: null,
+      seriesDate: null,
+      isException: false,
+      date: input.date ?? '2026-01-30',
+      startMinute: input.startMinute ?? 540,
+      endMinute: input.endMinute ?? 600,
+      service: 'Personal care',
+      instructions: null,
+      status: input.status ?? 'completed',
+      caregiverId:
+        input.caregiverId === undefined ? (base.people[0]?.id ?? null) : input.caregiverId,
+      assignedAs: input.caregiverId === null ? null : 'employee',
+      overrideCodes: [],
+      overrideReason: null,
+      overrideBy: null,
+      publishedAt: NOW,
+      escalatedAt: null,
+      cancelReason: input.status === 'cancelled' ? 'Cancelled' : null,
+      ...audit(actor),
+    });
   return id;
 }
 
@@ -135,32 +147,35 @@ async function addCleanClockEvents(
   start.setUTCMinutes(start.getUTCMinutes() + startMinute + 8 * 60);
   const end = new Date(start);
   end.setUTCMinutes(end.getUTCMinutes() + endMinute - startMinute);
-  await h.context.current().insert(clockEventsTable).values([
-    {
-      id: randomUUID(),
-      tenantId: actor.tenantId,
-      visitId,
-      caregiverId,
-      type: 'in',
-      occurredAt: start,
-      scheduledDate: date,
-      scheduledStartMinute: startMinute,
-      scheduledEndMinute: endMinute,
-      ...audit(actor),
-    },
-    {
-      id: randomUUID(),
-      tenantId: actor.tenantId,
-      visitId,
-      caregiverId,
-      type: 'out',
-      occurredAt: end,
-      scheduledDate: date,
-      scheduledStartMinute: startMinute,
-      scheduledEndMinute: endMinute,
-      ...audit(actor),
-    },
-  ]);
+  await h.context
+    .current()
+    .insert(clockEventsTable)
+    .values([
+      {
+        id: randomUUID(),
+        tenantId: actor.tenantId,
+        visitId,
+        caregiverId,
+        type: 'in',
+        occurredAt: start,
+        scheduledDate: date,
+        scheduledStartMinute: startMinute,
+        scheduledEndMinute: endMinute,
+        ...audit(actor),
+      },
+      {
+        id: randomUUID(),
+        tenantId: actor.tenantId,
+        visitId,
+        caregiverId,
+        type: 'out',
+        occurredAt: end,
+        scheduledDate: date,
+        scheduledStartMinute: startMinute,
+        scheduledEndMinute: endMinute,
+        ...audit(actor),
+      },
+    ]);
 }
 
 describe.each(engines)('reporting routes on $engine', ({ open }) => {
@@ -170,9 +185,19 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       const owner = await h.agency('ReportVisitCounts');
       const base = await baseRecords(h, owner);
       await addVisit(h, owner, base, { date: '2026-01-29', status: 'completed' });
-      await addVisit(h, owner, base, { date: '2026-01-30', status: 'completed', startMinute: 650, endMinute: 710 });
+      await addVisit(h, owner, base, {
+        date: '2026-01-30',
+        status: 'completed',
+        startMinute: 650,
+        endMinute: 710,
+      });
       await addVisit(h, owner, base, { date: '2026-01-31', status: 'scheduled' });
-      await addVisit(h, owner, base, { date: '2026-01-31', status: 'cancelled', startMinute: 760, endMinute: 820 });
+      await addVisit(h, owner, base, {
+        date: '2026-01-31',
+        status: 'cancelled',
+        startMinute: 760,
+        endMinute: 820,
+      });
 
       const response = await h.app.inject({
         method: 'GET',
@@ -193,45 +218,53 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       const owner = await h.agency('ReportHours');
       const base = await baseRecords(h, owner);
       const periodId = randomUUID();
-      await h.context.current().insert(timesheetPeriodsTable).values({
-        id: periodId,
-        tenantId: owner.tenantId,
-        startsOn: '2026-01-05',
-        endsOn: '2026-01-18',
-        status: 'approved',
-        submittedAt: NOW,
-        submittedBy: owner.id,
-        approvedAt: NOW,
-        approvedBy: owner.id,
-        ...audit(owner),
-      });
-      await h.context.current().insert(timesheetLinesTable).values({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        periodId,
-        caregiverId: personId(base, 0),
-        engagement: 'contractor',
-        visits: 4,
-        scheduledMinutes: 1800,
-        actualMinutes: 1500,
-        payableMinutes: 1234,
-        payRateCents: 9999,
-        payCents: 205600,
-        ...audit(owner),
-      });
+      await h.context
+        .current()
+        .insert(timesheetPeriodsTable)
+        .values({
+          id: periodId,
+          tenantId: owner.tenantId,
+          startsOn: '2026-01-05',
+          endsOn: '2026-01-18',
+          status: 'approved',
+          submittedAt: NOW,
+          submittedBy: owner.id,
+          approvedAt: NOW,
+          approvedBy: owner.id,
+          ...audit(owner),
+        });
+      await h.context
+        .current()
+        .insert(timesheetLinesTable)
+        .values({
+          id: randomUUID(),
+          tenantId: owner.tenantId,
+          periodId,
+          caregiverId: personId(base, 0),
+          engagement: 'contractor',
+          visits: 4,
+          scheduledMinutes: 1800,
+          actualMinutes: 1500,
+          payableMinutes: 1234,
+          payRateCents: 9999,
+          payCents: 205600,
+          ...audit(owner),
+        });
       const response = await h.app.inject({
         method: 'GET',
         url: '/api/v1/reporting/reports/approved-work-hours?from=2026-01-18&to=2026-01-18',
         headers: owner.headers,
       });
       expect(response.statusCode).toBe(200);
-      expect(response.json().data).toMatchObject([{
-        periodId,
-        startsOn: '2026-01-05',
-        endsOn: '2026-01-18',
-        engagement: 'contractor',
-        payableMinutes: 1234,
-      }]);
+      expect(response.json().data).toMatchObject([
+        {
+          periodId,
+          startsOn: '2026-01-05',
+          endsOn: '2026-01-18',
+          engagement: 'contractor',
+          payableMinutes: 1234,
+        },
+      ]);
     } finally {
       await h.close();
     }
@@ -269,13 +302,15 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       expect(response.json().data).toMatchObject({
         methodology: 'most_frequent_caregiver',
         version: 'v1',
-        items: [{
-          clientId: base.clientId,
-          completedVisits: 1,
-          assignedCompletedVisits: 1,
-          maxCaregiverVisits: 1,
-          continuityRate: 100,
-        }],
+        items: [
+          {
+            clientId: base.clientId,
+            completedVisits: 1,
+            assignedCompletedVisits: 1,
+            maxCaregiverVisits: 1,
+            continuityRate: 100,
+          },
+        ],
       });
     } finally {
       await h.close();
@@ -288,38 +323,46 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       const owner = await h.agency('ReportCoverage');
       const base = await baseRecords(h, owner, 2);
       const visitId = await addVisit(h, owner, base, { date: '2026-01-30' });
-      await h.context.current().insert(callOffsTable).values({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        visitId,
-        caregiverId: personId(base, 0),
-        reason: 'Caregiver unavailable',
-        ...audit(owner),
-      });
-      await h.context.current().insert(offersTable).values({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        visitId,
-        caregiverId: personId(base, 1),
-        message: null,
-        deadlineAt: new Date('2026-01-30T12:00:00.000Z'),
-        status: 'pending',
-        respondedAt: null,
-        closedReason: null,
-        ...audit(owner),
-      });
+      await h.context
+        .current()
+        .insert(callOffsTable)
+        .values({
+          id: randomUUID(),
+          tenantId: owner.tenantId,
+          visitId,
+          caregiverId: personId(base, 0),
+          reason: 'Caregiver unavailable',
+          ...audit(owner),
+        });
+      await h.context
+        .current()
+        .insert(offersTable)
+        .values({
+          id: randomUUID(),
+          tenantId: owner.tenantId,
+          visitId,
+          caregiverId: personId(base, 1),
+          message: null,
+          deadlineAt: new Date('2026-01-30T12:00:00.000Z'),
+          status: 'pending',
+          respondedAt: null,
+          closedReason: null,
+          ...audit(owner),
+        });
       const response = await h.app.inject({
         method: 'GET',
         url: '/api/v1/reporting/reports/replacement-activity?from=2026-01-30&to=2026-01-30',
         headers: owner.headers,
       });
       expect(response.statusCode).toBe(200);
-      expect(response.json().data).toMatchObject([{
-        visitId,
-        callOffReason: 'Caregiver unavailable',
-        offerStatus: 'pending',
-        effectiveOfferStatus: 'expired',
-      }]);
+      expect(response.json().data).toMatchObject([
+        {
+          visitId,
+          callOffReason: 'Caregiver unavailable',
+          offerStatus: 'pending',
+          effectiveOfferStatus: 'expired',
+        },
+      ]);
     } finally {
       await h.close();
     }
@@ -332,13 +375,18 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       const base = await baseRecords(h, owner, 4);
       const types = ['Duplicate valid', 'Expired', 'Expiring', 'Missing'];
       const typeIds = types.map(() => randomUUID());
-      await h.context.current().insert(credentialTypesTable).values(types.map((name, index) => ({
-        id: typeIds[index] as string,
-        tenantId: owner.tenantId,
-        name,
-        mandatory: true,
-        ...audit(owner),
-      })));
+      await h.context
+        .current()
+        .insert(credentialTypesTable)
+        .values(
+          types.map((name, index) => ({
+            id: typeIds[index] as string,
+            tenantId: owner.tenantId,
+            name,
+            mandatory: true,
+            ...audit(owner),
+          })),
+        );
       const addCredential = (
         caregiverId: string,
         credentialTypeId: string,
@@ -353,12 +401,15 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
         expiresOn,
         ...audit(owner),
       });
-      await h.context.current().insert(credentialsTable).values([
-        addCredential(personId(base, 0), typeIds[0] as string, null),
-        addCredential(personId(base, 0), typeIds[0] as string, '2026-01-30'),
-        addCredential(personId(base, 1), typeIds[1] as string, '2026-01-30'),
-        addCredential(personId(base, 2), typeIds[2] as string, '2026-02-15'),
-      ]);
+      await h.context
+        .current()
+        .insert(credentialsTable)
+        .values([
+          addCredential(personId(base, 0), typeIds[0] as string, null),
+          addCredential(personId(base, 0), typeIds[0] as string, '2026-01-30'),
+          addCredential(personId(base, 1), typeIds[1] as string, '2026-01-30'),
+          addCredential(personId(base, 2), typeIds[2] as string, '2026-02-15'),
+        ]);
 
       const report = await h.app.inject({
         method: 'GET',
@@ -382,9 +433,9 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
         url: '/api/v1/reporting/reports/credential-status?asOf=2026-01-31&pageSize=100',
         headers: owner.headers,
       });
-      const exceptionRows = fullReport.json().data.filter(
-        (row: { status: string }) => row.status !== 'valid',
-      );
+      const exceptionRows = fullReport
+        .json()
+        .data.filter((row: { status: string }) => row.status !== 'valid');
       expect(fullReport.statusCode).toBe(200);
       expect(exceptionRows.map((row: { status: string }) => row.status)).toContain('expired');
       expect(exceptionRows.map((row: { status: string }) => row.status)).toContain('expiring');
@@ -401,33 +452,39 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
     try {
       const owner = await h.agency('ReportOverlap');
       const base = await baseRecords(h, owner);
-      await h.context.current().insert(timesheetPeriodsTable).values({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        startsOn: '2026-01-05',
-        endsOn: '2026-01-18',
-        status: 'approved',
-        submittedAt: NOW,
-        submittedBy: owner.id,
-        approvedAt: NOW,
-        approvedBy: owner.id,
-        ...audit(owner),
-      });
-      await h.context.current().insert(draftsTable).values({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        number: 1,
-        clientId: base.clientId,
-        startsOn: '2026-01-10',
-        endsOn: '2026-01-20',
-        status: 'draft',
-        billableMinutes: 600,
-        subtotalCents: 10000,
-        taxCents: 500,
-        totalCents: 10500,
-        voidReason: null,
-        ...audit(owner),
-      });
+      await h.context
+        .current()
+        .insert(timesheetPeriodsTable)
+        .values({
+          id: randomUUID(),
+          tenantId: owner.tenantId,
+          startsOn: '2026-01-05',
+          endsOn: '2026-01-18',
+          status: 'approved',
+          submittedAt: NOW,
+          submittedBy: owner.id,
+          approvedAt: NOW,
+          approvedBy: owner.id,
+          ...audit(owner),
+        });
+      await h.context
+        .current()
+        .insert(draftsTable)
+        .values({
+          id: randomUUID(),
+          tenantId: owner.tenantId,
+          number: 1,
+          clientId: base.clientId,
+          startsOn: '2026-01-10',
+          endsOn: '2026-01-20',
+          status: 'draft',
+          billableMinutes: 600,
+          subtotalCents: 10000,
+          taxCents: 500,
+          totalCents: 10500,
+          voidReason: null,
+          ...audit(owner),
+        });
       const response = await h.app.inject({
         method: 'GET',
         url: '/api/v1/reporting/reports/timesheets-drafts?from=2026-01-18&to=2026-01-18',
@@ -435,10 +492,21 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       });
       expect(response.statusCode).toBe(200);
       expect(response.json().data).toHaveLength(2);
-      expect(response.json().data).toEqual(expect.arrayContaining([
-        expect.objectContaining({ kind: 'timesheet_period', startsOn: '2026-01-05', endsOn: '2026-01-18' }),
-        expect.objectContaining({ kind: 'invoice_drafts', status: 'draft', draftCount: 1, totalCents: 10500 }),
-      ]));
+      expect(response.json().data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'timesheet_period',
+            startsOn: '2026-01-05',
+            endsOn: '2026-01-18',
+          }),
+          expect.objectContaining({
+            kind: 'invoice_drafts',
+            status: 'draft',
+            draftCount: 1,
+            totalCents: 10500,
+          }),
+        ]),
+      );
     } finally {
       await h.close();
     }
@@ -453,60 +521,72 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
       await addVisit(h, owner, base, { date: '2026-01-31', status: 'scheduled' });
 
       const periodIds = [randomUUID(), randomUUID()];
-      await h.context.current().insert(timesheetPeriodsTable).values(
-        periodIds.map((id, index) => ({
-          id,
-          tenantId: owner.tenantId,
-          startsOn: index === 0 ? '2026-01-05' : '2026-01-19',
-          endsOn: index === 0 ? '2026-01-18' : '2026-02-01',
-          status: 'approved' as const,
-          submittedAt: NOW,
-          submittedBy: owner.id,
-          approvedAt: NOW,
-          approvedBy: owner.id,
-          ...audit(owner),
-        })),
-      );
-      await h.context.current().insert(timesheetLinesTable).values(
-        base.people.map((person, index) => ({
-          id: randomUUID(),
-          tenantId: owner.tenantId,
-          periodId: periodIds[0] as string,
-          caregiverId: person.id,
-          engagement: 'employee' as const,
-          visits: index + 1,
-          scheduledMinutes: 600,
-          actualMinutes: 600,
-          payableMinutes: 600 + index,
-          payRateCents: 4000,
-          payCents: 40000,
-          ...audit(owner),
-        })),
-      );
+      await h.context
+        .current()
+        .insert(timesheetPeriodsTable)
+        .values(
+          periodIds.map((id, index) => ({
+            id,
+            tenantId: owner.tenantId,
+            startsOn: index === 0 ? '2026-01-05' : '2026-01-19',
+            endsOn: index === 0 ? '2026-01-18' : '2026-02-01',
+            status: 'approved' as const,
+            submittedAt: NOW,
+            submittedBy: owner.id,
+            approvedAt: NOW,
+            approvedBy: owner.id,
+            ...audit(owner),
+          })),
+        );
+      await h.context
+        .current()
+        .insert(timesheetLinesTable)
+        .values(
+          base.people.map((person, index) => ({
+            id: randomUUID(),
+            tenantId: owner.tenantId,
+            periodId: periodIds[0] as string,
+            caregiverId: person.id,
+            engagement: 'employee' as const,
+            visits: index + 1,
+            scheduledMinutes: 600,
+            actualMinutes: 600,
+            payableMinutes: 600 + index,
+            payRateCents: 4000,
+            payCents: 40000,
+            ...audit(owner),
+          })),
+        );
 
       const callOffIds = [randomUUID(), randomUUID()];
       const visitIds = [
         await addVisit(h, owner, base, { date: '2026-01-30', caregiverId: null }),
         await addVisit(h, owner, base, { date: '2026-01-31', caregiverId: null }),
       ];
-      await h.context.current().insert(callOffsTable).values(
-        visitIds.map((visitId, index) => ({
-          id: callOffIds[index] as string,
-          tenantId: owner.tenantId,
-          visitId,
-          caregiverId: personId(base, index),
-          reason: `Reason ${index + 1}`,
-          ...audit(owner),
-        })),
-      );
+      await h.context
+        .current()
+        .insert(callOffsTable)
+        .values(
+          visitIds.map((visitId, index) => ({
+            id: callOffIds[index] as string,
+            tenantId: owner.tenantId,
+            visitId,
+            caregiverId: personId(base, index),
+            reason: `Reason ${index + 1}`,
+            ...audit(owner),
+          })),
+        );
 
-      await h.context.current().insert(credentialTypesTable).values({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        name: 'Required credential',
-        mandatory: true,
-        ...audit(owner),
-      });
+      await h.context
+        .current()
+        .insert(credentialTypesTable)
+        .values({
+          id: randomUUID(),
+          tenantId: owner.tenantId,
+          name: 'Required credential',
+          mandatory: true,
+          ...audit(owner),
+        });
 
       const fetchPage = async (path: string, page: number) => {
         const response = await h.app.inject({
@@ -543,7 +623,9 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
         fetchPage('/api/v1/reporting/reports/credential-status?asOf=2026-01-31', 2),
       ]);
       expect(credentialPages.map((response) => response.pagination.totalItems)).toEqual([2, 2]);
-      expect(credentialPages[0].data[0].caregiverId).not.toBe(credentialPages[1].data[0].caregiverId);
+      expect(credentialPages[0].data[0].caregiverId).not.toBe(
+        credentialPages[1].data[0].caregiverId,
+      );
 
       const periodPages = await Promise.all([
         fetchPage('/api/v1/reporting/reports/timesheets-drafts', 1),
@@ -571,14 +653,19 @@ describe.each(engines)('reporting routes on $engine', ({ open }) => {
           }),
         ),
       );
-      await h.context.current().insert(callOffsTable).values(visits.map((visitId, index) => ({
-        id: randomUUID(),
-        tenantId: owner.tenantId,
-        visitId,
-        caregiverId: personId(base, 0),
-        reason: index === 0 ? '=HYPERLINK("https://example.test")' : `Reason ${index}`,
-        ...audit(owner),
-      })));
+      await h.context
+        .current()
+        .insert(callOffsTable)
+        .values(
+          visits.map((visitId, index) => ({
+            id: randomUUID(),
+            tenantId: owner.tenantId,
+            visitId,
+            caregiverId: personId(base, 0),
+            reason: index === 0 ? '=HYPERLINK("https://example.test")' : `Reason ${index}`,
+            ...audit(owner),
+          })),
+        );
       const response = await h.app.inject({
         method: 'GET',
         url: '/api/v1/reporting/reports/replacement-activity/export?from=2026-01-30&to=2026-01-30',

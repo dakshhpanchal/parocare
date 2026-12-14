@@ -38,10 +38,35 @@ Approved 1 Dec 2026. The same rules apply to every agency for now; per-agency se
 | Outside recorded availability | Blocked |
 | No availability recorded | Warning |
 | Required credential missing or not valid on the visit date | Blocked |
-| Missing skill, or above preferred weekly hours | Warning |
+| Missing skill | Blocked (changed 14 Dec 2026, see below) |
+| Above preferred weekly hours | Warning |
 | Credential shown as expiring | Within 30 days |
 | Credential types | Created by each agency; none preset |
 | Time off | Whole days |
+
+## Matching, travel and priority
+
+Chosen by the team on 14 December 2026 (items A1 to A4). The founder still needs to say whether some skills need a licence; until then a skill is a plain label.
+
+| Case | Result |
+|---|---|
+| Client needs a skill the caregiver doesn't have | Blocked, and it can't be overridden |
+| Client wants a female or male caregiver, and ticked "only this gender" | Blocked if the caregiver's gender differs or isn't recorded |
+| Client prefers a gender, not strictly | Warning |
+| Pets in the home and the caregiver is allergic | Warning |
+| Someone smokes in the home and the caregiver wants smoke-free homes | Warning |
+| Visit is outside the caregiver's main areas | Warning |
+| Not enough time to drive from the previous visit or to the next one | Warning |
+| Drive from the previous visit is longer than normal | Warning: tell the client first, they pay the extra |
+| Drive time between the two areas isn't set | Warning |
+
+**Areas.** Each agency names its own areas (for example Kitsilano or North Shore) and sets the usual drive between each pair. Inside one area the drive counts as the agency's normal travel time, 15 minutes unless changed in Settings. Each client address and caregiver can have areas.
+
+**Travel pay.** The estimated drive between two visits on the same day is paid at the caregiver's rate and shown as travel on the timesheet. The drive from home to the first visit isn't paid. For example: visits at 9:00 in West and 11:00 in East, 30 minutes apart, pay 30 minutes of travel.
+
+**Travel billing.** Only the minutes above normal travel are billed, and only when the office ticked "Client was told about extra travel" on that visit. With the example above and normal travel of 15 minutes, the East client pays 15 extra minutes if they were told, and nothing extra if not.
+
+**Priority.** EP0 clients are never missed: their visits come first in the coverage list and can't be moved, only covered. EP1 visits that nobody can take can be moved to another day from the coverage page, with a note of what the family agreed. New clients are EP1.
 
 ## Verification rules
 

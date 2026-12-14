@@ -67,6 +67,8 @@ export class SeriesGenerator {
         publishedAt: null,
         escalatedAt: null,
         cancelReason: null,
+        extraTravelAgreed: false,
+        moveNote: null,
         ...OPEN,
       });
       if (series.caregiverId) {

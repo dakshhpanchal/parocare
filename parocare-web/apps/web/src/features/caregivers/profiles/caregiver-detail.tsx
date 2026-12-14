@@ -19,11 +19,13 @@ import { AccountPanel } from './account-panel';
 import { AvailabilityTab } from './availability-tab';
 import { CredentialsTab } from './credentials-tab';
 import { EngagementsTab } from './engagements-tab';
+import { areaName, areaOptions, useAreas } from '../../agency/areas/model';
 import { profileBody, profileFields, profileSchema, profileValues } from './forms';
 import { hours, STATUSES, type Caregiver } from './model';
 import { TimeOffTab } from './time-off';
 
 function ProfileTab({ caregiver }: { caregiver: Caregiver }) {
+  const areas = useAreas(useCan(Permission.agency.settings.read));
   const canLink = useCan(Permission.identity.accounts.update);
   return (
     <>
@@ -34,7 +36,28 @@ function ProfileTab({ caregiver }: { caregiver: Caregiver }) {
           ['Phone', caregiver.phone],
           ['Skills', caregiver.skills.join(', ')],
           ['Preferred weekly hours', hours(caregiver.preferredWeeklyMinutes)],
-          ['Service areas', caregiver.serviceAreas.join(', ')],
+          [
+            'Main areas',
+            caregiver.areaIds.map((id) => areaName(areas.data, id) ?? 'Removed area').join(', '),
+          ],
+          ['Other places', caregiver.serviceAreas.join(', ')],
+          [
+            'Gender',
+            caregiver.gender === 'other'
+              ? 'Another gender'
+              : caregiver.gender
+                ? caregiver.gender[0]!.toUpperCase() + caregiver.gender.slice(1)
+                : null,
+          ],
+          [
+            'Matching',
+            [
+              caregiver.petAllergy ? 'Allergic to pets' : null,
+              caregiver.smokeFreeOnly ? 'Smoke-free homes only' : null,
+            ]
+              .filter(Boolean)
+              .join(', ') || null,
+          ],
           ['Work preferences', caregiver.workPreferences],
         ]}
       />
@@ -45,6 +68,7 @@ function ProfileTab({ caregiver }: { caregiver: Caregiver }) {
 
 function Detail({ id }: { id: string }) {
   const caregiver = useRecord<Caregiver>(`/caregivers/${id}`);
+  const areas = useAreas(useCan(Permission.agency.settings.read));
   const canEngagements = useCan(Permission.caregivers.engagements.read);
   const canCredentials = useCan(Permission.caregivers.credentials.read);
   const canAvailability = useCan(Permission.caregivers.availability.read);
@@ -86,7 +110,7 @@ function Detail({ id }: { id: string }) {
                     title="Edit profile"
                     trigger={<Button>Edit profile</Button>}
                     schema={profileSchema}
-                    fields={profileFields}
+                    fields={profileFields(areaOptions(areas.data, '').slice(1))}
                     initial={profileValues(record)}
                     write={(values) => ({
                       method: 'PATCH',

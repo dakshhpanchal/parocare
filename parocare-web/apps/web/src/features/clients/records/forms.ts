@@ -90,16 +90,27 @@ export const locationSchema = z.object({
   postalCode: required('a postal code', 20),
   accessNotes: optional(2000),
   isPrimary: z.boolean(),
+  areaId: z.string(),
 });
 export type LocationValues = z.infer<typeof locationSchema>;
 
-export const locationFields: readonly Field[] = [
+/** Location fields; `areas` are the agency's areas as select options. */
+export const locationFields = (
+  areas: ReadonlyArray<{ value: string; label: string }>,
+): readonly Field[] => [
   { name: 'label', label: 'Label', hint: 'For example Home' },
   { name: 'addressLine1', label: 'Street address' },
   { name: 'addressLine2', label: 'Unit or suite' },
   { name: 'city', label: 'City' },
   { name: 'province', label: 'Province' },
   { name: 'postalCode', label: 'Postal code' },
+  {
+    name: 'areaId',
+    label: 'Area',
+    type: 'select',
+    options: areas,
+    hint: 'Used to suggest caregivers nearby and estimate travel',
+  },
   { name: 'accessNotes', label: 'Access instructions', type: 'textarea' },
   { name: 'isPrimary', label: 'Primary location', type: 'checkbox' },
 ];
@@ -114,6 +125,7 @@ export function locationValues(location?: Location): LocationValues {
     postalCode: location?.postalCode ?? '',
     accessNotes: location?.accessNotes ?? '',
     isPrimary: location?.isPrimary ?? false,
+    areaId: location?.areaId ?? '',
   };
 }
 
@@ -122,5 +134,6 @@ export function locationBody(values: LocationValues) {
     ...values,
     addressLine2: blankToNull(values.addressLine2),
     accessNotes: blankToNull(values.accessNotes),
+    areaId: blankToNull(values.areaId),
   };
 }

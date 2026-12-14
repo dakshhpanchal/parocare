@@ -19,7 +19,7 @@ import {
 import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, pageQueryShape, successSchema } from '../../../shared/http/schemas.js';
 import type { ClientService } from '../application/client-service.js';
-import { CLIENT_STATUSES, type StatusChange } from '../domain/client.js';
+import { CLIENT_STATUSES, GENDERS, PRIORITIES, type StatusChange } from '../domain/client.js';
 
 const clientBody = {
   name: requiredText(200),
@@ -45,6 +45,7 @@ const locationBody = {
   postalCode: requiredText(20),
   accessNotes: optionalText(2000),
   isPrimary: z.boolean(),
+  areaId: z.uuid().nullable().default(null),
 };
 const requirementsBody = {
   serviceType: optionalText(200),
@@ -54,6 +55,11 @@ const requirementsBody = {
   requiredCredentialTypeIds: idList,
   requiredSkills: textList,
   excludedCaregiverIds: idList,
+  priority: z.enum(PRIORITIES).default('EP1'),
+  hasPets: z.boolean().default(false),
+  smokingHome: z.boolean().default(false),
+  genderPreference: z.enum(GENDERS).nullable().default(null),
+  genderStrict: z.boolean().default(false),
 };
 
 const status = z.enum(CLIENT_STATUSES);
@@ -89,6 +95,7 @@ const location = z.object({
   postalCode: z.string(),
   accessNotes: z.string().nullable(),
   isPrimary: z.boolean(),
+  areaId: z.string().nullable(),
 });
 const requirements = z.object({
   version: z.number().int(),
@@ -99,6 +106,11 @@ const requirements = z.object({
   requiredCredentialTypeIds: z.array(z.string()),
   requiredSkills: z.array(z.string()),
   excludedCaregiverIds: z.array(z.string()),
+  priority: z.enum(PRIORITIES),
+  hasPets: z.boolean(),
+  smokingHome: z.boolean(),
+  genderPreference: z.enum(GENDERS).nullable(),
+  genderStrict: z.boolean(),
 });
 const statusChange = z.object({
   id: z.uuid(),
@@ -117,6 +129,11 @@ const NO_REQUIREMENTS = {
   requiredCredentialTypeIds: [],
   requiredSkills: [],
   excludedCaregiverIds: [],
+  priority: 'EP1' as const,
+  hasPets: false,
+  smokingHome: false,
+  genderPreference: null,
+  genderStrict: false,
 };
 
 function changeView(change: StatusChange) {

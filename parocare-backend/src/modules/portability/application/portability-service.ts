@@ -1,3 +1,5 @@
+import { NO_MATCHING_DETAILS } from '../../caregivers/domain/caregiver.js';
+import { NO_MATCHING_NEEDS } from '../../clients/domain/client.js';
 import { authorize, type Records } from '../../../shared/application/records.js';
 import type { CaregiverLookup, ClientLookup } from '../../../shared/application/ports.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
@@ -146,6 +148,7 @@ export class PortabilityService {
         ...row.location,
         label: 'Home',
         isPrimary: true,
+        areaId: null,
       });
     }
     if (row.requirements) {
@@ -154,6 +157,7 @@ export class PortabilityService {
         requiredCredentialTypeIds: [],
         requiredSkills: [],
         excludedCaregiverIds: [],
+        ...NO_MATCHING_NEEDS,
         version: 0,
       });
     }
@@ -161,7 +165,7 @@ export class PortabilityService {
 
   private async createCaregiver(actor: ActorContext, row: ImportedCaregiver): Promise<void> {
     const { engagement, ...profile } = row;
-    const person = await this.caregivers.create(actor, profile);
+    const person = await this.caregivers.create(actor, { ...profile, ...NO_MATCHING_DETAILS });
     if (engagement) {
       await this.caregivers.addEngagement(actor, person.id, {
         ...engagement,
@@ -274,7 +278,8 @@ export class PortabilityService {
       visits.map((visit) => visit.locationId),
     );
     const caregiverIds = visits.flatMap((visit) => (visit.caregiverId ? [visit.caregiverId] : []));
-    const people = caregiverIds.length > 0 ? await this.caregiverLookup.facts(tenantId, caregiverIds) : [];
+    const people =
+      caregiverIds.length > 0 ? await this.caregiverLookup.facts(tenantId, caregiverIds) : [];
     await this.records.note(actor, 'portability.visits.exported', 'Export', tenantId);
     return {
       headers: [

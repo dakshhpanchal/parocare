@@ -4,6 +4,7 @@ import type { RecordMeta } from '../../../shared/persistence/record-store.js';
 
 /** Only active caregivers can be scheduled. */
 export const CAREGIVER_STATUSES = ['onboarding', 'active', 'on_leave', 'inactive'] as const;
+export const CAREGIVER_GENDERS = ['female', 'male', 'other'] as const;
 export const ENGAGEMENT_TYPES = ['employee', 'contractor'] as const;
 export const TIME_OFF_STATUSES = ['pending', 'approved', 'declined'] as const;
 
@@ -20,7 +21,22 @@ export type Caregiver = RecordMeta & {
   /** Cities or neighbourhoods the caregiver will travel to. */
   serviceAreas: string[];
   workPreferences: string | null;
+  /** Recorded only to honour clients' preferences. */
+  gender: (typeof CAREGIVER_GENDERS)[number] | null;
+  petAllergy: boolean;
+  /** Wants homes where nobody smokes. */
+  smokeFreeOnly: boolean;
+  /** The agency's areas this caregiver mainly covers. */
+  areaIds: string[];
 };
+
+/** Matching details a caregiver has until someone records them. */
+export const NO_MATCHING_DETAILS = {
+  gender: null,
+  petAllergy: false,
+  smokeFreeOnly: false,
+  areaIds: [],
+} satisfies Pick<Caregiver, 'gender' | 'petAllergy' | 'smokeFreeOnly' | 'areaIds'>;
 
 /** Employee and contractor work are separate records, not a flag on the profile. */
 export type Engagement = RecordMeta & {

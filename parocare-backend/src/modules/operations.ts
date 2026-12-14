@@ -1,5 +1,7 @@
 import type { DatabaseContext } from '../database/transaction.js';
-import type { FutureVisits } from '../shared/application/ports.js';
+import type { FutureVisits, TravelLookup } from '../shared/application/ports.js';
+import { travelFrom } from '../shared/eligibility/travel.js';
+import { createAreasModule } from './areas/areas.module.js';
 import { Records } from '../shared/application/records.js';
 import type { AuditLog } from '../shared/audit/audit-log.js';
 import type { Clock } from '../shared/clock/clock.js';
@@ -34,6 +36,7 @@ export function createOperations(deps: {
 }) {
   const { database, outbox, notifier, agency } = deps;
   const records = new Records(deps.clock, deps.ids, deps.audit, database);
+  const areas = createAreasModule({ database, records, lockAgency: lockAgency(database) });
   const staff = () => deps.identity().directory;
   const visits: FutureVisits = {
     forClient: (...args) => scheduling.scheduling.forClient(...args),
@@ -46,6 +49,7 @@ export function createOperations(deps: {
     today: agency.today,
     staff,
     notifier,
+    areas: areas.lookup.existing,
     invite: async (actor, person) => {
       const account = await deps
         .identity()
@@ -59,8 +63,21 @@ export function createOperations(deps: {
     caregivers: caregivers.lookup,
     visits,
     today: agency.today,
+    areas: areas.lookup.existing,
   });
-  const lookups = { clients: clients.lookup, caregivers: caregivers.lookup, clock: agency.clock };
+  const travel: TravelLookup = async (tenantId) =>
+    travelFrom({
+      normalMinutes: await agency.normalTravelMinutes(tenantId),
+      areas: await areas.lookup.areas(tenantId),
+      pairs: await areas.lookup.pairs(tenantId),
+      locationAreas: await clients.lookup.locationAreas(tenantId),
+    });
+  const lookups = {
+    clients: clients.lookup,
+    caregivers: caregivers.lookup,
+    clock: agency.clock,
+    travel,
+  };
   const scheduling: SchedulingModule = createSchedulingModule({
     database,
     records,
@@ -95,6 +112,7 @@ export function createOperations(deps: {
     rates: caregivers.payRates,
     settings: agency.periodSettings,
     clock: agency.clock,
+    travel,
   });
   const billing = createBillingModule({
     database,
@@ -103,6 +121,7 @@ export function createOperations(deps: {
     clients: clients.lookup,
     lockAgency: lockAgency(database),
     clock: agency.clock,
+    travel,
   });
   const incidents = createIncidentsModule({
     database,
@@ -124,6 +143,8 @@ export function createOperations(deps: {
     ...coverage.outboxHandlers,
   ]);
   return {
+    areas,
+    travel,
     clients,
     caregivers,
     scheduling,

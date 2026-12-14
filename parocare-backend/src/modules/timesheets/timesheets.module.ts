@@ -1,3 +1,4 @@
+import type { TravelLookup } from '../../shared/application/ports.js';
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type { Records } from '../../shared/application/records.js';
@@ -18,6 +19,7 @@ export function createTimesheetsModule(deps: {
   rates: PayRates;
   settings: PeriodSettings;
   clock: AgencyClock;
+  travel: TravelLookup;
 }) {
   return {
     timesheets: new TimesheetService(
@@ -40,6 +42,7 @@ export function createTimesheetsModule(deps: {
       deps.settings,
       deps.records,
       deps.clock,
+      deps.travel,
     ),
   };
 }

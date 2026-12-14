@@ -18,6 +18,7 @@ export class DrizzleSettingsRepository implements SettingsRepository {
         visitToleranceMinutes: agencies.visitToleranceMinutes,
         timesheetPeriod: agencies.timesheetPeriod,
         timesheetAnchor: agencies.timesheetAnchor,
+        normalTravelMinutes: agencies.normalTravelMinutes,
         version: agencies.version,
       })
       .from(agencies)

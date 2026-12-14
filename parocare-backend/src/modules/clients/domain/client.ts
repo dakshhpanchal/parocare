@@ -40,7 +40,13 @@ export type Location = RecordMeta & {
   postalCode: string;
   accessNotes: string | null;
   isPrimary: boolean;
+  /** The area the address is in, for travel and nearby caregivers. */
+  areaId: string | null;
 };
+
+/** EP0 is never missed and is covered first; EP1 may move to another day if the family agrees. */
+export const PRIORITIES = ['EP0', 'EP1'] as const;
+export const GENDERS = ['female', 'male'] as const;
 
 export type Requirements = RecordMeta & {
   clientId: string;
@@ -53,7 +59,26 @@ export type Requirements = RecordMeta & {
   requiredCredentialTypeIds: string[];
   requiredSkills: string[];
   excludedCaregiverIds: string[];
+  priority: (typeof PRIORITIES)[number];
+  hasPets: boolean;
+  smokingHome: boolean;
+  /** The caregiver gender the client prefers, if any. */
+  genderPreference: (typeof GENDERS)[number] | null;
+  /** The preference is a rule: nobody else may be assigned. */
+  genderStrict: boolean;
 };
+
+/** Matching needs a client has until someone records them. */
+export const NO_MATCHING_NEEDS = {
+  priority: 'EP1',
+  hasPets: false,
+  smokingHome: false,
+  genderPreference: null,
+  genderStrict: false,
+} as const satisfies Pick<
+  Requirements,
+  'priority' | 'hasPets' | 'smokingHome' | 'genderPreference' | 'genderStrict'
+>;
 
 export type StatusChange = RecordMeta & {
   clientId: string;

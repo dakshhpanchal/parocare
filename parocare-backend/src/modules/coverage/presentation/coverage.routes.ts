@@ -3,7 +3,13 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { actorFrom } from '../../../shared/http/actor-from.js';
-import { idParams, optionalText, requiredText, version } from '../../../shared/http/fields.js';
+import {
+  calendarDate,
+  idParams,
+  optionalText,
+  requiredText,
+  version,
+} from '../../../shared/http/fields.js';
 import type { Idempotent } from '../../../shared/http/idempotent.js';
 import { success } from '../../../shared/http/response.js';
 import { successSchema } from '../../../shared/http/schemas.js';
@@ -13,6 +19,7 @@ import { OFFER_STATUSES } from '../domain/coverage.js';
 
 const queueItem = z.object({
   visit: visitSchema,
+  priority: z.enum(['EP0', 'EP1']),
   reason: z.string(),
   status: z.enum(['uncovered', 'offered', 'accepted', 'escalated', 'problem']),
   pendingOffers: z.number().int(),
@@ -34,6 +41,9 @@ const suggestion = z.object({
   preferredWeeklyMinutes: z.number().int().nullable(),
   sameDay: z.array(z.object({ startMinute: z.number().int(), endMinute: z.number().int() })),
   canSignIn: z.boolean(),
+  areas: z.array(z.string()),
+  travelMinutes: z.number().int().nullable(),
+  travelFrom: z.enum(['previousVisit', 'area']).nullable(),
 });
 const offer = z.object({
   id: z.uuid(),
@@ -78,6 +88,29 @@ export function registerCoverageRoutes(
       await coverage.callOff(actorFrom(request), request.params.id, request.body);
       return success(request.id, {}, 'Call-off recorded');
     },
+  );
+
+  routes.post(
+    `${visit}/move`,
+    {
+      schema: {
+        params,
+        body: z.strictObject({
+          date: calendarDate,
+          startMinute: z.number().int().min(0).max(1439),
+          endMinute: z.number().int().min(1).max(2880),
+          familyAgreement: requiredText(400),
+          version,
+        }),
+        response: one(visitSchema),
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        visitBody(await coverage.move(actorFrom(request), request.params.id, request.body)),
+        'Visit moved',
+      ),
   );
 
   routes.get(

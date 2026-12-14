@@ -41,6 +41,8 @@ Two weeks of worked visits, this week published, and weekly visits planned 12 we
 | Mia Novak | No engagement and no credentials |
 | Tom Baker | Inactive |
 
+Areas: West Side, Downtown and East Side. Both sides are 15 minutes from Downtown and 30 minutes from each other. Margaret Chen and Doris Campbell are EP0; Margaret prefers a female caregiver; James Wong has pets, and Asha Patel is allergic to them.
+
 Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Helen Brooks (hospitalized), Ruth Alvarez (discharged), and the rest active.
 
 ## Things to try
@@ -62,4 +64,7 @@ Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Hel
 | 13 | Office | Edit one weekly visit: this, future, entire series | Only that part changes; past visits never do |
 | 14 | Lead | Today's "Clock-in test" visit | Clock in, note, clock out |
 | 15 | Priya | My offers | Accept or decline the waiting one |
-| 16 | Any caregiver | Type `/schedule` or `/clients` in the address bar | No access |
+| 16 | Office | Coverage | EP0 visits listed first; suggestions show areas and drive time |
+| 17 | Office | An open EP1 visit in Coverage, Move to another day | Moved, with the family's agreement noted |
+| 18 | Office | Settings, Areas | Add an area and set drive times |
+| 19 | Any caregiver | Type `/schedule` or `/clients` in the address bar | No access |

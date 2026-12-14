@@ -12,7 +12,5 @@ export function Home() {
   if (caregiver && !office) {
     return <MySchedule />;
   }
-  return (
-    <ReportingDashboard />
-  );
+  return <ReportingDashboard />;
 }

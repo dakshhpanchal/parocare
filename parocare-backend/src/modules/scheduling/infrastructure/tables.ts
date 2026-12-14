@@ -40,5 +40,7 @@ export const visitsTable = pgTable('visits', {
   publishedAt: instant('published_at'),
   escalatedAt: instant('escalated_at'),
   cancelReason: varchar('cancel_reason', { length: 500 }),
+  extraTravelAgreed: boolean('extra_travel_agreed').notNull().default(false),
+  moveNote: varchar('move_note', { length: 500 }),
   ...auditColumns(),
 });

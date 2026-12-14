@@ -14,6 +14,7 @@ import {
 } from '@parocare/ui';
 import { useForm } from 'react-hook-form';
 
+import { AreasPanel } from '../areas/areas-panel';
 import { useSaveSettings, useSettings, type Settings } from './api';
 import { fromForm, settingsSchema, toForm, type SettingsForm, PERIODS } from './form-values';
 
@@ -75,6 +76,13 @@ function Form({ settings }: { settings: Settings }) {
           error={errors.tolerance?.message}
           {...form.register('tolerance')}
         />
+        <TextField
+          label="Normal travel between visits (minutes)"
+          inputMode="numeric"
+          hint="Travel up to this is normal. Anything longer is billed to the client, but only if they were told first"
+          error={errors.normalTravel?.message}
+          {...form.register('normalTravel')}
+        />
         <SelectField label="Pay period" options={PERIODS} {...form.register('timesheetPeriod')} />
         <TextField
           label="Pay periods count from"
@@ -112,7 +120,14 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Agency settings" description="How your agency works in Parocare" />
-      {canRead ? <Loaded /> : <NoAccessState />}
+      {canRead ? (
+        <div className="flex flex-col gap-6">
+          <Loaded />
+          <AreasPanel />
+        </div>
+      ) : (
+        <NoAccessState />
+      )}
     </>
   );
 }

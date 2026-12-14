@@ -1,0 +1,89 @@
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+
+import { actorFrom } from '../../../shared/http/actor-from.js';
+import { idParams, requiredText, saved, version } from '../../../shared/http/fields.js';
+import { success } from '../../../shared/http/response.js';
+import { successSchema } from '../../../shared/http/schemas.js';
+import type { AreaService } from '../application/area-service.js';
+import { MAX_TRAVEL_MINUTES } from '../domain/area.js';
+
+const area = z.object({ ...saved, name: z.string() });
+const pair = z.object({
+  ...saved,
+  firstAreaId: z.uuid(),
+  secondAreaId: z.uuid(),
+  minutes: z.number().int(),
+});
+const list = z.object({ areas: z.array(area), travel: z.array(pair) });
+
+export function registerAreaRoutes(app: FastifyInstance, areas: AreaService): void {
+  const routes = app.withTypeProvider<ZodTypeProvider>();
+  const base = '/api/v1/agency/areas';
+  const byId = `${base}/:id`;
+
+  routes.get(base, { schema: { response: { 200: successSchema(list) } } }, async (request) =>
+    success(request.id, await areas.list(actorFrom(request))),
+  );
+
+  routes.post(
+    base,
+    {
+      schema: {
+        body: z.strictObject({ name: requiredText(100) }),
+        response: { 201: successSchema(area) },
+      },
+    },
+    async (request, reply) => {
+      reply.code(201);
+      return success(
+        request.id,
+        await areas.add(actorFrom(request), request.body.name),
+        'Area added',
+      );
+    },
+  );
+
+  routes.patch(
+    byId,
+    {
+      schema: {
+        params: idParams,
+        body: z.strictObject({ name: requiredText(100), version }),
+        response: { 200: successSchema(area) },
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        await areas.rename(actorFrom(request), request.params.id, request.body),
+        'Area renamed',
+      ),
+  );
+
+  routes.delete(
+    byId,
+    { schema: { params: idParams, response: { 200: successSchema(z.object({})) } } },
+    async (request) => {
+      await areas.remove(actorFrom(request), request.params.id);
+      return success(request.id, {}, 'Area removed');
+    },
+  );
+
+  routes.put(
+    '/api/v1/agency/travel',
+    {
+      schema: {
+        body: z.strictObject({
+          fromAreaId: z.uuid(),
+          toAreaId: z.uuid(),
+          minutes: z.number().int().min(0).max(MAX_TRAVEL_MINUTES).nullable(),
+        }),
+        response: { 200: successSchema(pair.nullable()) },
+      },
+    },
+    async (request) =>
+      success(request.id, await areas.setTravel(actorFrom(request), request.body), 'Travel saved'),
+  );
+}

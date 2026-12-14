@@ -1,4 +1,7 @@
-import { getSupportSessionHeaders, requestSupportTokenRefresh } from '@/features/support/access-state';
+import {
+  getSupportSessionHeaders,
+  requestSupportTokenRefresh,
+} from '@/features/support/access-state';
 import { API_BASE_URL } from '@/lib/config';
 import { auth, sessionStore } from '@/lib/session';
 

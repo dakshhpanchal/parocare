@@ -74,9 +74,7 @@ describe('client rows', () => {
         'name,date_of_birth\nMargaret Chen,1942-03-12\nmargaret  chen,\nNew Person,2000-01-01\nNew Person,2000-01-01\nNew Person,1999-01-01\n',
       ),
     );
-    const known = new Set(
-      clientMatch.stored({ name: 'Margaret Chen', dateOfBirth: '1942-03-12' }),
-    );
+    const known = new Set(clientMatch.stored({ name: 'Margaret Chen', dateOfBirth: '1942-03-12' }));
     const marked = markDuplicates(file.rows, clientMatch, known);
     expect(marked.map((row) => row.status)).toEqual([
       'duplicate',

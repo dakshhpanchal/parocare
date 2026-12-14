@@ -12,6 +12,10 @@ export const profileSchema = z.object({
   skills: optional(2000),
   serviceAreas: optional(2000),
   workPreferences: optional(2000),
+  gender: z.enum(['', 'female', 'male', 'other']),
+  petAllergy: z.boolean(),
+  smokeFreeOnly: z.boolean(),
+  areaIds: z.array(z.string()),
   // Text, so that blank stays blank instead of becoming zero.
   preferredHours: z
     .string()
@@ -23,7 +27,10 @@ export const profileSchema = z.object({
 });
 export type ProfileValues = z.infer<typeof profileSchema>;
 
-export const profileFields: readonly Field[] = [
+/** Profile fields; `areas` are the agency's areas as options. */
+export const profileFields = (
+  areas: ReadonlyArray<{ value: string; label: string }>,
+): readonly Field[] => [
   { name: 'name', label: 'Full name' },
   { name: 'email', label: 'Email', type: 'email' },
   { name: 'phone', label: 'Phone', type: 'tel' },
@@ -46,10 +53,30 @@ export const profileFields: readonly Field[] = [
     hint: 'For suggestions only, not a legal limit',
   },
   {
-    name: 'serviceAreas',
-    label: 'Service areas',
-    hint: 'Cities or neighbourhoods they will travel to. Separate with commas',
+    name: 'areaIds',
+    label: 'Main areas',
+    type: 'checks',
+    options: areas,
   },
+  {
+    name: 'serviceAreas',
+    label: 'Other places they will travel to',
+    hint: 'Cities or neighbourhoods. Separate with commas',
+  },
+  {
+    name: 'gender',
+    label: 'Gender',
+    type: 'select',
+    hint: 'Used when a client asks for a female or male caregiver',
+    options: [
+      { value: '', label: 'Not recorded' },
+      { value: 'female', label: 'Female' },
+      { value: 'male', label: 'Male' },
+      { value: 'other', label: 'Another gender' },
+    ],
+  },
+  { name: 'petAllergy', label: 'Allergic to pets', type: 'checkbox' },
+  { name: 'smokeFreeOnly', label: 'Only works in smoke-free homes', type: 'checkbox' },
   {
     name: 'workPreferences',
     label: 'Work preferences',
@@ -68,6 +95,10 @@ export function profileValues(caregiver?: Caregiver): ProfileValues {
     skills: caregiver?.skills.join(', ') ?? '',
     serviceAreas: caregiver?.serviceAreas.join(', ') ?? '',
     workPreferences: caregiver?.workPreferences ?? '',
+    gender: caregiver?.gender ?? '',
+    petAllergy: caregiver?.petAllergy ?? false,
+    smokeFreeOnly: caregiver?.smokeFreeOnly ?? false,
+    areaIds: caregiver?.areaIds ?? [],
     preferredHours: minutes === null ? '' : String(minutes / 60),
   };
 }
@@ -81,6 +112,10 @@ export function profileBody(values: ProfileValues) {
     skills: toList(values.skills),
     serviceAreas: toList(values.serviceAreas),
     workPreferences: blankToNull(values.workPreferences),
+    gender: values.gender || null,
+    petAllergy: values.petAllergy,
+    smokeFreeOnly: values.smokeFreeOnly,
+    areaIds: values.areaIds,
     preferredWeeklyMinutes: values.preferredHours
       ? Math.round(Number(values.preferredHours) * 60)
       : null,

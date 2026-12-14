@@ -16,6 +16,7 @@ export const agenciesTable = pgTable('agencies', {
     .default('biweekly'),
   timesheetAnchor: date('timesheet_anchor', { mode: 'string' }).notNull().default('2026-01-05'),
   visitToleranceMinutes: integer('visit_tolerance_minutes').notNull().default(15),
+  normalTravelMinutes: integer('normal_travel_minutes').notNull().default(15),
   createdAt: instant('created_at').notNull(),
   updatedAt: instant('updated_at').notNull(),
   updatedBy: uuid('updated_by'),

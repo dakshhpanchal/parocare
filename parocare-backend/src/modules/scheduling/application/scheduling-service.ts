@@ -36,6 +36,8 @@ export type VisitView = Visit & {
   caregiverName: string | null;
   locationLabel: string;
   address: string;
+  /** The client's priority: EP0 is never missed. */
+  priority: 'EP0' | 'EP1';
   problems: Problem[];
 };
 
@@ -64,6 +66,7 @@ export type UpdateVisit = VisitTerms & {
 
 export type CheckVisit = Pick<Visit, 'clientId' | 'date' | 'startMinute' | 'endMinute'> & {
   visitId: string | null;
+  locationId?: string | null;
   caregiverId: string;
 };
 
@@ -200,6 +203,8 @@ export class SchedulingService implements FutureVisits {
         publishedAt: null,
         escalatedAt: null,
         cancelReason: null,
+        extraTravelAgreed: false,
+        moveNote: null,
         ...OPEN,
       });
       if (caregiverId) {
@@ -496,6 +501,34 @@ export class SchedulingService implements FutureVisits {
   }
 
   /** Upcoming visits with nobody on them, or with something wrong. */
+  /** Records that the client was told about long travel before this visit, and agreed to pay it. */
+  setExtraTravel(
+    actor: ActorContext,
+    id: string,
+    input: { agreed: boolean; version: number },
+  ): Promise<VisitView> {
+    authorize(actor, P.scheduling.visits.update);
+    return this.records.run(async () => {
+      const visit = await this.editor.lock(actor.tenantId, id);
+      if (visit.status === 'cancelled') {
+        throw new ValidationError('This visit was cancelled.');
+      }
+      const changed = await this.records.change(this.editor.kind, actor, id, input.version, {
+        extraTravelAgreed: input.agreed,
+      });
+      return this.view(changed);
+    });
+  }
+
+  /** Keeps what the family agreed beside a visit that moved. */
+  async noteMove(actor: ActorContext, id: string, note: string): Promise<VisitView> {
+    const visit = await this.editor.lock(actor.tenantId, id);
+    const changed = await this.records.change(this.editor.kind, actor, id, visit.version, {
+      moveNote: note,
+    });
+    return this.view(changed);
+  }
+
   async needingCover(tenantId: string): Promise<VisitView[]> {
     const { date: today } = await this.clock.now(tenantId);
     const visits = await this.editor.kind.store.list(tenantId, {
@@ -563,9 +596,11 @@ export class SchedulingService implements FutureVisits {
     const { date: today } = await this.clock.now(tenantId);
     return visits.map((visit) => {
       const place = places.find((item) => item.id === visit.locationId);
+      const client = clients.find((item) => item.id === visit.clientId);
       return {
         ...visit,
-        clientName: clients.find((item) => item.id === visit.clientId)?.name ?? '',
+        clientName: client?.name ?? '',
+        priority: client?.priority ?? 'EP1',
         caregiverName: people.find((item) => item.id === visit.caregiverId)?.name ?? null,
         locationLabel: place?.label ?? '',
         address: place?.address ?? '',

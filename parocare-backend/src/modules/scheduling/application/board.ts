@@ -4,7 +4,9 @@ import type {
   ClientFacts,
   ClientLookup,
   EngagementPeriod,
+  TravelLookup,
 } from '../../../shared/application/ports.js';
+import type { Travel } from '../../../shared/eligibility/travel.js';
 import { addDays, weekStart } from '../../../shared/eligibility/dates.js';
 import { checkEligibility, type Eligibility } from '../../../shared/eligibility/policy.js';
 import type { RecordStore } from '../../../shared/persistence/record-store.js';
@@ -12,6 +14,8 @@ import { slotOf, type Visit } from '../domain/visit.js';
 
 export type Candidate = Pick<Visit, 'clientId' | 'date' | 'startMinute' | 'endMinute'> & {
   id: string | null;
+  /** Where the visit is, for travel. Unknown when not given. */
+  locationId?: string | null;
 };
 
 export type Problem = { code: string; message: string };
@@ -35,6 +39,7 @@ export class Board {
     private readonly clients: Map<string, ClientFacts>,
     private readonly types: ReadonlyArray<{ typeId: string; name: string; mandatory: boolean }>,
     visits: readonly Visit[],
+    readonly travel: Travel,
   ) {
     this.visits = new Map(visits.map((visit) => [visit.id, visit]));
   }
@@ -44,6 +49,7 @@ export class Board {
       visits: RecordStore<Visit>;
       clients: ClientLookup;
       caregivers: CaregiverLookup;
+      travel: TravelLookup;
     },
     tenantId: string,
     range: { from: string; to: string; clientIds?: readonly string[] },
@@ -65,6 +71,7 @@ export class Board {
       new Map(clients.map((item) => [item.id, item])),
       await sources.caregivers.credentialTypes(tenantId),
       visits,
+      await sources.travel(tenantId),
     );
   }
 
@@ -107,18 +114,28 @@ export class Board {
       typeId,
       name: this.types.find((type) => type.typeId === typeId)?.name ?? 'A required credential',
     });
+    const area = (locationId: string | null | undefined) =>
+      locationId ? this.travel.areaOf(locationId) : null;
     return checkEligibility({
-      visit: slotOf(candidate),
+      visit: { ...slotOf(candidate), areaId: area(candidate.locationId) },
       client: {
         requiredCredentials: client.requiredCredentialTypeIds.map(named),
         requiredSkills: client.requiredSkills,
         excludedCaregiverIds: client.excludedCaregiverIds,
+        hasPets: client.hasPets,
+        smokingHome: client.smokingHome,
+        genderPreference: client.genderPreference,
+        genderStrict: client.genderStrict,
       },
+      travel: this.travel,
       agencyCredentials: this.types.filter((type) => type.mandatory),
       caregiver: {
         ...caregiver,
         scheduledWeeklyMinutes: this.weeklyMinutes(caregiverId, candidate.date, candidate.id),
-        otherVisits: this.othersOf(caregiverId, candidate.id).map(slotOf),
+        otherVisits: this.othersOf(caregiverId, candidate.id).map((other) => ({
+          ...slotOf(other),
+          areaId: area(other.locationId),
+        })),
       },
     });
   }

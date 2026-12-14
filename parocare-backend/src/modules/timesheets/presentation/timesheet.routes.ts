@@ -32,6 +32,7 @@ const row = z.object({
   pending: z.number().int(),
   employeePayableMinutes: z.number().int(),
   contractorPayableMinutes: z.number().int(),
+  travelMinutes: z.number().int(),
   payRateCents: z.number().int().nullable(),
   payCents: z.number().int().nullable(),
 });

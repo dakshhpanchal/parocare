@@ -347,7 +347,11 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
 
     it('keeps employee and contractor lines separate when a caregiver switches engagement mid-period', async () => {
       const w = await setup();
-      const [employeeEng] = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}/engagements`);
+      const [employeeEng] = await ok(
+        w.owner,
+        'GET',
+        `/caregivers/${w.people.Asha!.id}/engagements`,
+      );
       await ok(w.owner, 'PATCH', `/caregivers/${w.people.Asha!.id}/engagements/${employeeEng.id}`, {
         type: 'employee',
         startsOn: '2025-12-01',

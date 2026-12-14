@@ -2,10 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { eq } from 'drizzle-orm';
 import Fastify, { type FastifyInstance } from 'fastify';
-import {
-  serializerCompiler,
-  validatorCompiler,
-} from 'fastify-type-provider-zod';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { DomainError } from '../src/shared/errors/domain-error.js';
@@ -29,19 +26,10 @@ import { registerAgencyCreationRoutes } from '../src/modules/platform/presentati
 import { registerAgencyDirectoryRoutes } from '../src/modules/platform/presentation/agency-directory.routes.js';
 import { registerAgencyLifecycleRoutes } from '../src/modules/platform/presentation/agency-lifecycle.routes.js';
 import { seedDemo } from '../src/scripts/seed-demo.js';
-import {
-  createHarness,
-  engines,
-  ORIGIN,
-  PASSWORD,
-  type Harness,
-} from './harness.js';
+import { createHarness, engines, ORIGIN, PASSWORD, type Harness } from './harness.js';
 import { FakeHasher, RecordingLogger } from './fakes.js';
 
-function restrictedLifecycleApp(
-  h: Harness,
-  permissions: readonly string[],
-): FastifyInstance {
+function restrictedLifecycleApp(h: Harness, permissions: readonly string[]): FastifyInstance {
   const app = Fastify();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -51,9 +39,7 @@ function restrictedLifecycleApp(
   });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof DomainError) {
-      return reply
-        .status(error.statusCode)
-        .send(failure(request.id, error.code, error.message));
+      return reply.status(error.statusCode).send(failure(request.id, error.code, error.message));
     }
     return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
   });
@@ -168,9 +154,9 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     const pageData = pages.map((page) => page.json());
     expect(pageData.map((page) => page.pagination.totalItems)).toEqual([5, 5, 5]);
     expect(pageData.map((page) => page.data.length)).toEqual([2, 2, 1]);
-    expect(pageData.flatMap((page) => page.data.map((agency: { id: string }) => agency.id))).toEqual(
-      expectedOrder,
-    );
+    expect(
+      pageData.flatMap((page) => page.data.map((agency: { id: string }) => agency.id)),
+    ).toEqual(expectedOrder);
   });
 
   it('searches only agency names and trims the search query', async () => {
@@ -195,9 +181,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     const suspended = await get('/api/platform/v1/agencies?status=suspended');
 
     expect(active.json().data.map((agency: { id: string }) => agency.id)).toEqual([activeId]);
-    expect(suspended.json().data.map((agency: { id: string }) => agency.id)).toEqual([
-      suspendedId,
-    ]);
+    expect(suspended.json().data.map((agency: { id: string }) => agency.id)).toEqual([suspendedId]);
   });
 
   it('returns only the approved agency detail fields', async () => {
@@ -234,9 +218,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     });
     app.setErrorHandler((error, request, reply) => {
       if (error instanceof DomainError) {
-        return reply
-          .status(error.statusCode)
-          .send(failure(request.id, error.code, error.message));
+        return reply.status(error.statusCode).send(failure(request.id, error.code, error.message));
       }
       return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
     });
@@ -274,12 +256,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
   it('suspends and activates agencies with operator-attributed audit events', async () => {
     const agency = await h.agency('lifecycle-transition');
     const suspendRequestId = randomUUID();
-    const suspended = await lifecycleRequest(
-      'suspend',
-      agency.tenantId,
-      1,
-      suspendRequestId,
-    );
+    const suspended = await lifecycleRequest('suspend', agency.tenantId, 1, suspendRequestId);
 
     expect(suspended.statusCode).toBe(200);
     expect(suspended.json().meta.requestId).toBe(suspendRequestId);
@@ -294,9 +271,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     });
 
     const listedWhileSuspended = await get('/api/platform/v1/agencies');
-    const detailedWhileSuspended = await get(
-      `/api/platform/v1/agencies/${agency.tenantId}`,
-    );
+    const detailedWhileSuspended = await get(`/api/platform/v1/agencies/${agency.tenantId}`);
     expect(listedWhileSuspended.json().data[0]).toMatchObject({
       id: agency.tenantId,
       status: 'suspended',
@@ -311,12 +286,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
 
     h.clock.advance(1_000);
     const activateRequestId = randomUUID();
-    const activated = await lifecycleRequest(
-      'activate',
-      agency.tenantId,
-      2,
-      activateRequestId,
-    );
+    const activated = await lifecycleRequest('activate', agency.tenantId, 2, activateRequestId);
 
     expect(activated.statusCode).toBe(200);
     expect(activated.json().meta.requestId).toBe(activateRequestId);
@@ -358,9 +328,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     });
 
     const listedAfterActivation = await get('/api/platform/v1/agencies');
-    const detailedAfterActivation = await get(
-      `/api/platform/v1/agencies/${agency.tenantId}`,
-    );
+    const detailedAfterActivation = await get(`/api/platform/v1/agencies/${agency.tenantId}`);
     expect(listedAfterActivation.json().data[0]).toMatchObject({
       id: agency.tenantId,
       status: 'active',
@@ -497,26 +465,38 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
 
   it('blocks protected access and refresh while suspended, then allows fresh login after activation', async () => {
     const owner = await h.agency('lifecycle-auth');
-    expect((await h.app.inject({
-      method: 'GET',
-      url: '/api/v1/identity/accounts',
-      headers: owner.headers,
-    })).statusCode).toBe(200);
+    expect(
+      (
+        await h.app.inject({
+          method: 'GET',
+          url: '/api/v1/identity/accounts',
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(200);
 
     expect((await lifecycleRequest('suspend', owner.tenantId, 1)).statusCode).toBe(200);
-    expect((await h.app.inject({
-      method: 'GET',
-      url: '/api/v1/identity/accounts',
-      headers: owner.headers,
-    })).statusCode).toBe(401);
+    expect(
+      (
+        await h.app.inject({
+          method: 'GET',
+          url: '/api/v1/identity/accounts',
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(401);
     const refresh = await h.post('/api/v1/auth/refresh', undefined, {
       cookies: { parocare_refresh: owner.cookie },
     });
     expect(refresh.statusCode).toBe(401);
-    expect((await h.post('/api/v1/auth/login', {
-      email: 'owner@lifecycle-auth.test',
-      password: PASSWORD,
-    })).statusCode).toBe(401);
+    expect(
+      (
+        await h.post('/api/v1/auth/login', {
+          email: 'owner@lifecycle-auth.test',
+          password: PASSWORD,
+        })
+      ).statusCode,
+    ).toBe(401);
 
     expect((await lifecycleRequest('activate', owner.tenantId, 2)).statusCode).toBe(200);
     const freshLogin = await h.post('/api/v1/auth/login', {
@@ -527,11 +507,15 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     const freshHeaders = {
       authorization: `Bearer ${freshLogin.json().data.accessToken as string}`,
     };
-    expect((await h.app.inject({
-      method: 'GET',
-      url: '/api/v1/identity/accounts',
-      headers: freshHeaders,
-    })).statusCode).toBe(200);
+    expect(
+      (
+        await h.app.inject({
+          method: 'GET',
+          url: '/api/v1/identity/accounts',
+          headers: freshHeaders,
+        })
+      ).statusCode,
+    ).toBe(200);
   });
 
   it('preserves tenant accounts, roles, sessions, visits, and approved timesheets across transitions', async () => {
@@ -595,66 +579,77 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
 
     const stable = (rows: object[]) => rows.map((row) => JSON.stringify(row)).sort();
     const snapshot = async () => {
-      const [
-        users,
-        roles,
-        sessions,
-        visits,
-        periods,
-        lines,
-      ] = await Promise.all([
-        db.select({
-          id: usersTable.id,
-          status: usersTable.status,
-          updatedBy: usersTable.updatedBy,
-          updatedAt: usersTable.updatedAt,
-          version: usersTable.version,
-          deletedAt: usersTable.deletedAt,
-        }).from(usersTable).where(eq(usersTable.tenantId, seed.agencyId)),
-        db.select({
-          tenantId: userRolesTable.tenantId,
-          userId: userRolesTable.userId,
-          role: userRolesTable.role,
-        }).from(userRolesTable).where(eq(userRolesTable.tenantId, seed.agencyId)),
-        db.select({
-          id: sessionsTable.id,
-          subjectId: sessionsTable.subjectId,
-          audience: sessionsTable.audience,
-          familyId: sessionsTable.familyId,
-          tokenHash: sessionsTable.tokenHash,
-          createdAt: sessionsTable.createdAt,
-          expiresAt: sessionsTable.expiresAt,
-          rotatedAt: sessionsTable.rotatedAt,
-          revokedAt: sessionsTable.revokedAt,
-        }).from(sessionsTable).where(eq(sessionsTable.subjectId, owner.id)),
-        db.select({
-          id: visitsTable.id,
-          status: visitsTable.status,
-          updatedBy: visitsTable.updatedBy,
-          updatedAt: visitsTable.updatedAt,
-          version: visitsTable.version,
-          deletedAt: visitsTable.deletedAt,
-        }).from(visitsTable).where(eq(visitsTable.tenantId, seed.agencyId)),
-        db.select({
-          id: timesheetPeriodsTable.id,
-          status: timesheetPeriodsTable.status,
-          updatedBy: timesheetPeriodsTable.updatedBy,
-          updatedAt: timesheetPeriodsTable.updatedAt,
-          version: timesheetPeriodsTable.version,
-          deletedAt: timesheetPeriodsTable.deletedAt,
-        }).from(timesheetPeriodsTable).where(eq(timesheetPeriodsTable.tenantId, seed.agencyId)),
-        db.select({
-          id: timesheetLinesTable.id,
-          visits: timesheetLinesTable.visits,
-          scheduledMinutes: timesheetLinesTable.scheduledMinutes,
-          actualMinutes: timesheetLinesTable.actualMinutes,
-          payableMinutes: timesheetLinesTable.payableMinutes,
-          payRateCents: timesheetLinesTable.payRateCents,
-          payCents: timesheetLinesTable.payCents,
-          updatedBy: timesheetLinesTable.updatedBy,
-          version: timesheetLinesTable.version,
-          deletedAt: timesheetLinesTable.deletedAt,
-        }).from(timesheetLinesTable).where(eq(timesheetLinesTable.tenantId, seed.agencyId)),
+      const [users, roles, sessions, visits, periods, lines] = await Promise.all([
+        db
+          .select({
+            id: usersTable.id,
+            status: usersTable.status,
+            updatedBy: usersTable.updatedBy,
+            updatedAt: usersTable.updatedAt,
+            version: usersTable.version,
+            deletedAt: usersTable.deletedAt,
+          })
+          .from(usersTable)
+          .where(eq(usersTable.tenantId, seed.agencyId)),
+        db
+          .select({
+            tenantId: userRolesTable.tenantId,
+            userId: userRolesTable.userId,
+            role: userRolesTable.role,
+          })
+          .from(userRolesTable)
+          .where(eq(userRolesTable.tenantId, seed.agencyId)),
+        db
+          .select({
+            id: sessionsTable.id,
+            subjectId: sessionsTable.subjectId,
+            audience: sessionsTable.audience,
+            familyId: sessionsTable.familyId,
+            tokenHash: sessionsTable.tokenHash,
+            createdAt: sessionsTable.createdAt,
+            expiresAt: sessionsTable.expiresAt,
+            rotatedAt: sessionsTable.rotatedAt,
+            revokedAt: sessionsTable.revokedAt,
+          })
+          .from(sessionsTable)
+          .where(eq(sessionsTable.subjectId, owner.id)),
+        db
+          .select({
+            id: visitsTable.id,
+            status: visitsTable.status,
+            updatedBy: visitsTable.updatedBy,
+            updatedAt: visitsTable.updatedAt,
+            version: visitsTable.version,
+            deletedAt: visitsTable.deletedAt,
+          })
+          .from(visitsTable)
+          .where(eq(visitsTable.tenantId, seed.agencyId)),
+        db
+          .select({
+            id: timesheetPeriodsTable.id,
+            status: timesheetPeriodsTable.status,
+            updatedBy: timesheetPeriodsTable.updatedBy,
+            updatedAt: timesheetPeriodsTable.updatedAt,
+            version: timesheetPeriodsTable.version,
+            deletedAt: timesheetPeriodsTable.deletedAt,
+          })
+          .from(timesheetPeriodsTable)
+          .where(eq(timesheetPeriodsTable.tenantId, seed.agencyId)),
+        db
+          .select({
+            id: timesheetLinesTable.id,
+            visits: timesheetLinesTable.visits,
+            scheduledMinutes: timesheetLinesTable.scheduledMinutes,
+            actualMinutes: timesheetLinesTable.actualMinutes,
+            payableMinutes: timesheetLinesTable.payableMinutes,
+            payRateCents: timesheetLinesTable.payRateCents,
+            payCents: timesheetLinesTable.payCents,
+            updatedBy: timesheetLinesTable.updatedBy,
+            version: timesheetLinesTable.version,
+            deletedAt: timesheetLinesTable.deletedAt,
+          })
+          .from(timesheetLinesTable)
+          .where(eq(timesheetLinesTable.tenantId, seed.agencyId)),
       ]);
       return {
         users: stable(users),
@@ -795,18 +790,16 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
         `email_deliveries WHERE user_id = '${owner!.id}' AND kind = 'identity.invitation' AND status = 'pending'`,
       ),
     ).toBe(1);
-    expect(
-      await h.count("outbox_events WHERE type = 'notifications.delivery.requested'"),
-    ).toBe(1);
+    expect(await h.count("outbox_events WHERE type = 'notifications.delivery.requested'")).toBe(1);
 
     await h.worker.drain();
 
     expect(h.mailer.sent).toHaveLength(1);
     expect(h.mailer.sent[0]?.to).toBe(ownerEmail);
     expect(h.mailer.sent[0]?.text).toContain(`${ORIGIN}/accept-invite#token=`);
-    expect(await h.count(`email_deliveries WHERE user_id = '${owner!.id}' AND status = 'sent'`)).toBe(
-      1,
-    );
+    expect(
+      await h.count(`email_deliveries WHERE user_id = '${owner!.id}' AND status = 'sent'`),
+    ).toBe(1);
   });
 
   it('accepts the created owner invitation using the existing activation endpoint', async () => {
@@ -973,9 +966,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     });
     app.setErrorHandler((error, request, reply) => {
       if (error instanceof DomainError) {
-        return reply
-          .status(error.statusCode)
-          .send(failure(request.id, error.code, error.message));
+        return reply.status(error.statusCode).send(failure(request.id, error.code, error.message));
       }
       return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
     });
@@ -1029,9 +1020,9 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     expect(Object.keys(result).sort()).toEqual(['activationLink', 'agencyId', 'ownerId'].sort());
     expect(result.activationLink).toContain(`${ORIGIN}/accept-invite#token=`);
     expect(await h.count(`users WHERE id = '${result.ownerId}' AND status = 'invited'`)).toBe(1);
-    expect(
-      await h.count(`user_roles WHERE user_id = '${result.ownerId}' AND role = 'owner'`),
-    ).toBe(1);
+    expect(await h.count(`user_roles WHERE user_id = '${result.ownerId}' AND role = 'owner'`)).toBe(
+      1,
+    );
     expect(
       await h.count(
         `audit_log WHERE actor_id = '${result.ownerId}' AND entity_type = 'account' AND entity_id = '${result.ownerId}' AND request_id = 'cli' AND action = 'identity.agency.provisioned'`,

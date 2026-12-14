@@ -44,12 +44,15 @@ export class ReportingService {
     }
     if (actor.permissions.includes(P.caregivers.credentials.read)) {
       const today = (await this.clock.now(actor.tenantId)).date;
-      counts.credentialExceptions =
-        await this.repository.countCredentialExceptions(actor.tenantId, today);
+      counts.credentialExceptions = await this.repository.countCredentialExceptions(
+        actor.tenantId,
+        today,
+      );
     }
     if (actor.permissions.includes(P.timesheets.periods.read)) {
-      counts.timesheetsAwaitingAction =
-        await this.repository.countTimesheetsAwaitingAction(actor.tenantId);
+      counts.timesheetsAwaitingAction = await this.repository.countTimesheetsAwaitingAction(
+        actor.tenantId,
+      );
     }
     if (actor.permissions.includes(P.incidents.records.read)) {
       counts.openIncidents = await this.repository.countOpenIncidents(actor.tenantId);
@@ -60,7 +63,10 @@ export class ReportingService {
     return counts;
   }
 
-  async visitCounts(actor: ActorContext, filter: DateFilter & { status?: string; grouping?: string }) {
+  async visitCounts(
+    actor: ActorContext,
+    filter: DateFilter & { status?: string; grouping?: string },
+  ) {
     authorize(actor, P.reporting.dashboard.read);
     authorize(actor, P.scheduling.visits.read);
     const result = await this.repository.visitCounts(actor.tenantId, filter);
@@ -86,13 +92,11 @@ export class ReportingService {
       filter.from ?? '0001-01-01',
       filter.to ?? today,
     );
-    const visits = worked
-      .filter(isVerifiedCompletedVisit)
-      .map((visit) => ({
-        clientId: visit.clientId,
-        caregiverId: visit.caregiverId,
-        status: 'completed' as const,
-      }));
+    const visits = worked.filter(isVerifiedCompletedVisit).map((visit) => ({
+      clientId: visit.clientId,
+      caregiverId: visit.caregiverId,
+      status: 'completed' as const,
+    }));
     const calculated = new MostFrequentCaregiverV1().calculate({ visits });
     const byClient = await this.repository.continuityNames(
       actor.tenantId,
@@ -101,7 +105,9 @@ export class ReportingService {
     const names = new Map(byClient.map((row) => [row.id, row.name]));
     const items = calculated.rows
       .map((row) => ({ ...row, clientName: names.get(row.clientId) ?? '' }))
-      .sort((a, b) => a.clientName.localeCompare(b.clientName) || a.clientId.localeCompare(b.clientId));
+      .sort(
+        (a, b) => a.clientName.localeCompare(b.clientName) || a.clientId.localeCompare(b.clientId),
+      );
     const start = (filter.page - 1) * filter.pageSize;
     return {
       items: items.slice(start, start + filter.pageSize),
@@ -120,20 +126,24 @@ export class ReportingService {
     const result = await this.repository.replacementActivity(actor.tenantId, filter);
     const items = result.items.map((item) => ({
       ...item,
-      effectiveOfferStatus: item.offerStatus && item.offerDeadlineAt
-        ? effectiveStatus(
-            {
-              deadlineAt: item.offerDeadlineAt,
-              status: item.offerStatus,
-            },
-            now,
-          )
-        : null,
+      effectiveOfferStatus:
+        item.offerStatus && item.offerDeadlineAt
+          ? effectiveStatus(
+              {
+                deadlineAt: item.offerDeadlineAt,
+                status: item.offerStatus,
+              },
+              now,
+            )
+          : null,
     }));
     return { items, pagination: this.pagination(filter, result.totalItems) };
   }
 
-  async credentialStatus(actor: ActorContext, filter: DateFilter & { caregiverId?: string; asOf?: string }) {
+  async credentialStatus(
+    actor: ActorContext,
+    filter: DateFilter & { caregiverId?: string; asOf?: string },
+  ) {
     authorize(actor, P.reporting.dashboard.read);
     authorize(actor, P.caregivers.credentials.read);
     const today = filter.asOf ?? (await this.clock.now(actor.tenantId)).date;
@@ -157,17 +167,62 @@ export class ReportingService {
   async exportRows(
     actor: ActorContext,
     report: ReportId,
-    filter: DateFilter & { status?: string; grouping?: string; caregiverId?: string; asOf?: string },
+    filter: DateFilter & {
+      status?: string;
+      grouping?: string;
+      caregiverId?: string;
+      asOf?: string;
+    },
   ): Promise<{ headers: string[]; rows: unknown[][] }> {
     authorize(actor, P.reporting.exports.create);
     const chunk = 100;
     const headersByReport: Record<ReportId, string[]> = {
       'visit-counts': ['Status', 'Date', 'Count'],
-      'approved-work-hours': ['Caregiver', 'Classification', 'Period start', 'Period end', 'Approved payable hours'],
-      continuity: ['Client', 'Completed visits', 'Assigned completed visits', 'Max caregiver visits', 'Continuity rate', 'Methodology', 'Version'],
-      'replacement-activity': ['Visit date', 'Visit', 'Call-off reason', 'Offer status', 'Effective offer status', 'Deadline', 'Responded at'],
-      'credential-status': ['Caregiver', 'Credential type', 'Mandatory', 'Status', 'Reference', 'Issued on', 'Expires on'],
-      'timesheets-drafts': ['Kind', 'Status', 'Start', 'End', 'Draft count', 'Billable minutes', 'Subtotal cents', 'Tax cents', 'Total cents'],
+      'approved-work-hours': [
+        'Caregiver',
+        'Classification',
+        'Period start',
+        'Period end',
+        'Approved payable hours',
+      ],
+      continuity: [
+        'Client',
+        'Completed visits',
+        'Assigned completed visits',
+        'Max caregiver visits',
+        'Continuity rate',
+        'Methodology',
+        'Version',
+      ],
+      'replacement-activity': [
+        'Visit date',
+        'Visit',
+        'Call-off reason',
+        'Offer status',
+        'Effective offer status',
+        'Deadline',
+        'Responded at',
+      ],
+      'credential-status': [
+        'Caregiver',
+        'Credential type',
+        'Mandatory',
+        'Status',
+        'Reference',
+        'Issued on',
+        'Expires on',
+      ],
+      'timesheets-drafts': [
+        'Kind',
+        'Status',
+        'Start',
+        'End',
+        'Draft count',
+        'Billable minutes',
+        'Subtotal cents',
+        'Tax cents',
+        'Total cents',
+      ],
     };
     const rows: unknown[][] = [];
     if (report === 'continuity') {
@@ -194,24 +249,63 @@ export class ReportingService {
     while (true) {
       const pageFilter = { ...filter, page, pageSize: chunk };
       if (report === 'visit-counts') {
-        const result = await this.visitCounts(actor, { ...pageFilter, grouping: pageFilter.grouping ?? 'status' });
+        const result = await this.visitCounts(actor, {
+          ...pageFilter,
+          grouping: pageFilter.grouping ?? 'status',
+        });
         for (const item of result.items) rows.push([item.status, item.date ?? '', item.count]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else if (report === 'approved-work-hours') {
         const result = await this.approvedWorkHours(actor, pageFilter);
-        for (const item of result.items) rows.push([item.caregiverName, item.engagement, item.startsOn, item.endsOn, (item.payableMinutes / 60).toFixed(2)]);
+        for (const item of result.items)
+          rows.push([
+            item.caregiverName,
+            item.engagement,
+            item.startsOn,
+            item.endsOn,
+            (item.payableMinutes / 60).toFixed(2),
+          ]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else if (report === 'replacement-activity') {
         const result = await this.replacementActivity(actor, pageFilter);
-        for (const item of result.items) rows.push([item.visitDate, item.visitId, item.callOffReason, item.offerStatus ?? '', item.effectiveOfferStatus ?? '', item.offerDeadlineAt?.toISOString() ?? '', item.offerRespondedAt?.toISOString() ?? '']);
+        for (const item of result.items)
+          rows.push([
+            item.visitDate,
+            item.visitId,
+            item.callOffReason,
+            item.offerStatus ?? '',
+            item.effectiveOfferStatus ?? '',
+            item.offerDeadlineAt?.toISOString() ?? '',
+            item.offerRespondedAt?.toISOString() ?? '',
+          ]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else if (report === 'credential-status') {
         const result = await this.credentialStatus(actor, pageFilter);
-        for (const item of result.items) rows.push([item.caregiverName, item.credentialTypeName, item.mandatory ? 'Yes' : 'No', item.status, item.reference ?? '', item.issuedOn ?? '', item.expiresOn ?? '']);
+        for (const item of result.items)
+          rows.push([
+            item.caregiverName,
+            item.credentialTypeName,
+            item.mandatory ? 'Yes' : 'No',
+            item.status,
+            item.reference ?? '',
+            item.issuedOn ?? '',
+            item.expiresOn ?? '',
+          ]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else {
         const result = await this.timesheetsAndDrafts(actor, pageFilter);
-        for (const item of result.items) rows.push([item.kind, item.status ?? '', item.startsOn ?? '', item.endsOn ?? '', item.draftCount ?? '', item.billableMinutes ?? '', item.subtotalCents ?? '', item.taxCents ?? '', item.totalCents ?? '']);
+        for (const item of result.items)
+          rows.push([
+            item.kind,
+            item.status ?? '',
+            item.startsOn ?? '',
+            item.endsOn ?? '',
+            item.draftCount ?? '',
+            item.billableMinutes ?? '',
+            item.subtotalCents ?? '',
+            item.taxCents ?? '',
+            item.totalCents ?? '',
+          ]);
         if (page * chunk >= result.pagination.totalItems) break;
       }
       page += 1;
