@@ -1,4 +1,4 @@
-# Parocare Phase 1 technical handover — 9 December 2026
+# Parocare Phase 1 technical handover — 15 December 2026
 
 This handover summarizes the implementation currently present in the repository. It does not establish deployment, manual acceptance, or pilot readiness. Earlier project notes remain in [history](./history/HANDOVER-2026-11-30.md). `SUBPHASE_15_IMPLEMENTATION_BRIEF.txt` is a historical pre-implementation snapshot; use current source for present behavior.
 
@@ -28,6 +28,20 @@ Report definitions use inclusive calendar-date ranges. Approved-hours reporting 
 The admin portal provides platform operator sign-in, an agency directory and details, agency creation with owner invitation, and activation and suspension workflows.
 
 Operators can start and end persisted support sessions. A session lasts 60 minutes, requires a justification, can target an active or suspended agency, and can be ended only by its originating operator. It is tenant-scoped, audited and read-only; expiry is automatic, and sessions cannot be extended or reopened. The agency app shows a persistent support-mode/read-only indicator. Backend enforcement remains authoritative, and normal agency authentication remains separate.
+
+## Matching, areas and priority (A1–A4) — 14–15 December 2026
+
+Added on top of the team's 13 December work (upstream `main` 2098ccc). Upstream PR #6 (fork `main` → `vedantsinggh/parocare` main) is open and awaiting review. Rules and examples are in [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority).
+
+- **Matching attributes (A1).** Clients: pets, someone smokes, caregiver gender preference (preferred or "only this gender"). Caregivers: gender, pet allergy, smoke-free only. Only the strict gender rule blocks; the rest are warnings in suggestions.
+- **Areas and travel (A2).** New `areas` module (`/api/v1/agency/areas`, `/api/v1/agency/travel`), Settings → Areas, and a normal-travel setting (15 min). Addresses and caregivers get areas. Suggestions show areas and estimated drive. Travel between same-day visits is paid on timesheets; minutes above normal are billed only when the visit is marked "client was told". Shared logic: `shared/eligibility/travel.ts`.
+- **Skills (A3).** A missing skill now blocks and can't be overridden.
+- **Priority (A4).** EP0/EP1 on client requirements. EP0 first in Coverage and never moved; open EP1 visits can be moved with a note of what the family agreed (`POST /api/v1/coverage/visits/:id/move`).
+- **Database.** Migration `0012_matching_areas_priority.sql`; runs on API start.
+- **Verified.** 506 backend tests on PGlite and PostgreSQL; 28/28 Playwright tests (new `e2e/matching.spec.ts`); production images build; the API image migrates an empty database and starts cleanly. One bug found and fixed in review: records in a removed area couldn't be saved.
+- **Open.** Founder to confirm whether some skills need a licence. Pets and smoking can't yet be strict rules (offered as a small follow-up). Production domain and Oracle region are still undecided.
+
+When running browser tests on a copy with other ports, also set `NEXT_PUBLIC_AGENCY_APP_URL` and `NEXT_PUBLIC_ADMIN_APP_URL` to the copy's ports; otherwise the support-session test opens the real apps.
 
 ## Local development
 
