@@ -5,6 +5,9 @@
  *   SEED_PASSWORD=... npm run seed
  *   SEED_PASSWORD=... npm run seed -- --owner owner@example.com --emails "me+{name}@gmail.com"
  *
+ * On a server (NODE_ENV=production) it runs only with --allow-production, for a demo server
+ * that holds no real agency data.
+ *
  * If the owner exists, their agency is filled and its people and clients are used. Otherwise
  * a new agency is created. An agency that already has caregivers is refused.
  */
@@ -28,12 +31,15 @@ const { values } = parseArgs({
     agency: { type: 'string', default: 'Demo Home Care' },
     emails: { type: 'string', default: '{name}@demo.example.com' },
     'dry-run': { type: 'boolean', default: false },
+    'allow-production': { type: 'boolean', default: false },
   },
 });
 const env = loadEnv();
 const password = loadProvisionEnv().SEED_PASSWORD;
-if (env.NODE_ENV === 'production') {
-  throw new Error('Sample data is for development only');
+if (env.NODE_ENV === 'production' && !values['allow-production']) {
+  throw new Error(
+    'Sample data is for development only. On a demo server with no real agencies, add --allow-production',
+  );
 }
 if (!password) {
   throw new Error('Set SEED_PASSWORD (at least 12 characters) for the sample accounts');
