@@ -54,6 +54,7 @@ import {
   timesheetLinesTable,
   timesheetPeriodsTable,
 } from '../modules/timesheets/infrastructure/tables.js';
+import { areaTravelTable, serviceAreasTable } from '../modules/areas/infrastructure/tables.js';
 import { agenciesTable } from './agencies.table.js';
 
 export const schema = {
@@ -91,6 +92,8 @@ export const schema = {
   draftLines: draftLinesTable,
   incidents: incidentsTable,
   incidentEntries: incidentEntriesTable,
+  serviceAreas: serviceAreasTable,
+  areaTravel: areaTravelTable,
   auditLog: auditLogTable,
   outboxEvents: outboxEventsTable,
   idempotencyKeys: idempotencyKeysTable,

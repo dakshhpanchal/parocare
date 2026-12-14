@@ -1,3 +1,5 @@
+import type { TravelLookup } from '../../../shared/application/ports.js';
+import { extraTravel, incomingTravel } from '../../../shared/eligibility/travel.js';
 import type { ClientLookup } from '../../../shared/application/ports.js';
 import {
   authorize,
@@ -38,6 +40,7 @@ export class BillingService {
     private readonly lockAgency: LockAgency,
     private readonly records: Records,
     private readonly clock: AgencyClock,
+    private readonly travel: TravelLookup,
   ) {}
 
   async agreementList(actor: ActorContext, clientId?: string) {
@@ -123,9 +126,18 @@ export class BillingService {
       }
       await this.lockAgency(actor.tenantId);
       const agreements = await this.agreements.store.list(actor.tenantId, { where: { clientId } });
-      const worked = (await this.reviews.worked(actor.tenantId, startsOn, endsOn)).filter(
-        (visit) => visit.clientId === clientId,
+      const everyone = await this.reviews.worked(actor.tenantId, startsOn, endsOn);
+      // Travel comes from the caregiver's previous visit that day, whoever it was for.
+      const travel = await this.travel(actor.tenantId);
+      const legs = incomingTravel(
+        everyone.filter(
+          (visit) =>
+            (visit.state === 'clean' || visit.state === 'reviewed') &&
+            (visit.actualMinutes ?? 0) > 0,
+        ),
+        travel,
       );
+      const worked = everyone.filter((visit) => visit.clientId === clientId);
       const billed = new Set(
         (
           await this.lines.store.list(actor.tenantId, {
@@ -157,13 +169,17 @@ export class BillingService {
             skip('Marked as not worked');
             continue;
           }
+          const extra = visit.extraTravelAgreed
+            ? extraTravel(legs.get(visit.visitId) ?? null, travel)
+            : 0;
           lines.push({
             visitId: visit.visitId,
             date: visit.date,
             actualMinutes: visit.actualMinutes,
             billedMinutes: charged,
+            travelMinutes: extra,
             rateCents: agreement.rateCents,
-            amountCents: centsFor(charged, agreement.rateCents),
+            amountCents: centsFor(charged + extra, agreement.rateCents),
           });
           // One tax rate per draft; a range that spans a change of rate is refused below.
           tax =
@@ -194,7 +210,10 @@ export class BillingService {
         startsOn,
         endsOn,
         status: 'draft',
-        billableMinutes: lines.reduce((total, line) => total + line.billedMinutes, 0),
+        billableMinutes: lines.reduce(
+          (total, line) => total + line.billedMinutes + line.travelMinutes,
+          0,
+        ),
         subtotalCents: subtotal,
         taxCents,
         totalCents: subtotal === null || taxCents === null ? null : subtotal + taxCents,

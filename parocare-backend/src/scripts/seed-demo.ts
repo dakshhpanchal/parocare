@@ -112,6 +112,9 @@ const WEEKDAYS = [1, 2, 3, 4, 5].map((weekday) => ({
   startMinute: 420,
   endMinute: 1140,
 }));
+/** Caregivers recorded as male; everyone else is female in the sample. */
+const MEN = new Set(['Noah Kim', 'Daniel Reyes', 'Omar Haddad', 'Sam Okafor', 'Tom Baker']);
+
 const NOTES = [
   'Arrived on time, routine completed.',
   'Ate well at lunch. In good spirits.',
@@ -178,6 +181,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   const { caregivers } = operations.caregivers;
   const { scheduling } = operations.scheduling;
   const { coverage } = operations.coverage;
+  const { areas } = operations.areas;
   const { work } = operations.verification;
   const db = () => database.current();
   const deliver = () => outbox.deliver((id) => notifications.sender.send(id));
@@ -260,6 +264,19 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     }
   }
 
+  // --- areas: nearby neighbourhoods, and the usual drive between them
+  const west = await areas.add(office, 'West Side');
+  const downtown = await areas.add(office, 'Downtown');
+  const east = await areas.add(office, 'East Side');
+  for (const [from, to, minutes] of [
+    [west, downtown, 15],
+    [downtown, east, 15],
+    [west, east, 30],
+  ] as const) {
+    await areas.setTravel(office, { fromAreaId: from.id, toAreaId: to.id, minutes });
+  }
+  const areaCycle = [[west.id, downtown.id], [downtown.id], [east.id, downtown.id]];
+
   // --- credentials and caregivers
   const types = new Map<string, CredentialType>();
   for (const [name, mandatory] of [
@@ -294,6 +311,10 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       preferredWeeklyMinutes: (o.hours ?? 30) * 60,
       serviceAreas: people.size % 2 === 0 ? ['Vancouver', 'Burnaby'] : ['Vancouver', 'Richmond'],
       workPreferences: people.size % 3 === 0 ? 'Prefers mornings; no overnight visits' : null,
+      gender: MEN.has(name) ? 'male' : 'female',
+      petAllergy: people.size === 1,
+      smokeFreeOnly: false,
+      areaIds: areaCycle[people.size % 3] as string[],
     });
     if (o.kind) {
       await caregivers.addEngagement(office, added.id, {
@@ -411,7 +432,13 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
 
   // --- clients
   const clientIds = new Map<string, { id: string; locationId: string }>();
-  const addPlace = (clientId: string, line: string, label: string, isPrimary: boolean) =>
+  const addPlace = (
+    clientId: string,
+    line: string,
+    label: string,
+    isPrimary: boolean,
+    areaId: string | null = null,
+  ) =>
     clients.addLocation(office, clientId, {
       label,
       addressLine1: line,
@@ -421,6 +448,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       postalCode: 'V6H 1C1',
       accessNotes: 'Ring the bell and wait.',
       isPrimary,
+      areaId,
     });
   const changeStatus = async (id: string, status: ClientStatus, reason: string) =>
     clients.changeStatus(office, id, {
@@ -432,7 +460,14 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     name: string,
     street: string,
     service: string,
-    need: { skills?: string[]; credentials?: string[]; exclude?: string[] } = {},
+    need: {
+      skills?: string[];
+      credentials?: string[];
+      exclude?: string[];
+      priority?: 'EP0' | 'EP1';
+      pets?: boolean;
+      prefers?: 'female' | 'male';
+    } = {},
     status: 'inquiry' | 'active' = 'active',
   ) => {
     const index = clientIds.size;
@@ -443,7 +478,13 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       serviceNotes: null,
       status,
     });
-    const place = await addPlace(added.id, street, 'Home', true);
+    const place = await addPlace(
+      added.id,
+      street,
+      'Home',
+      true,
+      [west.id, downtown.id, east.id][index % 3],
+    );
     await clients.addContact(office, added.id, {
       name: `${name.split(' ')[1] ?? name} family`,
       relationship: 'Family',
@@ -461,6 +502,11 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       requiredCredentialTypeIds: (need.credentials ?? []).map(typeId),
       requiredSkills: need.skills ?? [],
       excludedCaregiverIds: (need.exclude ?? []).map((who) => person(who).id),
+      priority: need.priority ?? 'EP1',
+      hasPets: need.pets ?? false,
+      smokingHome: false,
+      genderPreference: need.prefers ?? null,
+      genderStrict: false,
       version: 0,
     });
     clientIds.set(name, { id: added.id, locationId: place.id });
@@ -469,9 +515,12 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
 
   await addClient('Margaret Chen', '1412 Oak Street', 'Personal care', {
     skills: ['Personal care'],
+    priority: 'EP0',
+    prefers: 'female',
   });
   await addClient('James Wong', '2250 Commercial Drive', 'Meal preparation', {
     exclude: ['Omar Haddad'],
+    pets: true,
   });
   await addClient('Helen Brooks', '845 Burrard Street', 'Personal care');
   await addClient('Elena Rossi', '3301 Main Street', 'Companionship');
@@ -479,6 +528,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   await addClient('Doris Campbell', '4105 Dunbar Street', 'Dementia care', {
     skills: ['Dementia care'],
     credentials: ['CPR'],
+    priority: 'EP0',
   });
   await addClient('Frank Miller', '620 Cambie Street', 'Companionship');
   await addClient('Yuki Tanaka', '2975 Granville Street', 'Personal care');
@@ -575,7 +625,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     });
   // Clear of the lead's weekday visit at 15:00, and still running whenever this is run.
   const [from, until] = minute < 780 ? [0, 840] : [1030, MINUTES_PER_DAY + 360];
-  await addVisit(client('Robert Singh'), today, from, until, 'Clock-in test', lead);
+  await addVisit(client('Frank Miller'), today, from, until, 'Clock-in test', lead);
   await scheduling.publish(office, today);
 
   for (const existing of existingClients) {
@@ -679,6 +729,10 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     preferredWeeklyMinutes: tom.preferredWeeklyMinutes,
     serviceAreas: tom.serviceAreas,
     workPreferences: tom.workPreferences,
+    gender: tom.gender,
+    petAllergy: tom.petAllergy,
+    smokeFreeOnly: tom.smokeFreeOnly,
+    areaIds: tom.areaIds,
     version: tom.version,
   });
   await changeStatus(client('Helen Brooks').id, 'hospitalized', 'Admitted, expected five days');

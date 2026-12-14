@@ -33,6 +33,7 @@ import { registerSchedulingRoutes } from './modules/scheduling/presentation/sche
 import { registerCoverageRoutes } from './modules/coverage/presentation/coverage.routes.js';
 import { registerBillingRoutes } from './modules/billing/presentation/billing.routes.js';
 import { registerIncidentRoutes } from './modules/incidents/presentation/incident.routes.js';
+import { registerAreaRoutes } from './modules/areas/presentation/area.routes.js';
 import { registerTimesheetRoutes } from './modules/timesheets/presentation/timesheet.routes.js';
 import { registerVerificationRoutes } from './modules/verification/presentation/verification.routes.js';
 import { registerMeRoutes } from './modules/verification/presentation/me.routes.js';
@@ -76,10 +77,7 @@ const SUPPORT_READ_PERMISSIONS = AGENCY_PERMISSIONS.filter(
 
 function rejectSupportMutation(method: string): void {
   if (method !== 'GET' && method !== 'HEAD') {
-    throw new ForbiddenActionError(
-      'SUPPORT_ACCESS_READ_ONLY',
-      'Support access is read-only',
-    );
+    throw new ForbiddenActionError('SUPPORT_ACCESS_READ_ONLY', 'Support access is read-only');
   }
 }
 
@@ -290,6 +288,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerTimesheetRoutes(app, timesheets.timesheets);
   registerBillingRoutes(app, billing.billing);
   registerIncidentRoutes(app, incidents.incidents);
+  registerAreaRoutes(app, deps.operations.areas.areas);
   registerClientRoutes(app, clients.clients);
   registerPortabilityRoutes(app, portability.portability);
   registerCaregiverRoutes(app, caregivers.caregivers);

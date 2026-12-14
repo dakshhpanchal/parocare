@@ -27,6 +27,10 @@ export const caregiversTable = pgTable('caregivers', {
   preferredWeeklyMinutes: integer('preferred_weekly_minutes'),
   serviceAreas: text('service_areas').array().notNull().default([]),
   workPreferences: text('work_preferences'),
+  gender: varchar('gender', { length: 10 }).$type<Caregiver['gender']>(),
+  petAllergy: boolean('pet_allergy').notNull().default(false),
+  smokeFreeOnly: boolean('smoke_free_only').notNull().default(false),
+  areaIds: uuid('area_ids').array().notNull().default([]),
   ...auditColumns(),
 });
 

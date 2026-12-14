@@ -120,6 +120,7 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
     const result = await api.post<Check>(`${API}/schedule/check`, {
       visitId: visit?.id ?? null,
       clientId: draft.clientId,
+      locationId: locationId || null,
       date: draft.date,
       ...toMinutes(draft.start, draft.end),
       caregiverId: draft.caregiverId,

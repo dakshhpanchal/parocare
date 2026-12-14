@@ -12,7 +12,7 @@ import type { Notifier, StaffDirectory } from '../../../shared/notifications/por
 import type { Outbox } from '../../../shared/outbox/outbox.js';
 import type { AgencyClock } from '../../../shared/time/agency-clock.js';
 import { timeText } from '../../../shared/time/zoned.js';
-import { engagementOn, type Problem } from '../../scheduling/application/board.js';
+import { engagementOn, type Board, type Problem } from '../../scheduling/application/board.js';
 import type { VisitChange } from '../../scheduling/application/ports.js';
 import type {
   SchedulingService,
@@ -27,6 +27,7 @@ export type QueueStatus = 'uncovered' | 'offered' | 'accepted' | 'escalated' | '
 
 export type QueueItem = {
   visit: VisitView;
+  priority: 'EP0' | 'EP1';
   reason: string;
   status: QueueStatus;
   pendingOffers: number;
@@ -48,6 +49,11 @@ export type Suggestion = {
   /** Their other visits that day, so the knock-on effect is visible. */
   sameDay: Array<{ startMinute: number; endMinute: number }>;
   canSignIn: boolean;
+  /** The areas the caregiver mainly covers, by name. */
+  areas: string[];
+  /** Estimated drive to the visit: from their previous visit that day, else from their nearest area. */
+  travelMinutes: number | null;
+  travelFrom: 'previousVisit' | 'area' | null;
 };
 
 export type OfferView = Offer & { caregiverName: string; deadlineText: string };
@@ -89,7 +95,11 @@ export class CoverageService {
     const where = { visitId: visits.map((visit) => visit.id) };
     const offers = await this.offers.store.list(actor.tenantId, { where });
     const callOffs = await this.callOffs.store.list(actor.tenantId, { where });
-    return visits.map((visit) => {
+    // EP0 clients are never missed, so their visits come first; otherwise soonest first.
+    const ordered = [...visits].sort(
+      (a, b) => Number(a.priority !== 'EP0') - Number(b.priority !== 'EP0'),
+    );
+    return ordered.map((visit) => {
       const live = offers.filter((offer) => offer.visitId === visit.id && isLive(offer, now));
       const accepted = live.filter((offer) => offer.status === 'accepted').length;
       const callOff = callOffs.filter((item) => item.visitId === visit.id).at(-1);
@@ -105,6 +115,7 @@ export class CoverageService {
       const problems = visit.problems.map((problem: Problem) => problem.message).join('. ');
       return {
         visit,
+        priority: visit.priority,
         status,
         reason:
           [callOff && !visit.caregiverId ? `Call-off: ${callOff.reason}` : '', problems]
@@ -183,6 +194,11 @@ export class CoverageService {
             : 'Available',
           known.has(person.id) ? 'Known to client' : '',
         ].filter(Boolean);
+        const area = board.travel.areaOf(visit.locationId);
+        if (area && person.areaIds.includes(area)) {
+          reasons.push('In their area');
+        }
+        const trip = this.estimate(board, person, visit, area);
         const concerns: Suggestion['concerns'] = [...findings];
         if (called.has(person.id)) {
           concerns.push({
@@ -208,6 +224,10 @@ export class CoverageService {
             .filter((other) => other.date === visit.date)
             .map(({ startMinute, endMinute }) => ({ startMinute, endMinute })),
           canSignIn: person.userId !== null,
+          areas: person.areaIds
+            .map((id) => board.travel.areaName(id))
+            .filter((name): name is string => name !== null),
+          ...trip,
         };
       });
     const rank = { eligible: 0, warning: 1, blocked: 2 };
@@ -217,6 +237,7 @@ export class CoverageService {
         // Whoever just called off goes after everyone else as suitable.
         Number(called.has(a.caregiverId)) - Number(called.has(b.caregiverId)) ||
         Number(b.knownToClient) - Number(a.knownToClient) ||
+        (a.travelMinutes ?? Infinity) - (b.travelMinutes ?? Infinity) ||
         a.name.localeCompare(b.name),
     );
     const [view] = await this.scheduling.views(actor.tenantId, [visit], board);
@@ -225,6 +246,31 @@ export class CoverageService {
       suggestions,
       defaultDeadlineMinutes: await this.defaultDeadline(actor.tenantId),
     };
+  }
+
+  /** The drive to a visit: from the caregiver's previous visit that day, or their nearest area. */
+  private estimate(
+    board: Board,
+    person: CaregiverFacts,
+    visit: Visit,
+    area: string | null,
+  ): Pick<Suggestion, 'travelMinutes' | 'travelFrom'> {
+    const before = board
+      .othersOf(person.id, visit.id)
+      .filter((other) => other.date === visit.date && other.endMinute <= visit.startMinute)
+      .sort((a, b) => b.endMinute - a.endMinute)[0];
+    if (before) {
+      return {
+        travelMinutes: board.travel.between(board.travel.areaOf(before.locationId), area),
+        travelFrom: 'previousVisit',
+      };
+    }
+    const options = person.areaIds
+      .map((home) => board.travel.between(home, area))
+      .filter((minutes): minutes is number => minutes !== null);
+    return options.length > 0
+      ? { travelMinutes: Math.min(...options), travelFrom: 'area' }
+      : { travelMinutes: null, travelFrom: null };
   }
 
   /** Puts an employee on an open visit. */
@@ -326,6 +372,62 @@ export class CoverageService {
         `${this.when(visit)}. Please answer by ${await this.clock.text(actor.tenantId, deadlineAt)}.`,
       );
       return offer;
+    });
+  }
+
+  /**
+   * Moves an uncovered EP1 visit to another day once the family has agreed. EP0 visits are
+   * never moved: they must be covered.
+   */
+  move(
+    actor: ActorContext,
+    visitId: string,
+    input: {
+      date: string;
+      startMinute: number;
+      endMinute: number;
+      familyAgreement: string;
+      version: number;
+    },
+  ): Promise<VisitView> {
+    authorize(actor, P.scheduling.visits.update);
+    return this.records.run(async () => {
+      const visit = await this.scheduling.find(actor.tenantId, visitId);
+      if (!visit) {
+        throw new NotFoundError('Visit', visitId);
+      }
+      const [view] = await this.scheduling.views(actor.tenantId, [visit], null);
+      if (view?.priority === 'EP0') {
+        throw new ValidationError(
+          `${view.clientName} is an EP0 client, so this visit can’t be moved. Find someone to cover it.`,
+        );
+      }
+      if (visit.caregiverId) {
+        throw new ValidationError(
+          'Someone is already assigned to this visit, so it doesn’t need moving.',
+        );
+      }
+      const note = input.familyAgreement.trim();
+      if (!note) {
+        throw new ValidationError('Write down what the family agreed to.');
+      }
+      if (input.date === visit.date && input.startMinute === visit.startMinute) {
+        throw new ValidationError('Pick a different day or time.');
+      }
+      await this.scheduling.update(actor, visitId, {
+        locationId: visit.locationId,
+        service: visit.service,
+        instructions: visit.instructions,
+        startMinute: input.startMinute,
+        endMinute: input.endMinute,
+        date: input.date,
+        caregiverId: null,
+        scope: 'this',
+        overrideReason: null,
+        version: input.version,
+      });
+      const dated = `${visit.date} ${timeText(visit.startMinute)}`;
+      return this.scheduling.noteMove(actor, visitId, `Moved from ${dated}. ${note}`.slice(0, 500));
     });
   }
 

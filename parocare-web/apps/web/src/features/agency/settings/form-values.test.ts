@@ -8,6 +8,7 @@ const stored = {
   opsEmail: null,
   offerDeadlineMinutes: null,
   visitToleranceMinutes: 15,
+  normalTravelMinutes: 15,
   timesheetPeriod: 'biweekly' as const,
   timesheetAnchor: '2026-01-05',
 };

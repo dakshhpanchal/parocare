@@ -1,7 +1,7 @@
 import { boolean, date, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { auditColumns } from '../../../database/columns.js';
-import type { ClientStatus } from '../domain/client.js';
+import type { ClientStatus, Requirements } from '../domain/client.js';
 
 const base = () => ({
   id: uuid('id').primaryKey(),
@@ -42,6 +42,7 @@ export const clientLocationsTable = pgTable('client_locations', {
   postalCode: varchar('postal_code', { length: 20 }).notNull(),
   accessNotes: text('access_notes'),
   isPrimary: boolean('is_primary').notNull(),
+  areaId: uuid('area_id'),
   ...auditColumns(),
 });
 
@@ -54,6 +55,13 @@ export const clientRequirementsTable = pgTable('client_requirements', {
   requiredCredentialTypeIds: uuid('required_credential_type_ids').array().notNull(),
   requiredSkills: text('required_skills').array().notNull(),
   excludedCaregiverIds: uuid('excluded_caregiver_ids').array().notNull(),
+  priority: varchar('priority', { length: 3 }).$type<Requirements['priority']>().notNull(),
+  hasPets: boolean('has_pets').notNull(),
+  smokingHome: boolean('smoking_home').notNull(),
+  genderPreference: varchar('gender_preference', { length: 10 }).$type<
+    Requirements['genderPreference']
+  >(),
+  genderStrict: boolean('gender_strict').notNull(),
   ...auditColumns(),
 });
 

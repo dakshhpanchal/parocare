@@ -1,4 +1,8 @@
-import type { CaregiverLookup, ClientLookup } from '../../../shared/application/ports.js';
+import type {
+  CaregiverLookup,
+  ClientLookup,
+  TravelLookup,
+} from '../../../shared/application/ports.js';
 import type { Kind, Records } from '../../../shared/application/records.js';
 import { hasPermission, Permission as P } from '../../../shared/auth/permissions.js';
 import type { Finding, FindingCode } from '../../../shared/eligibility/policy.js';
@@ -44,13 +48,19 @@ export class VisitEditor {
     private readonly records: Records,
     private readonly clients: ClientLookup,
     private readonly caregivers: CaregiverLookup,
+    private readonly travel: TravelLookup,
     private readonly notices: VisitNotices,
     private readonly listener: () => VisitListener,
   ) {}
 
   board(tenantId: string, range: { from: string; to: string; clientIds?: readonly string[] }) {
     return Board.load(
-      { visits: this.kind.store, clients: this.clients, caregivers: this.caregivers },
+      {
+        visits: this.kind.store,
+        clients: this.clients,
+        caregivers: this.caregivers,
+        travel: this.travel,
+      },
       tenantId,
       range,
     );

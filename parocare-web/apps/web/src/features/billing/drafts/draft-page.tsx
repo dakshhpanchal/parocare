@@ -157,6 +157,11 @@ function Body({ id }: { id: string }) {
               },
               { header: 'Billed', numeric: true, cell: (line) => `${line.billedMinutes} min` },
               {
+                header: 'Extra travel',
+                numeric: true,
+                cell: (line) => (line.travelMinutes > 0 ? `${line.travelMinutes} min` : '—'),
+              },
+              {
                 header: 'Rate',
                 numeric: true,
                 cell: (line) => (line.rateCents === null ? '—' : `${moneyText(line.rateCents)}/h`),

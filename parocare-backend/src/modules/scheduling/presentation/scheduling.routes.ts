@@ -49,6 +49,9 @@ export const visitSchema = z.object({
   published: z.boolean(),
   escalated: z.boolean(),
   cancelReason: z.string().nullable(),
+  priority: z.enum(['EP0', 'EP1']),
+  extraTravelAgreed: z.boolean(),
+  moveNote: z.string().nullable(),
   problems: z.array(z.object({ code: z.string(), message: z.string() })),
 });
 
@@ -170,6 +173,7 @@ export function registerSchedulingRoutes(
         body: z.strictObject({
           visitId: z.uuid().nullable(),
           clientId: z.uuid(),
+          locationId: z.uuid().nullable().default(null),
           date: calendarDate,
           startMinute: minute,
           endMinute: minute,
@@ -249,6 +253,25 @@ export function registerSchedulingRoutes(
       const result = await scheduling.update(actorFrom(request), request.params.id, request.body);
       return success(request.id, { ...result, visit: visitBody(result.visit) });
     },
+  );
+
+  routes.post(
+    `${visits}/:id/extra-travel`,
+    {
+      schema: {
+        params,
+        body: z.strictObject({ agreed: z.boolean(), version }),
+        response: one(visitSchema),
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        visitBody(
+          await scheduling.setExtraTravel(actorFrom(request), request.params.id, request.body),
+        ),
+        'Saved',
+      ),
   );
 
   routes.post(

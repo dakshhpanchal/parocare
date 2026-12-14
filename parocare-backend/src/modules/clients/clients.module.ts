@@ -7,7 +7,7 @@ import type {
   FutureVisits,
 } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
-import { ClientService } from './application/client-service.js';
+import { ClientService, type AreaCheck } from './application/client-service.js';
 import type { Client, Contact, Location, Requirements, StatusChange } from './domain/client.js';
 import {
   clientContactsTable,
@@ -23,6 +23,7 @@ export function createClientsModule(deps: {
   caregivers: CaregiverLookup;
   visits: FutureVisits;
   today: AgencyToday;
+  areas: AreaCheck;
 }) {
   const { database } = deps;
   const stores = {
@@ -55,6 +56,11 @@ export function createClientsModule(deps: {
           requiredCredentialTypeIds: need?.requiredCredentialTypeIds ?? [],
           requiredSkills: need?.requiredSkills ?? [],
           excludedCaregiverIds: need?.excludedCaregiverIds ?? [],
+          priority: need?.priority ?? 'EP1',
+          hasPets: need?.hasPets ?? false,
+          smokingHome: need?.smokingHome ?? false,
+          genderPreference: need?.genderPreference ?? null,
+          genderStrict: need?.genderStrict ?? false,
         };
       });
     },
@@ -74,13 +80,25 @@ export function createClientsModule(deps: {
           .join(', '),
         city: place.city,
         accessNotes: place.accessNotes,
+        areaId: place.areaId,
       }));
+    },
+    async locationAreas(tenantId) {
+      const all = await stores.locations.list(tenantId);
+      return new Map(all.map((place) => [place.id, place.areaId]));
     },
     lock: async (tenantId, id) => (await stores.clients.lock(tenantId, id)) !== null,
   };
   return {
     lookup,
-    clients: new ClientService(stores, deps.records, deps.caregivers, deps.visits, deps.today),
+    clients: new ClientService(
+      stores,
+      deps.records,
+      deps.caregivers,
+      deps.visits,
+      deps.today,
+      deps.areas,
+    ),
   };
 }
 

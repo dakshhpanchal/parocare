@@ -111,6 +111,7 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
               items={[
                 ['Employee hours', hoursText(sum((row) => row.employeePayableMinutes))],
                 ['Contractor hours', hoursText(sum((row) => row.contractorPayableMinutes))],
+                ['Travel between visits', hoursText(sum((row) => row.travelMinutes))],
                 ['Submitted', period.submittedAt ?? '—'],
                 ['Approved', period.approvedAt ?? '—'],
               ]}
@@ -149,6 +150,11 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
                     header: 'Contractor payable',
                     numeric: true,
                     cell: (row) => hoursText(row.contractorPayableMinutes),
+                  },
+                  {
+                    header: 'Travel (paid)',
+                    numeric: true,
+                    cell: (row) => hoursText(row.travelMinutes),
                   },
                   ...(canPay
                     ? [

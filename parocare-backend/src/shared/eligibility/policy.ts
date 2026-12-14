@@ -17,20 +17,32 @@ export type VisitSlot = TimeRange & {
   date: string;
 };
 
+/** A visit with the area it takes place in, for travel. */
+export type PlacedSlot = VisitSlot & { areaId: string | null };
+
 export type EligibilityInput = {
   /** An end past midnight is written as more than 1440 minutes. */
-  visit: VisitSlot;
+  visit: PlacedSlot;
   client: {
     requiredCredentials: ReadonlyArray<{ typeId: string; name: string }>;
     requiredSkills: readonly string[];
     excludedCaregiverIds: readonly string[];
+    hasPets: boolean;
+    smokingHome: boolean;
+    genderPreference: 'female' | 'male' | null;
+    genderStrict: boolean;
   };
+  travel: { normalMinutes: number; between(from: string | null, to: string | null): number | null };
   /** Credentials every caregiver of the agency must hold. */
   agencyCredentials: ReadonlyArray<{ typeId: string; name: string }>;
   caregiver: {
     id: string;
     active: boolean;
     skills: readonly string[];
+    gender: 'female' | 'male' | 'other' | null;
+    petAllergy: boolean;
+    smokeFreeOnly: boolean;
+    areaIds: readonly string[];
     engagements: ReadonlyArray<{ startsOn: string; endsOn: string | null }>;
     credentials: ReadonlyArray<CredentialDates & { typeId: string }>;
     weekly: ReadonlyArray<TimeRange & { weekday: number }>;
@@ -39,7 +51,7 @@ export type EligibilityInput = {
     preferredWeeklyMinutes: number | null;
     /** Already assigned in the visit's week, not counting this visit. */
     scheduledWeeklyMinutes: number;
-    otherVisits: readonly VisitSlot[];
+    otherVisits: readonly PlacedSlot[];
   };
 };
 
@@ -55,7 +67,13 @@ export type FindingCode =
   | 'credentialExpired'
   | 'skillMissing'
   | 'abovePreferredHours'
-  | 'travelUnknown';
+  | 'travelUnknown'
+  | 'travelTight'
+  | 'longTravel'
+  | 'outsideArea'
+  | 'genderMismatch'
+  | 'petAllergy'
+  | 'smokingHome';
 
 export type Finding = {
   severity: 'block' | 'warning';
@@ -67,6 +85,82 @@ export type Eligibility = {
   outcome: 'eligible' | 'warning' | 'blocked';
   findings: Finding[];
 };
+
+type Note = (code: FindingCode, message: string) => void;
+
+function matching({ client, caregiver, visit }: EligibilityInput, block: Note, warn: Note) {
+  const wanted = client.genderPreference;
+  if (wanted && caregiver.gender !== wanted) {
+    const unknown = caregiver.gender === null ? '; this caregiver’s gender isn’t recorded' : '';
+    if (client.genderStrict) {
+      block('genderMismatch', `The client accepts only a ${wanted} caregiver${unknown}`);
+    } else {
+      warn('genderMismatch', `The client prefers a ${wanted} caregiver${unknown}`);
+    }
+  }
+  if (client.hasPets && caregiver.petAllergy) {
+    warn('petAllergy', 'The client has pets, and this caregiver is allergic');
+  }
+  if (client.smokingHome && caregiver.smokeFreeOnly) {
+    warn(
+      'smokingHome',
+      'Someone smokes in the client’s home, and this caregiver wants a smoke-free home',
+    );
+  }
+  if (visit.areaId && caregiver.areaIds.length > 0 && !caregiver.areaIds.includes(visit.areaId)) {
+    warn('outsideArea', 'This visit is outside the caregiver’s usual areas');
+  }
+}
+
+/** Travel from the visit before and to the visit after, on the same day. */
+function travelFindings({ visit, caregiver, travel }: EligibilityInput, warn: Note) {
+  const sameDay = caregiver.otherVisits.filter((other) => other.date === visit.date);
+  const before = sameDay
+    .filter((other) => other.endMinute <= visit.startMinute)
+    .sort((a, b) => b.endMinute - a.endMinute)[0];
+  const after = sameDay
+    .filter((other) => other.startMinute >= visit.endMinute)
+    .sort((a, b) => a.startMinute - b.startMinute)[0];
+  let unknown = false;
+  if (before) {
+    const minutes = travel.between(before.areaId, visit.areaId);
+    const gap = visit.startMinute - before.endMinute;
+    if (minutes === null) {
+      unknown = true;
+    } else {
+      if (gap < minutes) {
+        warn(
+          'travelTight',
+          `Only ${gap} min after the previous visit, and the drive takes about ${minutes} min`,
+        );
+      }
+      if (minutes > travel.normalMinutes) {
+        warn(
+          'longTravel',
+          `About ${minutes} min drive from the previous visit. Tell the client first: they pay the extra ${minutes - travel.normalMinutes} min`,
+        );
+      }
+    }
+  }
+  if (after) {
+    const minutes = travel.between(visit.areaId, after.areaId);
+    const gap = after.startMinute - visit.endMinute;
+    if (minutes === null) {
+      unknown = true;
+    } else if (gap < minutes) {
+      warn(
+        'travelTight',
+        `Only ${gap} min before the next visit, and the drive takes about ${minutes} min`,
+      );
+    }
+  }
+  if (unknown) {
+    warn(
+      'travelUnknown',
+      'Travel time to or from another visit that day is unknown: set areas and travel times',
+    );
+  }
+}
 
 /** A visit cut at midnight, so each part can be checked against its own date. */
 function days(visit: VisitSlot): VisitSlot[] {
@@ -178,7 +272,10 @@ export function checkEligibility(input: EligibilityInput): Eligibility {
   const skills = new Set(caregiver.skills.map((skill) => skill.toLowerCase()));
   for (const skill of client.requiredSkills) {
     if (!skills.has(skill.toLowerCase())) {
-      warn('skillMissing', `Skill not recorded: ${skill}`);
+      block(
+        'skillMissing',
+        `The client needs “${skill}”, and this caregiver doesn’t have that skill`,
+      );
     }
   }
   const total = caregiver.scheduledWeeklyMinutes + visit.endMinute - visit.startMinute;
@@ -188,10 +285,8 @@ export function checkEligibility(input: EligibilityInput): Eligibility {
       `Week would be ${total / 60} hours; preferred is ${caregiver.preferredWeeklyMinutes / 60}`,
     );
   }
-  // Travel is not calculated, so a second visit the same day cannot be vouched for.
-  if (caregiver.otherVisits.some((other) => dates.includes(other.date))) {
-    warn('travelUnknown', 'Travel time between visits is unknown');
-  }
+  matching(input, block, warn);
+  travelFindings(input, warn);
 
   const outcome = findings.some((item) => item.severity === 'block')
     ? 'blocked'

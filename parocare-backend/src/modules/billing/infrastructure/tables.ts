@@ -45,6 +45,7 @@ export const draftLinesTable = pgTable('invoice_draft_lines', {
   date: day('date').notNull(),
   actualMinutes: integer('actual_minutes'),
   billedMinutes: integer('billed_minutes').notNull(),
+  travelMinutes: integer('travel_minutes').notNull().default(0),
   rateCents: integer('rate_cents'),
   amountCents: cents('amount_cents'),
   live: boolean('live').notNull(),

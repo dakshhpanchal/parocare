@@ -22,6 +22,10 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .refine((value) => /^\d+$/.test(value) && Number(value) <= 240, 'Use 0 to 240 minutes'),
+  normalTravel: z
+    .string()
+    .trim()
+    .refine((value) => /^\d+$/.test(value) && Number(value) <= 120, 'Use 0 to 120 minutes'),
   timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
   timesheetAnchor: z.iso
     .date('Choose a date')
@@ -42,6 +46,7 @@ type Stored = {
   opsEmail: string | null;
   offerDeadlineMinutes: number | null;
   visitToleranceMinutes: number;
+  normalTravelMinutes: number;
   timesheetPeriod: SettingsForm['timesheetPeriod'];
   timesheetAnchor: string;
 };
@@ -54,6 +59,7 @@ export function toForm(stored: Stored): SettingsForm {
     offerDeadlineHours:
       stored.offerDeadlineMinutes === null ? '' : String(stored.offerDeadlineMinutes / 60),
     tolerance: String(stored.visitToleranceMinutes),
+    normalTravel: String(stored.normalTravelMinutes),
     timesheetPeriod: stored.timesheetPeriod,
     timesheetAnchor: stored.timesheetAnchor,
   };
@@ -68,6 +74,7 @@ export function fromForm(form: SettingsForm): Stored {
       ? Math.round(Number(form.offerDeadlineHours) * 60)
       : null,
     visitToleranceMinutes: Number(form.tolerance),
+    normalTravelMinutes: Number(form.normalTravel),
     timesheetPeriod: form.timesheetPeriod,
     timesheetAnchor: form.timesheetAnchor,
   };

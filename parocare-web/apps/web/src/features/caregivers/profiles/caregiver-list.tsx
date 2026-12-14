@@ -18,6 +18,7 @@ import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
 import { SearchBar } from '../../records/search-bar';
 import { CredentialTypes } from './credential-types';
+import { areaOptions, useAreas } from '../../agency/areas/model';
 import { profileBody, profileFields, profileSchema, profileValues } from './forms';
 import { credentialSummary, ENGAGEMENTS, hours, STATUSES, type CaregiverSummary } from './model';
 
@@ -111,6 +112,7 @@ function Caregivers() {
 
 export function CaregiverList() {
   const canRead = useCan(Permission.caregivers.profiles.read);
+  const areas = useAreas(useCan(Permission.agency.settings.read));
   return (
     <>
       <PageHeader
@@ -122,7 +124,7 @@ export function CaregiverList() {
               title="New caregiver"
               trigger={<Button>New caregiver</Button>}
               schema={profileSchema}
-              fields={profileFields}
+              fields={profileFields(areaOptions(areas.data, '').slice(1))}
               initial={profileValues()}
               write={(values) => ({
                 method: 'POST',

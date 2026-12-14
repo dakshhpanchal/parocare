@@ -1,0 +1,40 @@
+import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
+import type { DatabaseContext } from '../../database/transaction.js';
+import type { Records } from '../../shared/application/records.js';
+import { AreaService } from './application/area-service.js';
+import type { Area, AreaTravel } from './domain/area.js';
+import { areaTravelTable, serviceAreasTable } from './infrastructure/tables.js';
+
+export function createAreasModule(deps: {
+  database: DatabaseContext;
+  records: Records;
+  lockAgency: (tenantId: string) => Promise<void>;
+}) {
+  const areas = {
+    store: new DrizzleRecordStore<Area>(deps.database, serviceAreasTable, 'Area'),
+    label: 'Area',
+    audit: 'agency.area',
+  };
+  const travel = {
+    store: new DrizzleRecordStore<AreaTravel>(deps.database, areaTravelTable, 'Area travel'),
+    label: 'Area travel',
+    audit: 'agency.areaTravel',
+  };
+  return {
+    areas: new AreaService(areas, travel, deps.records, deps.lockAgency),
+    lookup: {
+      areas: (tenantId: string) => areas.store.list(tenantId),
+      pairs: (tenantId: string) => travel.store.list(tenantId),
+      /** The ids among those given that name live areas of this agency. */
+      async existing(tenantId: string, ids: readonly string[]): Promise<string[]> {
+        if (ids.length === 0) {
+          return [];
+        }
+        const found = await areas.store.list(tenantId, { where: { id: [...new Set(ids)] } });
+        return found.map((area) => area.id);
+      },
+    },
+  };
+}
+
+export type AreasModule = ReturnType<typeof createAreasModule>;

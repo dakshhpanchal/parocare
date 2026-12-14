@@ -39,6 +39,15 @@ function Queue() {
             rowKey={(item) => item.visit.id}
             columns={[
               {
+                header: 'Priority',
+                cell: (item) =>
+                  item.priority === 'EP0' ? (
+                    <StatusBadge tone="error">EP0 · never miss</StatusBadge>
+                  ) : (
+                    'EP1'
+                  ),
+              },
+              {
                 header: 'Visit',
                 cell: ({ visit }) => (
                   <Link

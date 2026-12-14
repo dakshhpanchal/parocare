@@ -20,7 +20,7 @@ import { useWrite, type Write } from './api';
 type Option = { value: string; label: string };
 
 export type Field = { name: string; label: string; hint?: string } & (
-  | { type?: 'text' | 'email' | 'tel' | 'date' | 'textarea' | 'checkbox' }
+  | { type?: 'text' | 'email' | 'tel' | 'date' | 'time' | 'textarea' | 'checkbox' }
   | { type: 'select' | 'checks'; options: readonly Option[] }
 );
 

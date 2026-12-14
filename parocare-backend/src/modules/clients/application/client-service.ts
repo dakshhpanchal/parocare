@@ -32,6 +32,9 @@ export type ClientStores = {
   history: RecordStore<StatusChange>;
 };
 
+/** Which of the given ids are live areas of the agency. */
+export type AreaCheck = (tenantId: string, ids: readonly string[]) => Promise<string[]>;
+
 export type ClientInput = Pick<Client, 'name' | 'preferredName' | 'dateOfBirth' | 'serviceNotes'>;
 export type ContactInput = Omit<NewRecord<Contact>, 'clientId'>;
 export type LocationInput = Omit<NewRecord<Location>, 'clientId'>;
@@ -65,6 +68,7 @@ export class ClientService {
     private readonly caregivers: CaregiverLookup,
     private readonly visits: FutureVisits,
     private readonly today: AgencyToday,
+    private readonly areas: AreaCheck,
   ) {
     this.client = { store: stores.clients, label: 'Client', audit: 'clients.record' };
     this.contact = { store: stores.contacts, label: 'Contact', audit: 'clients.contact' };
@@ -118,7 +122,11 @@ export class ClientService {
 
   /** Every client with their primary contact and location, for import checks and exports. */
   async all(actor: ActorContext): Promise<
-    (Client & { contact: Contact | null; location: Location | null; requirements: Requirements | null })[]
+    (Client & {
+      contact: Contact | null;
+      location: Location | null;
+      requirements: Requirements | null;
+    })[]
   > {
     authorize(actor, P.clients.records.read);
     const { tenantId } = actor;
@@ -257,8 +265,9 @@ export class ClientService {
   addLocation(actor: ActorContext, clientId: string, input: LocationInput): Promise<Location> {
     authorize(actor, P.clients.locations.create);
     return this.underClient(actor, clientId, async () => {
+      const areaId = await this.liveArea(actor.tenantId, input.areaId, null);
       await this.demoteOthers(this.location, actor, clientId, input.isPrimary);
-      return this.records.create(this.location, actor, { ...input, clientId });
+      return this.records.create(this.location, actor, { ...input, areaId, clientId });
     });
   }
 
@@ -271,9 +280,10 @@ export class ClientService {
     authorize(actor, P.clients.locations.update);
     const { version, ...patch } = input;
     return this.underClient(actor, clientId, async () => {
-      await this.child(this.location, actor, clientId, id);
+      const current = await this.child(this.location, actor, clientId, id);
+      const areaId = await this.liveArea(actor.tenantId, patch.areaId, current.areaId);
       await this.demoteOthers(this.location, actor, clientId, patch.isPrimary, id);
-      return this.records.change(this.location, actor, id, version, patch);
+      return this.records.change(this.location, actor, id, version, { ...patch, areaId });
     });
   }
 
@@ -305,7 +315,27 @@ export class ClientService {
     });
   }
 
+  /** The area to save: one removed since it was saved becomes none; others are refused. */
+  private async liveArea(
+    tenantId: string,
+    areaId: string | null,
+    saved: string | null,
+  ): Promise<string | null> {
+    if (!areaId || (await this.areas(tenantId, [areaId])).length > 0) {
+      return areaId;
+    }
+    if (areaId === saved) {
+      return null;
+    }
+    throw new ValidationError('That area isn’t in your agency.');
+  }
+
   private async assertKnown(tenantId: string, values: RequirementsInput): Promise<void> {
+    if (values.genderStrict && !values.genderPreference) {
+      throw new ValidationError(
+        'Choose the caregiver gender the client wants, or untick “strict”.',
+      );
+    }
     const types = await this.caregivers.existingCredentialTypes(
       tenantId,
       values.requiredCredentialTypeIds,

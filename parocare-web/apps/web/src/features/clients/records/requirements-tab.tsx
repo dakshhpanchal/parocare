@@ -13,15 +13,44 @@ import type { Requirements } from './model';
 type CredentialType = Data<'/api/v1/credential-types'>[number];
 type Caregiver = Data<'/api/v1/caregivers'>[number];
 
-const schema = z.object({
-  serviceType: optional(),
-  serviceFrequency: optional(),
-  preferences: optional(2000),
-  careNotes: optional(5000),
-  requiredCredentialTypeIds: z.array(z.string()),
-  requiredSkills: optional(2000),
-  excludedCaregiverIds: z.array(z.string()),
-});
+const schema = z
+  .object({
+    serviceType: optional(),
+    serviceFrequency: optional(),
+    preferences: optional(2000),
+    careNotes: optional(5000),
+    requiredCredentialTypeIds: z.array(z.string()),
+    requiredSkills: optional(2000),
+    excludedCaregiverIds: z.array(z.string()),
+    priority: z.enum(['EP0', 'EP1']),
+    hasPets: z.boolean(),
+    smokingHome: z.boolean(),
+    genderPreference: z.enum(['', 'female', 'male']),
+    genderStrict: z.boolean(),
+  })
+  .refine((values) => !values.genderStrict || values.genderPreference !== '', {
+    message: 'Choose the caregiver gender first',
+    path: ['genderPreference'],
+  });
+
+const PRIORITY_OPTIONS = [
+  { value: 'EP1', label: 'EP1: can move to another day if the family agrees' },
+  { value: 'EP0', label: 'EP0: never miss a visit, cover first' },
+] as const;
+const GENDER_OPTIONS = [
+  { value: '', label: 'No preference' },
+  { value: 'female', label: 'Female caregiver' },
+  { value: 'male', label: 'Male caregiver' },
+] as const;
+const GENDER_TEXT = { female: 'Female caregiver', male: 'Male caregiver' } as const;
+
+function genderText(current: Requirements): string | null {
+  if (!current.genderPreference) {
+    return null;
+  }
+  const text = GENDER_TEXT[current.genderPreference];
+  return current.genderStrict ? `${text} only` : `${text} preferred`;
+}
 
 export function RequirementsTab({ clientId }: { clientId: string }) {
   const path = `/clients/${clientId}/requirements`;
@@ -48,12 +77,20 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
         <>
           <Details
             items={[
+              ['Priority', current.priority === 'EP0' ? 'EP0: never miss' : 'EP1: can be moved'],
               ['Service', current.serviceType],
               ['How often', current.serviceFrequency],
               ['Preferences', current.preferences],
               ['Care requirements', current.careNotes],
               ['Required credentials', names(current.requiredCredentialTypeIds, typeOptions)],
               ['Required skills', current.requiredSkills.join(', ')],
+              ['Caregiver gender', genderText(current)],
+              [
+                'Home',
+                [current.hasPets ? 'Has pets' : null, current.smokingHome ? 'Someone smokes' : null]
+                  .filter(Boolean)
+                  .join(', ') || null,
+              ],
               [
                 'Do not assign',
                 canSeeCaregivers
@@ -78,8 +115,19 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                     requiredCredentialTypeIds: current.requiredCredentialTypeIds,
                     requiredSkills: current.requiredSkills.join(', '),
                     excludedCaregiverIds: current.excludedCaregiverIds,
+                    priority: current.priority,
+                    hasPets: current.hasPets,
+                    smokingHome: current.smokingHome,
+                    genderPreference: current.genderPreference ?? '',
+                    genderStrict: current.genderStrict,
                   }}
                   fields={[
+                    {
+                      name: 'priority',
+                      label: 'Priority',
+                      type: 'select',
+                      options: PRIORITY_OPTIONS,
+                    },
                     { name: 'serviceType', label: 'Service' },
                     {
                       name: 'serviceFrequency',
@@ -102,8 +150,22 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                     {
                       name: 'requiredSkills',
                       label: 'Required skills',
-                      hint: 'Separate with commas',
+                      hint: 'Separate with commas. Only caregivers with every one of these can be assigned',
                     },
+                    {
+                      name: 'genderPreference',
+                      label: 'Caregiver gender',
+                      type: 'select',
+                      options: GENDER_OPTIONS,
+                    },
+                    {
+                      name: 'genderStrict',
+                      label: 'Only this gender',
+                      type: 'checkbox',
+                      hint: 'Tick if the client won’t accept anyone else. Otherwise it’s a preference',
+                    },
+                    { name: 'hasPets', label: 'There are pets in the home', type: 'checkbox' },
+                    { name: 'smokingHome', label: 'Someone smokes in the home', type: 'checkbox' },
                     {
                       name: 'excludedCaregiverIds',
                       label: 'Do not assign',
@@ -122,6 +184,11 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                       requiredCredentialTypeIds: values.requiredCredentialTypeIds,
                       requiredSkills: toList(values.requiredSkills),
                       excludedCaregiverIds: values.excludedCaregiverIds,
+                      priority: values.priority,
+                      hasPets: values.hasPets,
+                      smokingHome: values.smokingHome,
+                      genderPreference: values.genderPreference || null,
+                      genderStrict: values.genderStrict,
                       version: current.version,
                     },
                   })}

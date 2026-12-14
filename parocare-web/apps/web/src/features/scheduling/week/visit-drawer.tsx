@@ -5,7 +5,9 @@ import { Button, Details, Drawer, StatusBadge } from '@parocare/ui';
 import Link from 'next/link';
 import { z } from 'zod';
 
-import { useRecord } from '../../records/api';
+import { toast } from 'sonner';
+
+import { useRecord, useWrite } from '../../records/api';
 import { dayLabel, hoursText, timeRange } from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { required } from '../../records/values';
@@ -64,6 +66,44 @@ type VisitDrawerProps = {
   onDuplicate: (visit: Visit) => void;
   onOpenShift: (visit: Visit) => void;
 };
+
+/**
+ * Long drives are billed to the client only when the office told them first. This records that.
+ */
+function ExtraTravel({ visit }: { visit: Visit }) {
+  const write = useWrite();
+  const agreed = visit.extraTravelAgreed;
+  return (
+    <Can need={Permission.scheduling.visits.update}>
+      <div className="flex flex-col gap-1 rounded-md border p-3">
+        <p>
+          {agreed
+            ? 'The client was told about the longer drive. Travel above normal is billed.'
+            : 'If the drive here is longer than normal, tell the client first. Only then is the extra billed.'}
+        </p>
+        <div>
+          <Button
+            variant="outline"
+            size="small"
+            loading={write.isPending}
+            onClick={() =>
+              void write
+                .mutateAsync({
+                  method: 'POST',
+                  path: `/schedule/visits/${visit.id}/extra-travel`,
+                  body: { agreed: !agreed, version: visit.version },
+                })
+                .then(() => toast.success(agreed ? 'Extra travel won’t be billed' : 'Saved'))
+                .catch((error: Error) => toast.error(error.message))
+            }
+          >
+            {agreed ? 'Undo: client wasn’t told' : 'Client was told about extra travel'}
+          </Button>
+        </div>
+      </div>
+    </Can>
+  );
+}
 
 export function VisitDrawer({
   visit,
@@ -124,6 +164,8 @@ export function VisitDrawer({
           ['Service', visit.service],
           ['Instructions', visit.instructions],
           ['Series', visit.seriesId ? 'Part of a weekly series' : 'Single visit'],
+          ['Priority', visit.priority === 'EP0' ? 'EP0: never miss' : 'EP1: can be moved'],
+          ...(visit.moveNote ? ([['Moved', visit.moveNote]] as Array<[string, string]>) : []),
           ...(visit.overrideReason
             ? ([['Override', visit.overrideReason]] as Array<[string, string]>)
             : []),
@@ -132,6 +174,7 @@ export function VisitDrawer({
             : []),
         ]}
       />
+      {visit.status !== 'cancelled' ? <ExtraTravel visit={visit} /> : null}
       {canClock && (visit.status === 'in_progress' || visit.status === 'completed') ? (
         <Worked visit={visit} />
       ) : null}

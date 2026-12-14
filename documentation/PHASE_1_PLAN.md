@@ -36,6 +36,10 @@ A review against the 3 November founder requirements found work missing outside 
 
 Role editing (§3.1) is not part of Phase 1 (reconfirmed 13 Dec 2026). Open product questions were answered on 13 Dec 2026; see [DECISIONS.md](./DECISIONS.md). Caregivers are now told when the office corrects their visit times.
 
+### Matching, areas and priority (2026-12-15)
+
+Founder items A1–A4, implemented with automated tests and open as upstream PR #6: matching attributes (pets, smoking, gender preference), areas with drive times, paid travel between same-day visits and billed extra travel when the client was told, a missing skill now blocks, and EP0/EP1 priority with EP1 moves after the family agrees. Details in [HANDOVER.md](./HANDOVER.md) and [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority). Pending: founder confirmation on skill licences.
+
 ### Deployment (2026-12-13)
 
 [`deploy/`](../deploy/README.md) runs the whole product on one Oracle Cloud VPS with Docker Compose and Caddy (automatic HTTPS; `sslip.io` names until a domain is chosen), runs migrations on API start, and includes backup and restore-check scripts. The full stack was built and smoke-tested locally, including a backup and restore check. It has not yet been deployed to the VPS.

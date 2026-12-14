@@ -28,6 +28,7 @@ export const timesheetLinesTable = pgTable('timesheet_lines', {
   scheduledMinutes: integer('scheduled_minutes').notNull(),
   actualMinutes: integer('actual_minutes').notNull(),
   payableMinutes: integer('payable_minutes').notNull(),
+  travelMinutes: integer('travel_minutes').notNull().default(0),
   payRateCents: integer('pay_rate_cents'),
   payCents: bigint('pay_cents', { mode: 'number' }),
   ...auditColumns(),

@@ -9,6 +9,7 @@ import {
   affectedVisits,
   calendarDate,
   childParams,
+  idList,
   idParams,
   optionalText,
   requiredText,
@@ -20,7 +21,12 @@ import {
 import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, pageQueryShape, successSchema } from '../../../shared/http/schemas.js';
 import type { CaregiverService } from '../application/caregiver-service.js';
-import { CAREGIVER_STATUSES, ENGAGEMENT_TYPES, TIME_OFF_STATUSES } from '../domain/caregiver.js';
+import {
+  CAREGIVER_GENDERS,
+  CAREGIVER_STATUSES,
+  ENGAGEMENT_TYPES,
+  TIME_OFF_STATUSES,
+} from '../domain/caregiver.js';
 
 const status = z.enum(CAREGIVER_STATUSES);
 const engagementType = z.enum(ENGAGEMENT_TYPES);
@@ -41,6 +47,10 @@ const profileBody = {
     .nullable(),
   serviceAreas: textList.default([]),
   workPreferences: optionalText(2000).default(null),
+  gender: z.enum(CAREGIVER_GENDERS).nullable().default(null),
+  petAllergy: z.boolean().default(false),
+  smokeFreeOnly: z.boolean().default(false),
+  areaIds: idList.default([]),
 };
 const engagementBody = {
   type: engagementType,
@@ -74,6 +84,10 @@ const caregiver = z.object({
   preferredWeeklyMinutes: z.number().int().nullable(),
   serviceAreas: z.array(z.string()),
   workPreferences: z.string().nullable(),
+  gender: z.enum(CAREGIVER_GENDERS).nullable(),
+  petAllergy: z.boolean(),
+  smokeFreeOnly: z.boolean(),
+  areaIds: z.array(z.string()),
 });
 const summary = caregiver.extend({
   engagement: engagementType.nullable(),
@@ -409,10 +423,10 @@ export function registerCaregiverRoutes(app: FastifyInstance, caregivers: Caregi
             reason: optionalText(500).optional(),
             version,
           })
-          .refine(
-            (value) => value.decision !== 'declined' || Boolean(value.reason?.trim()),
-            { path: ['reason'], message: 'Enter a reason for declining' },
-          ),
+          .refine((value) => value.decision !== 'declined' || Boolean(value.reason?.trim()), {
+            path: ['reason'],
+            message: 'Enter a reason for declining',
+          }),
         response: one(timeOff),
       },
     },

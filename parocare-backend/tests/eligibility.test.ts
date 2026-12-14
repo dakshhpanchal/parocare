@@ -19,20 +19,46 @@ type Overrides = {
   agencyCredentials?: EligibilityInput['agencyCredentials'];
 };
 
+// West and East are 30 minutes apart; inside one area is the normal 15; North is unknown.
+const travel: EligibilityInput['travel'] = {
+  normalMinutes: 15,
+  between(from, to) {
+    if (!from || !to || from === 'north' || to === 'north') {
+      return null;
+    }
+    return from === to ? 15 : 30;
+  },
+};
+const at = (startMinute: number, endMinute: number, areaId: string | null = 'west') => ({
+  date: monday,
+  startMinute,
+  endMinute,
+  areaId,
+});
+
 function check(overrides: Overrides = {}) {
   return checkEligibility({
-    visit: { date: monday, startMinute: 600, endMinute: 720, ...overrides.visit },
+    visit: { date: monday, startMinute: 600, endMinute: 720, areaId: 'west', ...overrides.visit },
     client: {
       requiredCredentials: [firstAid],
       requiredSkills: [],
       excludedCaregiverIds: [],
+      hasPets: false,
+      smokingHome: false,
+      genderPreference: null,
+      genderStrict: false,
       ...overrides.client,
     },
+    travel,
     agencyCredentials: overrides.agencyCredentials ?? [],
     caregiver: {
       id: 'carer',
       active: true,
       skills: [],
+      gender: 'female',
+      petAllergy: false,
+      smokeFreeOnly: false,
+      areaIds: [],
       engagements: [{ startsOn: '2026-01-01', endsOn: null }],
       credentials: [{ typeId: 'first-aid', issuedOn: null, expiresOn: '2027-01-01' }],
       weekly: [1, 2].map(nineToFive),
@@ -65,13 +91,13 @@ const cases: Array<[string, Overrides, 'eligible' | 'warning' | 'blocked', Findi
   ],
   [
     'an overlapping visit',
-    { caregiver: { otherVisits: [{ date: monday, startMinute: 660, endMinute: 780 }] } },
+    { caregiver: { otherVisits: [at(660, 780)] } },
     'blocked',
-    ['doubleBooked', 'travelUnknown'],
+    ['doubleBooked'],
   ],
   [
     'a visit that starts as another ends',
-    { caregiver: { otherVisits: [{ date: monday, startMinute: 720, endMinute: 780 }] } },
+    { caregiver: { otherVisits: [at(720, 780, 'north')] } },
     'warning',
     ['travelUnknown'],
   ],
@@ -134,7 +160,86 @@ const cases: Array<[string, Overrides, 'eligible' | 'warning' | 'blocked', Findi
     'blocked',
     ['credentialMissing'],
   ],
-  ['a missing skill', { client: { requiredSkills: ['Lifting'] } }, 'warning', ['skillMissing']],
+  ['a missing skill', { client: { requiredSkills: ['Lifting'] } }, 'blocked', ['skillMissing']],
+  [
+    'a gender the client prefers',
+    { client: { genderPreference: 'male' } },
+    'warning',
+    ['genderMismatch'],
+  ],
+  [
+    'a gender the client insists on',
+    { client: { genderPreference: 'male', genderStrict: true } },
+    'blocked',
+    ['genderMismatch'],
+  ],
+  [
+    'an unrecorded gender when the client insists',
+    { client: { genderPreference: 'female', genderStrict: true }, caregiver: { gender: null } },
+    'blocked',
+    ['genderMismatch'],
+  ],
+  [
+    'the gender the client insists on',
+    { client: { genderPreference: 'female', genderStrict: true } },
+    'eligible',
+    [],
+  ],
+  [
+    'pets and an allergy',
+    { client: { hasPets: true }, caregiver: { petAllergy: true } },
+    'warning',
+    ['petAllergy'],
+  ],
+  ['pets without an allergy', { client: { hasPets: true } }, 'eligible', []],
+  [
+    'a smoking home for someone who wants smoke-free',
+    { client: { smokingHome: true }, caregiver: { smokeFreeOnly: true } },
+    'warning',
+    ['smokingHome'],
+  ],
+  [
+    'a visit outside the caregiver’s areas',
+    { caregiver: { areaIds: ['east'] } },
+    'warning',
+    ['outsideArea'],
+  ],
+  [
+    'a visit inside the caregiver’s areas',
+    { caregiver: { areaIds: ['east', 'west'] } },
+    'eligible',
+    [],
+  ],
+  [
+    'enough time to travel within one area',
+    { caregiver: { otherVisits: [at(480, 585), at(735, 800)] } },
+    'eligible',
+    [],
+  ],
+  [
+    'a long drive from the previous visit',
+    { caregiver: { otherVisits: [at(480, 570, 'east')] } },
+    'warning',
+    ['longTravel'],
+  ],
+  [
+    'too little time to drive from the previous visit',
+    { caregiver: { otherVisits: [at(480, 590, 'east')] } },
+    'warning',
+    ['travelTight', 'longTravel'],
+  ],
+  [
+    'too little time to drive to the next visit',
+    { caregiver: { otherVisits: [at(730, 800, 'east')] } },
+    'warning',
+    ['travelTight'],
+  ],
+  [
+    'a visit on another day',
+    { caregiver: { otherVisits: [{ ...at(700, 800, 'east'), date: '2026-03-03' }] } },
+    'eligible',
+    [],
+  ],
   [
     'a skill written in another case',
     { client: { requiredSkills: ['Lifting'] }, caregiver: { skills: ['lifting'] } },

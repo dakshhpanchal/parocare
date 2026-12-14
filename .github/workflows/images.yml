@@ -29,6 +29,8 @@ env:
 
 jobs:
   build:
+    # Images are published from the main repository only; forks lack BASE_DOMAIN.
+    if: github.repository == 'vedantsinggh/parocare'
     strategy:
       fail-fast: false
       matrix:

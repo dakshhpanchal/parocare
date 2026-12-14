@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { useRecord, useWrite, type Data } from '../../records/api';
-import { dayLabel, hoursText, timeRange } from '../../records/clock-text';
+import { dayLabel, hoursText, timeRange, timeText, toMinutes } from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
 import { blankToNull, optional, required } from '../../records/values';
@@ -89,6 +89,16 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
         </span>
       </div>
       {person.reasons.length > 0 ? <p>{person.reasons.join(' · ')}</p> : null}
+      <p className="text-muted-foreground">
+        {person.areas.length > 0 ? `Areas: ${person.areas.join(', ')}` : 'No main area set'}
+        {person.travelMinutes === null
+          ? ' · Drive time unknown'
+          : ` · About ${person.travelMinutes} min drive ${
+              person.travelFrom === 'previousVisit'
+                ? 'from their previous visit'
+                : 'from their area'
+            }`}
+      </p>
       {person.concerns.length > 0 ? (
         <ul className="text-muted-foreground">
           {person.concerns.map((concern) => (
@@ -259,6 +269,58 @@ function Offers({ visitId }: { visitId: string }) {
   );
 }
 
+const moveSchema = z.object({
+  date: z.iso.date('Choose a date'),
+  start: z.string().regex(/^\d{2}:\d{2}$/, 'Choose a start time'),
+  end: z.string().regex(/^\d{2}:\d{2}$/, 'Choose an end time'),
+  familyAgreement: required('what the family agreed', 400),
+});
+
+/** EP1 visits only: moved to another day once the family has agreed. */
+function MoveVisit({ visit }: { visit: Result['visit'] }) {
+  return (
+    <Can need={Permission.scheduling.visits.update}>
+      <div>
+        <FormDialog
+          title="Move to another day"
+          description={`${visit.clientName} is EP1, so this visit can move if the family agrees. Nobody will be assigned; find cover for the new time afterwards if needed.`}
+          trigger={<Button variant="outline">Move to another day</Button>}
+          schema={moveSchema}
+          initial={{
+            date: visit.date,
+            start: timeText(visit.startMinute),
+            end: timeText(visit.endMinute),
+            familyAgreement: '',
+          }}
+          fields={[
+            { name: 'date', label: 'New date', type: 'date' },
+            { name: 'start', label: 'Start', type: 'time' },
+            { name: 'end', label: 'End', type: 'time' },
+            {
+              name: 'familyAgreement',
+              label: 'What the family agreed',
+              type: 'textarea',
+              hint: 'Who you spoke to and what they agreed. For example: Spoke to his daughter Amy, Tuesday works',
+            },
+          ]}
+          write={(values) => ({
+            method: 'POST',
+            path: `/coverage/visits/${visit.id}/move`,
+            body: {
+              date: values.date,
+              ...toMinutes(values.start, values.end),
+              familyAgreement: values.familyAgreement,
+              version: visit.version,
+            },
+          })}
+          done="Visit moved"
+          submit="Move visit"
+        />
+      </div>
+    </Can>
+  );
+}
+
 function Cover({ id }: { id: string }) {
   const result = useRecord<Result>(`/coverage/visits/${id}/suggestions`);
   const canOffers = useCan(Permission.coverage.offers.read);
@@ -276,12 +338,22 @@ function Cover({ id }: { id: string }) {
             />
             <Details
               items={[
+                [
+                  'Priority',
+                  visit.priority === 'EP0'
+                    ? 'EP0: never miss. Cover it, it can’t be moved'
+                    : 'EP1: can move to another day if the family agrees',
+                ],
                 ['Location', visit.address],
                 ['Service', visit.service],
                 ['Caregiver', visit.caregiverName ?? 'Open'],
                 ['Problems', visit.problems.map((problem) => problem.message).join('. ')],
+                ['Moved', visit.moveNote],
               ]}
             />
+            {visit.priority === 'EP1' && !visit.caregiverId && visit.status !== 'cancelled' ? (
+              <MoveVisit visit={visit} />
+            ) : null}
             {visit.caregiverId && visit.problems.length > 0 ? (
               <Alert>
                 {visit.caregiverName} is still assigned. Record a call-off or make the visit open

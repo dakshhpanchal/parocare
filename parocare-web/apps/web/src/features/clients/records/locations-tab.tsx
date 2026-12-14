@@ -1,8 +1,9 @@
 'use client';
 
-import { Can, Permission } from '@parocare/permissions';
+import { Can, Permission, useCan } from '@parocare/permissions';
 import { Button, DataTable, EmptyState } from '@parocare/ui';
 
+import { areaName, areaOptions, useAreas } from '../../agency/areas/model';
 import { useRecord } from '../../records/api';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
@@ -23,6 +24,8 @@ function address(location: Location): string {
 export function LocationsTab({ clientId }: { clientId: string }) {
   const path = `/clients/${clientId}/locations`;
   const locations = useRecord<Location[]>(path);
+  const areas = useAreas(useCan(Permission.agency.settings.read));
+  const areaChoices = areaOptions(areas.data);
 
   return (
     <>
@@ -32,7 +35,7 @@ export function LocationsTab({ clientId }: { clientId: string }) {
             title="Add location"
             trigger={<Button variant="outline">Add location</Button>}
             schema={locationSchema}
-            fields={locationFields}
+            fields={locationFields(areaChoices)}
             initial={locationValues()}
             write={(values) => ({ method: 'POST', path, body: locationBody(values) })}
             done="Location added"
@@ -54,6 +57,10 @@ export function LocationsTab({ clientId }: { clientId: string }) {
                   cell: (location) => `${location.label}${location.isPrimary ? ' (primary)' : ''}`,
                 },
                 { header: 'Address', cell: address },
+                {
+                  header: 'Area',
+                  cell: (location) => areaName(areas.data, location.areaId) ?? '—',
+                },
                 { header: 'Access', cell: (location) => location.accessNotes ?? '—' },
                 {
                   header: 'Actions',
@@ -71,7 +78,7 @@ export function LocationsTab({ clientId }: { clientId: string }) {
                           </Button>
                         }
                         schema={locationSchema}
-                        fields={locationFields}
+                        fields={locationFields(areaChoices)}
                         initial={locationValues(location)}
                         write={(values) => ({
                           method: 'PATCH',

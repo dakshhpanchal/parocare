@@ -48,6 +48,7 @@ export function createCaregiversModule(deps: {
   staff: () => StaffDirectory;
   invite: InviteCaregiver;
   notifier: Notifier;
+  areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>;
 }) {
   const { database } = deps;
   const stores = {
@@ -88,6 +89,10 @@ export function createCaregiversModule(deps: {
           userId: person.userId,
           active: person.status === 'active',
           skills: person.skills,
+          gender: person.gender,
+          petAllergy: person.petAllergy,
+          smokeFreeOnly: person.smokeFreeOnly,
+          areaIds: person.areaIds,
           preferredWeeklyMinutes: person.preferredWeeklyMinutes,
           engagements: engagements.get(person.id) ?? [],
           credentials: (credentials.get(person.id) ?? []).map((item) => ({
@@ -135,6 +140,7 @@ export function createCaregiversModule(deps: {
       deps.staff,
       deps.invite,
       deps.notifier,
+      deps.areas,
     ),
     lookup,
   };

@@ -4486,6 +4486,11 @@
                         "timesheetAnchor": {
                           "type": "string"
                         },
+                        "normalTravelMinutes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -4500,6 +4505,7 @@
                         "visitToleranceMinutes",
                         "timesheetPeriod",
                         "timesheetAnchor",
+                        "normalTravelMinutes",
                         "version"
                       ],
                       "additionalProperties": false
@@ -4588,6 +4594,12 @@
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
+                  "normalTravelMinutes": {
+                    "default": 15,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 0,
@@ -4659,6 +4671,11 @@
                         "timesheetAnchor": {
                           "type": "string"
                         },
+                        "normalTravelMinutes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -4673,6 +4690,7 @@
                         "visitToleranceMinutes",
                         "timesheetPeriod",
                         "timesheetAnchor",
+                        "normalTravelMinutes",
                         "version"
                       ],
                       "additionalProperties": false
@@ -6755,6 +6773,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "travelMinutes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "payRateCents": {
                                 "nullable": true,
                                 "type": "integer",
@@ -6779,6 +6802,7 @@
                               "pending",
                               "employeePayableMinutes",
                               "contractorPayableMinutes",
+                              "travelMinutes",
                               "payRateCents",
                               "payCents"
                             ],
@@ -8160,6 +8184,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "travelMinutes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "rateCents": {
                                 "nullable": true,
                                 "type": "integer",
@@ -8182,6 +8211,7 @@
                               "date",
                               "actualMinutes",
                               "billedMinutes",
+                              "travelMinutes",
                               "rateCents",
                               "amountCents",
                               "live"
@@ -10044,6 +10074,544 @@
         }
       }
     },
+    "/api/v1/agency/areas": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "areas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "version",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "travel": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "firstAreaId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "secondAreaId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "minutes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "version",
+                              "firstAreaId",
+                              "secondAreaId",
+                              "minutes"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "areas",
+                        "travel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency/areas/{id}": {
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency/travel": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fromAreaId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "toAreaId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "minutes": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "fromAreaId",
+                  "toAreaId",
+                  "minutes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "firstAreaId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "secondAreaId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "minutes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "firstAreaId",
+                        "secondAreaId",
+                        "minutes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clients": {
       "get": {
         "parameters": [
@@ -11674,6 +12242,10 @@
                           },
                           "isPrimary": {
                             "type": "boolean"
+                          },
+                          "areaId": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -11686,7 +12258,8 @@
                           "province",
                           "postalCode",
                           "accessNotes",
-                          "isPrimary"
+                          "isPrimary",
+                          "areaId"
                         ],
                         "additionalProperties": false
                       }
@@ -11774,6 +12347,13 @@
                   },
                   "isPrimary": {
                     "type": "boolean"
+                  },
+                  "areaId": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -11855,6 +12435,10 @@
                         },
                         "isPrimary": {
                           "type": "boolean"
+                        },
+                        "areaId": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -11867,7 +12451,8 @@
                         "province",
                         "postalCode",
                         "accessNotes",
-                        "isPrimary"
+                        "isPrimary",
+                        "areaId"
                       ],
                       "additionalProperties": false
                     },
@@ -11956,6 +12541,13 @@
                   },
                   "isPrimary": {
                     "type": "boolean"
+                  },
+                  "areaId": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "version": {
                     "type": "integer",
@@ -12054,6 +12646,10 @@
                         },
                         "isPrimary": {
                           "type": "boolean"
+                        },
+                        "areaId": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -12066,7 +12662,8 @@
                         "province",
                         "postalCode",
                         "accessNotes",
-                        "isPrimary"
+                        "isPrimary",
+                        "areaId"
                       ],
                       "additionalProperties": false
                     },
@@ -12176,6 +12773,30 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "EP0",
+                            "EP1"
+                          ]
+                        },
+                        "hasPets": {
+                          "type": "boolean"
+                        },
+                        "smokingHome": {
+                          "type": "boolean"
+                        },
+                        "genderPreference": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male"
+                          ]
+                        },
+                        "genderStrict": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -12186,7 +12807,12 @@
                         "careNotes",
                         "requiredCredentialTypeIds",
                         "requiredSkills",
-                        "excludedCaregiverIds"
+                        "excludedCaregiverIds",
+                        "priority",
+                        "hasPets",
+                        "smokingHome",
+                        "genderPreference",
+                        "genderStrict"
                       ],
                       "additionalProperties": false
                     },
@@ -12287,6 +12913,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
+                  "priority": {
+                    "default": "EP1",
+                    "type": "string",
+                    "enum": [
+                      "EP0",
+                      "EP1"
+                    ]
+                  },
+                  "hasPets": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "smokingHome": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "genderPreference": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "female",
+                      "male"
+                    ]
+                  },
+                  "genderStrict": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 0,
@@ -12373,6 +13028,30 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "EP0",
+                            "EP1"
+                          ]
+                        },
+                        "hasPets": {
+                          "type": "boolean"
+                        },
+                        "smokingHome": {
+                          "type": "boolean"
+                        },
+                        "genderPreference": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male"
+                          ]
+                        },
+                        "genderStrict": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -12383,7 +13062,12 @@
                         "careNotes",
                         "requiredCredentialTypeIds",
                         "requiredSkills",
-                        "excludedCaregiverIds"
+                        "excludedCaregiverIds",
+                        "priority",
+                        "hasPets",
+                        "smokingHome",
+                        "genderPreference",
+                        "genderStrict"
                       ],
                       "additionalProperties": false
                     },
@@ -12945,6 +13629,27 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "gender": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "female",
+                              "male",
+                              "other"
+                            ]
+                          },
+                          "petAllergy": {
+                            "type": "boolean"
+                          },
+                          "smokeFreeOnly": {
+                            "type": "boolean"
+                          },
+                          "areaIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "engagement": {
                             "nullable": true,
                             "type": "string",
@@ -12993,6 +13698,10 @@
                           "preferredWeeklyMinutes",
                           "serviceAreas",
                           "workPreferences",
+                          "gender",
+                          "petAllergy",
+                          "smokeFreeOnly",
+                          "areaIds",
                           "engagement",
                           "credentials"
                         ],
@@ -13128,6 +13837,34 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2000
+                  },
+                  "gender": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "female",
+                      "male",
+                      "other"
+                    ]
+                  },
+                  "petAllergy": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "smokeFreeOnly": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "areaIds": {
+                    "default": [],
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
                   }
                 },
                 "required": [
@@ -13215,6 +13952,27 @@
                         "workPreferences": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "gender": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male",
+                            "other"
+                          ]
+                        },
+                        "petAllergy": {
+                          "type": "boolean"
+                        },
+                        "smokeFreeOnly": {
+                          "type": "boolean"
+                        },
+                        "areaIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -13228,7 +13986,11 @@
                         "skills",
                         "preferredWeeklyMinutes",
                         "serviceAreas",
-                        "workPreferences"
+                        "workPreferences",
+                        "gender",
+                        "petAllergy",
+                        "smokeFreeOnly",
+                        "areaIds"
                       ],
                       "additionalProperties": false
                     },
@@ -13355,6 +14117,27 @@
                         "workPreferences": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "gender": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male",
+                            "other"
+                          ]
+                        },
+                        "petAllergy": {
+                          "type": "boolean"
+                        },
+                        "smokeFreeOnly": {
+                          "type": "boolean"
+                        },
+                        "areaIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -13368,7 +14151,11 @@
                         "skills",
                         "preferredWeeklyMinutes",
                         "serviceAreas",
-                        "workPreferences"
+                        "workPreferences",
+                        "gender",
+                        "petAllergy",
+                        "smokeFreeOnly",
+                        "areaIds"
                       ],
                       "additionalProperties": false
                     },
@@ -13475,6 +14262,34 @@
                     "minLength": 1,
                     "maxLength": 2000
                   },
+                  "gender": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "female",
+                      "male",
+                      "other"
+                    ]
+                  },
+                  "petAllergy": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "smokeFreeOnly": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "areaIds": {
+                    "default": [],
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 0,
@@ -13580,6 +14395,27 @@
                         "workPreferences": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "gender": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male",
+                            "other"
+                          ]
+                        },
+                        "petAllergy": {
+                          "type": "boolean"
+                        },
+                        "smokeFreeOnly": {
+                          "type": "boolean"
+                        },
+                        "areaIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -13593,7 +14429,11 @@
                         "skills",
                         "preferredWeeklyMinutes",
                         "serviceAreas",
-                        "workPreferences"
+                        "workPreferences",
+                        "gender",
+                        "petAllergy",
+                        "smokeFreeOnly",
+                        "areaIds"
                       ],
                       "additionalProperties": false
                     },
@@ -13749,6 +14589,27 @@
                         "workPreferences": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "gender": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male",
+                            "other"
+                          ]
+                        },
+                        "petAllergy": {
+                          "type": "boolean"
+                        },
+                        "smokeFreeOnly": {
+                          "type": "boolean"
+                        },
+                        "areaIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -13762,7 +14623,11 @@
                         "skills",
                         "preferredWeeklyMinutes",
                         "serviceAreas",
-                        "workPreferences"
+                        "workPreferences",
+                        "gender",
+                        "petAllergy",
+                        "smokeFreeOnly",
+                        "areaIds"
                       ],
                       "additionalProperties": false
                     },
@@ -13889,6 +14754,27 @@
                         "workPreferences": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "gender": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "female",
+                            "male",
+                            "other"
+                          ]
+                        },
+                        "petAllergy": {
+                          "type": "boolean"
+                        },
+                        "smokeFreeOnly": {
+                          "type": "boolean"
+                        },
+                        "areaIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -13902,7 +14788,11 @@
                         "skills",
                         "preferredWeeklyMinutes",
                         "serviceAreas",
-                        "workPreferences"
+                        "workPreferences",
+                        "gender",
+                        "petAllergy",
+                        "smokeFreeOnly",
+                        "areaIds"
                       ],
                       "additionalProperties": false
                     },
@@ -16179,6 +17069,20 @@
                                 "nullable": true,
                                 "type": "string"
                               },
+                              "priority": {
+                                "type": "string",
+                                "enum": [
+                                  "EP0",
+                                  "EP1"
+                                ]
+                              },
+                              "extraTravelAgreed": {
+                                "type": "boolean"
+                              },
+                              "moveNote": {
+                                "nullable": true,
+                                "type": "string"
+                              },
                               "problems": {
                                 "type": "array",
                                 "items": {
@@ -16221,6 +17125,9 @@
                               "published",
                               "escalated",
                               "cancelReason",
+                              "priority",
+                              "extraTravelAgreed",
+                              "moveNote",
                               "problems"
                             ],
                             "additionalProperties": false
@@ -16502,6 +17409,20 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "priority": {
+                            "type": "string",
+                            "enum": [
+                              "EP0",
+                              "EP1"
+                            ]
+                          },
+                          "extraTravelAgreed": {
+                            "type": "boolean"
+                          },
+                          "moveNote": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "problems": {
                             "type": "array",
                             "items": {
@@ -16544,6 +17465,9 @@
                           "published",
                           "escalated",
                           "cancelReason",
+                          "priority",
+                          "extraTravelAgreed",
+                          "moveNote",
                           "problems"
                         ],
                         "additionalProperties": false
@@ -16629,6 +17553,13 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "clientId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "locationId": {
+                    "default": null,
+                    "nullable": true,
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -16961,6 +17892,20 @@
                           "nullable": true,
                           "type": "string"
                         },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "EP0",
+                            "EP1"
+                          ]
+                        },
+                        "extraTravelAgreed": {
+                          "type": "boolean"
+                        },
+                        "moveNote": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "problems": {
                           "type": "array",
                           "items": {
@@ -17003,6 +17948,9 @@
                         "published",
                         "escalated",
                         "cancelReason",
+                        "priority",
+                        "extraTravelAgreed",
+                        "moveNote",
                         "problems"
                       ],
                       "additionalProperties": false
@@ -17345,6 +18293,20 @@
                           "nullable": true,
                           "type": "string"
                         },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "EP0",
+                            "EP1"
+                          ]
+                        },
+                        "extraTravelAgreed": {
+                          "type": "boolean"
+                        },
+                        "moveNote": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "problems": {
                           "type": "array",
                           "items": {
@@ -17387,6 +18349,9 @@
                         "published",
                         "escalated",
                         "cancelReason",
+                        "priority",
+                        "extraTravelAgreed",
+                        "moveNote",
                         "problems"
                       ],
                       "additionalProperties": false
@@ -17636,6 +18601,20 @@
                               "nullable": true,
                               "type": "string"
                             },
+                            "priority": {
+                              "type": "string",
+                              "enum": [
+                                "EP0",
+                                "EP1"
+                              ]
+                            },
+                            "extraTravelAgreed": {
+                              "type": "boolean"
+                            },
+                            "moveNote": {
+                              "nullable": true,
+                              "type": "string"
+                            },
                             "problems": {
                               "type": "array",
                               "items": {
@@ -17678,6 +18657,9 @@
                             "published",
                             "escalated",
                             "cancelReason",
+                            "priority",
+                            "extraTravelAgreed",
+                            "moveNote",
                             "problems"
                           ],
                           "additionalProperties": false
@@ -17711,6 +18693,256 @@
                         "visit",
                         "changed",
                         "leftOpen"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/schedule/visits/{id}/extra-travel": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agreed": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "agreed",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "clientId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "clientName": {
+                          "type": "string"
+                        },
+                        "locationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "locationLabel": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "seriesId": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        },
+                        "startMinute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "endMinute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "service": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "in_progress",
+                            "completed",
+                            "cancelled"
+                          ]
+                        },
+                        "caregiverId": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "caregiverName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "assignedAs": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "employee",
+                            "contractor"
+                          ]
+                        },
+                        "overrideReason": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "escalated": {
+                          "type": "boolean"
+                        },
+                        "cancelReason": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "EP0",
+                            "EP1"
+                          ]
+                        },
+                        "extraTravelAgreed": {
+                          "type": "boolean"
+                        },
+                        "moveNote": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "clientId",
+                        "clientName",
+                        "locationId",
+                        "locationLabel",
+                        "address",
+                        "seriesId",
+                        "date",
+                        "startMinute",
+                        "endMinute",
+                        "service",
+                        "instructions",
+                        "status",
+                        "caregiverId",
+                        "caregiverName",
+                        "assignedAs",
+                        "overrideReason",
+                        "published",
+                        "escalated",
+                        "cancelReason",
+                        "priority",
+                        "extraTravelAgreed",
+                        "moveNote",
+                        "problems"
                       ],
                       "additionalProperties": false
                     },
@@ -18287,6 +19519,20 @@
                                 "nullable": true,
                                 "type": "string"
                               },
+                              "priority": {
+                                "type": "string",
+                                "enum": [
+                                  "EP0",
+                                  "EP1"
+                                ]
+                              },
+                              "extraTravelAgreed": {
+                                "type": "boolean"
+                              },
+                              "moveNote": {
+                                "nullable": true,
+                                "type": "string"
+                              },
                               "problems": {
                                 "type": "array",
                                 "items": {
@@ -18329,9 +19575,19 @@
                               "published",
                               "escalated",
                               "cancelReason",
+                              "priority",
+                              "extraTravelAgreed",
+                              "moveNote",
                               "problems"
                             ],
                             "additionalProperties": false
+                          },
+                          "priority": {
+                            "type": "string",
+                            "enum": [
+                              "EP0",
+                              "EP1"
+                            ]
                           },
                           "reason": {
                             "type": "string"
@@ -18359,6 +19615,7 @@
                         },
                         "required": [
                           "visit",
+                          "priority",
                           "reason",
                           "status",
                           "pendingOffers",
@@ -18463,6 +19720,276 @@
                     "data": {
                       "type": "object",
                       "properties": {},
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/coverage/visits/{id}/move": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "startMinute": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1439
+                  },
+                  "endMinute": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2880
+                  },
+                  "familyAgreement": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "date",
+                  "startMinute",
+                  "endMinute",
+                  "familyAgreement",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "clientId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "clientName": {
+                          "type": "string"
+                        },
+                        "locationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "locationLabel": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "seriesId": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        },
+                        "startMinute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "endMinute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "service": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "in_progress",
+                            "completed",
+                            "cancelled"
+                          ]
+                        },
+                        "caregiverId": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "caregiverName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "assignedAs": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "employee",
+                            "contractor"
+                          ]
+                        },
+                        "overrideReason": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "escalated": {
+                          "type": "boolean"
+                        },
+                        "cancelReason": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "EP0",
+                            "EP1"
+                          ]
+                        },
+                        "extraTravelAgreed": {
+                          "type": "boolean"
+                        },
+                        "moveNote": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "clientId",
+                        "clientName",
+                        "locationId",
+                        "locationLabel",
+                        "address",
+                        "seriesId",
+                        "date",
+                        "startMinute",
+                        "endMinute",
+                        "service",
+                        "instructions",
+                        "status",
+                        "caregiverId",
+                        "caregiverName",
+                        "assignedAs",
+                        "overrideReason",
+                        "published",
+                        "escalated",
+                        "cancelReason",
+                        "priority",
+                        "extraTravelAgreed",
+                        "moveNote",
+                        "problems"
+                      ],
                       "additionalProperties": false
                     },
                     "message": {
@@ -18629,6 +20156,20 @@
                               "nullable": true,
                               "type": "string"
                             },
+                            "priority": {
+                              "type": "string",
+                              "enum": [
+                                "EP0",
+                                "EP1"
+                              ]
+                            },
+                            "extraTravelAgreed": {
+                              "type": "boolean"
+                            },
+                            "moveNote": {
+                              "nullable": true,
+                              "type": "string"
+                            },
                             "problems": {
                               "type": "array",
                               "items": {
@@ -18671,6 +20212,9 @@
                             "published",
                             "escalated",
                             "cancelReason",
+                            "priority",
+                            "extraTravelAgreed",
+                            "moveNote",
                             "problems"
                           ],
                           "additionalProperties": false
@@ -18785,6 +20329,26 @@
                               },
                               "canSignIn": {
                                 "type": "boolean"
+                              },
+                              "areas": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "travelMinutes": {
+                                "nullable": true,
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "travelFrom": {
+                                "nullable": true,
+                                "type": "string",
+                                "enum": [
+                                  "previousVisit",
+                                  "area"
+                                ]
                               }
                             },
                             "required": [
@@ -18800,7 +20364,10 @@
                               "weeklyMinutesAfter",
                               "preferredWeeklyMinutes",
                               "sameDay",
-                              "canSignIn"
+                              "canSignIn",
+                              "areas",
+                              "travelMinutes",
+                              "travelFrom"
                             ],
                             "additionalProperties": false
                           }
@@ -19446,6 +21013,20 @@
                                 "nullable": true,
                                 "type": "string"
                               },
+                              "priority": {
+                                "type": "string",
+                                "enum": [
+                                  "EP0",
+                                  "EP1"
+                                ]
+                              },
+                              "extraTravelAgreed": {
+                                "type": "boolean"
+                              },
+                              "moveNote": {
+                                "nullable": true,
+                                "type": "string"
+                              },
                               "problems": {
                                 "type": "array",
                                 "items": {
@@ -19488,6 +21069,9 @@
                               "published",
                               "escalated",
                               "cancelReason",
+                              "priority",
+                              "extraTravelAgreed",
+                              "moveNote",
                               "problems"
                             ],
                             "additionalProperties": false
@@ -19741,6 +21325,20 @@
                               "nullable": true,
                               "type": "string"
                             },
+                            "priority": {
+                              "type": "string",
+                              "enum": [
+                                "EP0",
+                                "EP1"
+                              ]
+                            },
+                            "extraTravelAgreed": {
+                              "type": "boolean"
+                            },
+                            "moveNote": {
+                              "nullable": true,
+                              "type": "string"
+                            },
                             "problems": {
                               "type": "array",
                               "items": {
@@ -19783,6 +21381,9 @@
                             "published",
                             "escalated",
                             "cancelReason",
+                            "priority",
+                            "extraTravelAgreed",
+                            "moveNote",
                             "problems"
                           ],
                           "additionalProperties": false
@@ -20190,6 +21791,20 @@
                               "nullable": true,
                               "type": "string"
                             },
+                            "priority": {
+                              "type": "string",
+                              "enum": [
+                                "EP0",
+                                "EP1"
+                              ]
+                            },
+                            "extraTravelAgreed": {
+                              "type": "boolean"
+                            },
+                            "moveNote": {
+                              "nullable": true,
+                              "type": "string"
+                            },
                             "problems": {
                               "type": "array",
                               "items": {
@@ -20232,6 +21847,9 @@
                             "published",
                             "escalated",
                             "cancelReason",
+                            "priority",
+                            "extraTravelAgreed",
+                            "moveNote",
                             "problems"
                           ],
                           "additionalProperties": false

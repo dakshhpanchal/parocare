@@ -38,6 +38,10 @@ export type Visit = RecordMeta &
     /** Offers ran out with nobody found. */
     escalatedAt: Date | null;
     cancelReason: string | null;
+    /** The office told the client about long travel, so the extra is billed. */
+    extraTravelAgreed: boolean;
+    /** What the family agreed when an EP1 visit was moved to another day. */
+    moveNote: string | null;
   };
 
 export type VisitSeries = RecordMeta &

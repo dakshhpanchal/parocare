@@ -59,6 +59,7 @@ const line = z.object({
   date: z.string(),
   actualMinutes: z.number().int().nullable(),
   billedMinutes: z.number().int(),
+  travelMinutes: z.number().int(),
   rateCents: z.number().int().nullable(),
   amountCents: z.number().int().nullable(),
   live: z.boolean(),

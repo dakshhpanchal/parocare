@@ -1,3 +1,5 @@
+import type { TravelLookup } from '../../../shared/application/ports.js';
+import { incomingTravel } from '../../../shared/eligibility/travel.js';
 import { authorize, type Kind, type Records } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import {
@@ -45,6 +47,8 @@ export type Row = {
   /** Kept apart so employee and contractor pay are never added together. */
   employeePayableMinutes: number;
   contractorPayableMinutes: number;
+  /** Estimated travel between visits the same day. Paid; the drive from home is not. */
+  travelMinutes: number;
   payRateCents: number | null;
   payCents: number | null;
 };
@@ -70,6 +74,7 @@ export class TimesheetService {
     private readonly settings: PeriodSettings,
     private readonly records: Records,
     private readonly clock: AgencyClock,
+    private readonly travel: TravelLookup,
   ) {}
 
   async list(actor: ActorContext): Promise<PeriodView[]> {
@@ -193,7 +198,7 @@ export class TimesheetService {
           row.engagement ?? (row.contractorPayableMinutes > 0 ? 'contractor' : 'employee');
         const payable =
           engagement === 'employee' ? row.employeePayableMinutes : row.contractorPayableMinutes;
-        if (payable === 0 && row.engagement === null) {
+        if (payable === 0 && row.travelMinutes === 0 && row.engagement === null) {
           continue;
         }
         await this.lines.store.insert(
@@ -205,8 +210,9 @@ export class TimesheetService {
             scheduledMinutes: row.scheduledMinutes,
             actualMinutes: row.actualMinutes,
             payableMinutes: payable,
+            travelMinutes: row.travelMinutes,
             payRateCents: row.payRateCents,
-            payCents: centsFor(payable, row.payRateCents),
+            payCents: centsFor(payable + row.travelMinutes, row.payRateCents),
           }),
         );
       }
@@ -232,6 +238,9 @@ export class TimesheetService {
   private async rows(tenantId: string, span: Span): Promise<Row[]> {
     const worked = await this.reviews.worked(tenantId, span.startsOn, span.endsOn);
     const rates = await this.rates(tenantId);
+    const counts = (visit: WorkedVisit) =>
+      (visit.state === 'clean' || visit.state === 'reviewed') && (visit.actualMinutes ?? 0) > 0;
+    const legs = incomingTravel(worked.filter(counts), await this.travel(tenantId));
     const rows = new Map<string, Row>();
     for (const visit of worked.filter(
       (item): item is WorkedVisit & { caregiverId: string } => item.caregiverId !== null,
@@ -265,10 +274,12 @@ export class TimesheetService {
         pending: 0,
         employeePayableMinutes: 0,
         contractorPayableMinutes: 0,
+        travelMinutes: 0,
         payRateCents: null,
         payCents: null,
       };
       row.visits += 1;
+      row.travelMinutes += counts(visit) ? (legs.get(visit.visitId) ?? 0) : 0;
       row.scheduledMinutes += visit.scheduledMinutes;
       row.actualMinutes += minutes;
       row.needsReview += visit.state === 'needsReview' ? 1 : 0;
@@ -282,14 +293,13 @@ export class TimesheetService {
       .map((row) => ({
         ...row,
         payCents: centsFor(
-          row.employeePayableMinutes + row.contractorPayableMinutes,
+          row.employeePayableMinutes + row.contractorPayableMinutes + row.travelMinutes,
           row.payRateCents,
         ),
       }))
       .sort(
         (a, b) =>
-          a.name.localeCompare(b.name) ||
-          (a.engagement ?? '').localeCompare(b.engagement ?? ''),
+          a.name.localeCompare(b.name) || (a.engagement ?? '').localeCompare(b.engagement ?? ''),
       );
   }
 
@@ -308,13 +318,13 @@ export class TimesheetService {
         pending: 0,
         employeePayableMinutes: line.engagement === 'employee' ? line.payableMinutes : 0,
         contractorPayableMinutes: line.engagement === 'contractor' ? line.payableMinutes : 0,
+        travelMinutes: line.travelMinutes,
         payRateCents: line.payRateCents,
         payCents: line.payCents,
       }))
       .sort(
         (a, b) =>
-          a.name.localeCompare(b.name) ||
-          (a.engagement ?? '').localeCompare(b.engagement ?? ''),
+          a.name.localeCompare(b.name) || (a.engagement ?? '').localeCompare(b.engagement ?? ''),
       );
   }
 

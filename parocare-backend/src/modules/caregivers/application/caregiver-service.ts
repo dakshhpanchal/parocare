@@ -90,6 +90,7 @@ export class CaregiverService {
     private readonly staff: () => StaffDirectory,
     private readonly invite: InviteCaregiver,
     private readonly notifier: Notifier,
+    private readonly areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>,
   ) {
     const kind = <T extends RecordMeta>(
       store: RecordStore<T>,
@@ -169,7 +170,9 @@ export class CaregiverService {
   }
 
   /** Every caregiver with their current engagement, for import checks and exports. */
-  async all(actor: ActorContext): Promise<(Caregiver & { engagement: Engagement['type'] | null })[]> {
+  async all(
+    actor: ActorContext,
+  ): Promise<(Caregiver & { engagement: Engagement['type'] | null })[]> {
     authorize(actor, P.caregivers.profiles.read);
     const { tenantId } = actor;
     const people = await this.caregiver.store.list(tenantId, { orderBy: 'name' });
@@ -192,13 +195,37 @@ export class CaregiverService {
 
   create(actor: ActorContext, input: CaregiverInput): Promise<Caregiver> {
     authorize(actor, P.caregivers.profiles.create);
-    return this.records.create(this.caregiver, actor, { ...input, userId: null });
+    return this.records.run(async () => {
+      const areaIds = await this.liveAreas(actor.tenantId, input.areaIds, []);
+      return this.records.create(this.caregiver, actor, { ...input, areaIds, userId: null });
+    });
   }
 
   update(actor: ActorContext, id: string, input: CaregiverInput & { version: number }) {
     authorize(actor, P.caregivers.profiles.update);
     const { version, ...patch } = input;
-    return this.records.change(this.caregiver, actor, id, version, patch);
+    return this.records.run(async () => {
+      const current = await this.records.require(this.caregiver, actor.tenantId, id);
+      const areaIds = await this.liveAreas(actor.tenantId, patch.areaIds, current.areaIds);
+      return this.records.change(this.caregiver, actor, id, version, { ...patch, areaIds });
+    });
+  }
+
+  /**
+   * The areas to save. An area removed since it was saved is quietly dropped; any other
+   * unknown area is refused.
+   */
+  private async liveAreas(
+    tenantId: string,
+    ids: readonly string[],
+    saved: readonly string[],
+  ): Promise<string[]> {
+    const wanted = [...new Set(ids)];
+    const live = new Set(await this.areas(tenantId, wanted));
+    if (wanted.some((id) => !live.has(id) && !saved.includes(id))) {
+      throw new ValidationError('One of those areas isn’t in your agency.');
+    }
+    return wanted.filter((id) => live.has(id));
   }
 
   /** Links the account a caregiver signs in with, or unlinks it with null. */
@@ -458,7 +485,11 @@ export class CaregiverService {
   decideTimeOff(
     actor: ActorContext,
     id: string,
-    input: { decision: 'approved' | 'declined'; reason?: string | null | undefined; version: number },
+    input: {
+      decision: 'approved' | 'declined';
+      reason?: string | null | undefined;
+      version: number;
+    },
   ): Promise<TimeOffView> {
     authorize(actor, P.caregivers.timeOff.approve);
     const trimmed = input.reason?.trim() ?? '';
