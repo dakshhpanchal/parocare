@@ -1,9 +1,11 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import type { DatabaseContext } from '../../../database/transaction.js';
 import type {
   Agency,
   AgencyRepository,
+  LoginCode,
+  LoginCodeRepository,
   OneTimeToken,
   OneTimeTokenRepository,
   Operator,
@@ -13,6 +15,7 @@ import type {
 } from '../domain/repositories.js';
 import { agenciesTable as agencies } from '../../../database/agencies.table.js';
 import {
+  loginCodesTable as loginCodes,
   oneTimeTokensTable as tokens,
   operatorsTable as operators,
   sessionsTable as sessions,
@@ -140,5 +143,73 @@ export class DrizzleOperatorRepository implements OperatorRepository {
       .where('id' in by ? eq(operators.id, by.id) : eq(operators.email, by.email))
       .limit(1);
     return rows[0] ?? null;
+  }
+}
+
+export class DrizzleLoginCodeRepository implements LoginCodeRepository {
+  constructor(private readonly database: DatabaseContext) {}
+
+  private readonly columns = {
+    id: loginCodes.id,
+    tenantId: loginCodes.tenantId,
+    userId: loginCodes.userId,
+    codeHash: loginCodes.codeHash,
+    attempts: loginCodes.attempts,
+    expiresAt: loginCodes.expiresAt,
+    usedAt: loginCodes.usedAt,
+  };
+
+  async issue(code: LoginCode & { challengeHash: string; createdAt: Date }): Promise<void> {
+    await this.database
+      .current()
+      .delete(loginCodes)
+      .where(and(eq(loginCodes.userId, code.userId), isNull(loginCodes.usedAt)));
+    await this.database.current().insert(loginCodes).values(code);
+  }
+
+  async findForUpdate(challengeHash: string): Promise<LoginCode | null> {
+    const rows = await this.database
+      .current()
+      .select(this.columns)
+      .from(loginCodes)
+      .where(eq(loginCodes.challengeHash, challengeHash))
+      .for('update');
+    return rows[0] ?? null;
+  }
+
+  async latestFor(userId: string): Promise<LoginCode | null> {
+    const rows = await this.database
+      .current()
+      .select(this.columns)
+      .from(loginCodes)
+      .where(and(eq(loginCodes.userId, userId), isNull(loginCodes.usedAt)))
+      .orderBy(desc(loginCodes.createdAt))
+      .limit(1)
+      .for('update');
+    return rows[0] ?? null;
+  }
+
+  async setCode(id: string, codeHash: string, expiresAt: Date): Promise<void> {
+    await this.database
+      .current()
+      .update(loginCodes)
+      .set({ codeHash, expiresAt, attempts: 0 })
+      .where(eq(loginCodes.id, id));
+  }
+
+  async countAttempt(id: string): Promise<void> {
+    await this.database
+      .current()
+      .update(loginCodes)
+      .set({ attempts: sql`${loginCodes.attempts} + 1` })
+      .where(eq(loginCodes.id, id));
+  }
+
+  async markUsed(id: string, at: Date): Promise<void> {
+    await this.database
+      .current()
+      .update(loginCodes)
+      .set({ usedAt: at })
+      .where(eq(loginCodes.id, id));
   }
 }

@@ -119,6 +119,135 @@ export interface paths {
                                     roles: ("owner" | "admin" | "scheduler" | "caregiver")[];
                                     permissions: string[];
                                 };
+                            } | {
+                                /** @enum {boolean} */
+                                codeRequired: true;
+                                challenge: string;
+                                sentTo: string;
+                                demoCode: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        challenge: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                accessToken: string;
+                                profile: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: email */
+                                    email: string;
+                                    name: string;
+                                    /** Format: uuid */
+                                    tenantId: string;
+                                    agencyName: string;
+                                    roles: ("owner" | "admin" | "scheduler" | "caregiver")[];
+                                    permissions: string[];
+                                };
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/code/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        challenge: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** @enum {boolean} */
+                                codeRequired: true;
+                                challenge: string;
+                                sentTo: string;
+                                demoCode: string | null;
                             };
                             message: string;
                             meta: {

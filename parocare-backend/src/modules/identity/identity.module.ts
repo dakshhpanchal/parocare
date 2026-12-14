@@ -9,6 +9,7 @@ import type { Logger } from '../../shared/logging/logger.js';
 import type { EmailDispatch, Notifier } from '../../shared/notifications/ports.js';
 import { AccountService } from './application/account-service.js';
 import { AuthService } from './application/auth-service.js';
+import { LoginCodes } from './application/login-codes.js';
 import { OneTimeLinks } from './application/one-time-links.js';
 import { PlatformAuthService } from './application/platform-auth-service.js';
 import { ProvisioningService } from './application/provisioning-service.js';
@@ -17,6 +18,7 @@ import { AccountDirectory } from './application/staff-directory.js';
 import { DrizzleAccountRepository } from './infrastructure/drizzle-account-repository.js';
 import {
   DrizzleAgencyRepository,
+  DrizzleLoginCodeRepository,
   DrizzleOneTimeTokenRepository,
   DrizzleOperatorRepository,
   DrizzleSessionRepository,
@@ -33,6 +35,8 @@ export function createIdentityModule(deps: {
   logger: Logger;
   audit: AuditLog;
   webAppUrl: string;
+  /** Demo only: show sign-in codes on screen instead of emailing them. */
+  showLoginCode?: boolean;
 }) {
   const { database, clock, ids, passwords, accessTokens, audit, logger } = deps;
   const accounts = new DrizzleAccountRepository(database);
@@ -43,6 +47,15 @@ export function createIdentityModule(deps: {
   const secrets = new RandomSecretTokens();
   const issuer = new SessionIssuer(sessions, accessTokens, secrets, clock, ids, database);
   const links = new OneTimeLinks(accounts, agencies, tokens, secrets, clock, ids, deps.webAppUrl);
+  const loginCodes = new LoginCodes(
+    new DrizzleLoginCodeRepository(database),
+    accounts,
+    secrets,
+    clock,
+    ids,
+    deps.mail,
+    deps.showLoginCode ?? false,
+  );
   return {
     auth: new AuthService(
       accounts,
@@ -59,6 +72,7 @@ export function createIdentityModule(deps: {
       deps.mail,
       deps.notifier,
       logger,
+      loginCodes,
     ),
     platformAuth: new PlatformAuthService(operators, issuer, accessTokens, passwords, logger),
     accounts: new AccountService(
@@ -85,7 +99,7 @@ export function createIdentityModule(deps: {
       deps.mail,
     ),
     directory: new AccountDirectory(accounts),
-    emailComposers: links.composers(),
+    emailComposers: [...links.composers(), ...loginCodes.composers()],
   };
 }
 

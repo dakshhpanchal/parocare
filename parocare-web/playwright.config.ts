@@ -41,6 +41,7 @@ export default defineConfig({
         MAIL_OUTBOX_DIR: mailDirectory,
         RATE_LIMIT_MAX: '1000',
         AUTH_RATE_LIMIT_MAX: '1000',
+        LOGIN_CODE_DEMO: 'true',
       },
       // A server started by hand would not write mail where the tests look.
       reuseExistingServer: false,

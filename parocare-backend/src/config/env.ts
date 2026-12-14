@@ -35,6 +35,8 @@ const envSchema = databaseEnvSchema.extend({
   MAIL_FROM: optionalText(),
   /** Parocare staff address told of each demo request from the website. Blank: no email. */
   DEMO_REQUEST_NOTIFY_EMAIL: optionalText().pipe(z.email().optional()),
+  /** Demos only: show Owner and Admin sign-in codes on screen instead of emailing them. */
+  LOGIN_CODE_DEMO: z.enum(['true', 'false']).default('false'),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
   CORS_ORIGINS: z.string().default(''),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 
 import { actorFrom, operatorFrom } from '../../../shared/http/actor-from.js';
 import { success } from '../../../shared/http/response.js';
@@ -38,9 +39,41 @@ export function registerAuthRoutes(
 
   routes.post(
     '/api/v1/auth/login',
-    { config: guarded, schema: { body: schemas.loginBodySchema, response: signedInResponse } },
+    {
+      config: guarded,
+      schema: {
+        body: schemas.loginBodySchema,
+        response: {
+          200: successSchema(z.union([schemas.signedInSchema, schemas.codeStepSchema])),
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await auth.login(request.body, request.id);
+      return 'codeRequired' in result
+        ? success(request.id, result)
+        : signedIn(reply, request.id, result);
+    },
+  );
+
+  routes.post(
+    '/api/v1/auth/login/code',
+    { config: guarded, schema: { body: schemas.codeBodySchema, response: signedInResponse } },
     async (request, reply) =>
-      signedIn(reply, request.id, await auth.login(request.body, request.id)),
+      signedIn(reply, request.id, await auth.verifyCode(request.body, request.id)),
+  );
+
+  routes.post(
+    '/api/v1/auth/login/code/resend',
+    {
+      config: guarded,
+      schema: {
+        body: schemas.challengeBodySchema,
+        response: { 200: successSchema(schemas.codeStepSchema) },
+      },
+    },
+    async (request) =>
+      success(request.id, await auth.resendCode(request.body.challenge), 'New code sent'),
   );
 
   routes.post(

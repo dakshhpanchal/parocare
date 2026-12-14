@@ -19,6 +19,7 @@ import type {
   TokenPurpose,
 } from '../domain/repositories.js';
 import type { RoleKey } from '../domain/roles.js';
+import { needsCode, type CodeStep, type LoginCodes } from './login-codes.js';
 import { IdentityEmail } from './one-time-links.js';
 import type { IssuedSession, SessionIssuer } from './session-issuer.js';
 
@@ -38,6 +39,7 @@ type Member = { account: Account; agency: Agency };
 
 const INVALID_LOGIN = 'Email or password is incorrect';
 const INVALID_LINK = 'This link is no longer valid';
+const EXPIRED_CODE = 'This sign-in has expired. Sign in again to get a new code.';
 
 function profileOf({ account, agency }: Member): ProfileView {
   const state = account.snapshot();
@@ -68,6 +70,7 @@ export class AuthService {
     private readonly mail: EmailDispatch,
     private readonly notifier: Notifier,
     private readonly logger: Logger,
+    private readonly loginCodes: LoginCodes,
   ) {}
 
   private decoyHash: Promise<string> | null = null;
@@ -83,7 +86,11 @@ export class AuthService {
     return { actorId: id, tenantId, roles, permissions: member.account.permissions() };
   }
 
-  async login(input: { email: string; password: string }, requestId: string): Promise<SignedIn> {
+  /** Owners and Admins get a code step instead of a session. */
+  async login(
+    input: { email: string; password: string },
+    requestId: string,
+  ): Promise<SignedIn | CodeStep> {
     const member = await this.member({ email: normalizeEmail(input.email) });
     const hash = member?.account.snapshot().passwordHash;
     // Hash something even for an unknown email, so timing does not reveal which exist.
@@ -93,7 +100,48 @@ export class AuthService {
       this.logger.info('sign-in rejected', { requestId });
       throw new AuthenticationError(INVALID_LOGIN);
     }
+    if (needsCode(member.account.snapshot().roles)) {
+      return this.unitOfWork.run(() => this.loginCodes.start(member.account));
+    }
     return this.unitOfWork.run(() => this.signIn(member, 'identity.session.started', requestId));
+  }
+
+  /** Finishes a sign-in with the emailed code. */
+  async verifyCode(
+    input: { challenge: string; code: string },
+    requestId: string,
+  ): Promise<SignedIn> {
+    // Runs to the end even for a wrong code, so the attempt is counted.
+    const result = await this.unitOfWork.run(async () => {
+      const check = await this.loginCodes.check(input.challenge, input.code);
+      if (check.outcome !== 'ok') {
+        return check;
+      }
+      const member = await this.member({ id: check.userId });
+      if (!member) {
+        return { outcome: 'invalid' as const };
+      }
+      return this.signIn(member, 'identity.session.started', requestId);
+    });
+    if ('outcome' in result) {
+      this.logger.info('sign-in code rejected', { requestId });
+      if (result.outcome === 'wrong' && result.left > 0) {
+        throw new AuthenticationError(
+          `That code isn’t right. ${result.left} ${result.left === 1 ? 'try' : 'tries'} left.`,
+        );
+      }
+      throw new AuthenticationError(EXPIRED_CODE);
+    }
+    return result;
+  }
+
+  /** A new code for a sign-in that is still waiting. */
+  async resendCode(challenge: string): Promise<CodeStep> {
+    const step = await this.unitOfWork.run(() => this.loginCodes.resend(challenge));
+    if (!step) {
+      throw new AuthenticationError(EXPIRED_CODE);
+    }
+    return step;
   }
 
   async refresh(refreshToken: string): Promise<SignedIn> {

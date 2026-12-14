@@ -60,6 +60,28 @@ export interface OneTimeTokenRepository {
   markUsed(id: string, at: Date): Promise<void>;
 }
 
+export type LoginCode = {
+  id: string;
+  tenantId: string;
+  userId: string;
+  codeHash: string | null;
+  attempts: number;
+  expiresAt: Date;
+  usedAt: Date | null;
+};
+
+export interface LoginCodeRepository {
+  /** Replaces any unused code the user holds. */
+  issue(code: LoginCode & { challengeHash: string; createdAt: Date }): Promise<void>;
+  /** Locks the row until the unit of work ends. */
+  findForUpdate(challengeHash: string): Promise<LoginCode | null>;
+  /** The newest unused code of a user, locked; for writing the email. */
+  latestFor(userId: string): Promise<LoginCode | null>;
+  setCode(id: string, codeHash: string, expiresAt: Date): Promise<void>;
+  countAttempt(id: string): Promise<void>;
+  markUsed(id: string, at: Date): Promise<void>;
+}
+
 export type Session = {
   id: string;
   subjectId: string;

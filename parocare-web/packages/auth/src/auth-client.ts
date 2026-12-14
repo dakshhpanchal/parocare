@@ -15,6 +15,15 @@ export type AuthRestoreResult = 'restored' | 'rejected' | 'unavailable';
 
 type SignedIn = { accessToken: string; profile: Profile };
 
+/** Owners and Admins confirm a sign-in with a code before they get a session. */
+export type CodeStep = {
+  codeRequired: true;
+  challenge: string;
+  sentTo: string;
+  /** Demo mode only: the code, shown instead of emailed. */
+  demoCode: string | null;
+};
+
 /** Serializes refreshes across tabs, so they do not spend the same cookie at once. */
 function exclusively<T>(name: string, work: () => Promise<T>): Promise<T> {
   if (typeof navigator === 'undefined' || !navigator.locks) {
@@ -23,7 +32,12 @@ function exclusively<T>(name: string, work: () => Promise<T>): Promise<T> {
   return navigator.locks.request(name, work) as Promise<T>;
 }
 
-export function createAuthClient({ baseUrl, basePath, store, refreshTimeoutMs }: AuthClientOptions) {
+export function createAuthClient({
+  baseUrl,
+  basePath,
+  store,
+  refreshTimeoutMs,
+}: AuthClientOptions) {
   const client = createApiClient({ baseUrl, getToken: () => null, credentials: 'include' });
   let restoring: Promise<AuthRestoreResult> | null = null;
 
@@ -39,9 +53,10 @@ export function createAuthClient({ baseUrl, basePath, store, refreshTimeoutMs }:
 
   async function refresh(): Promise<AuthRestoreResult> {
     try {
-      const init = refreshTimeoutMs === undefined
-        ? undefined
-        : { signal: AbortSignal.timeout(refreshTimeoutMs) };
+      const init =
+        refreshTimeoutMs === undefined
+          ? undefined
+          : { signal: AbortSignal.timeout(refreshTimeoutMs) };
       accept(await client.post<SignedIn>(`${basePath}/refresh`, undefined, init));
       return 'restored';
     } catch (error) {
@@ -72,9 +87,14 @@ export function createAuthClient({ baseUrl, basePath, store, refreshTimeoutMs }:
       }
       return result === 'restored';
     },
-    /** Calls a route that answers with a new session, such as login. */
-    async signIn(route: string, body: unknown): Promise<void> {
-      accept(await client.post<SignedIn>(`${basePath}/${route}`, body));
+    /** Calls a route that answers with a new session, such as login, or with a code step. */
+    async signIn(route: string, body: unknown): Promise<CodeStep | null> {
+      const result = await client.post<SignedIn | CodeStep>(`${basePath}/${route}`, body);
+      if ('codeRequired' in result) {
+        return result;
+      }
+      accept(result);
+      return null;
     },
     /** Calls a public auth route that changes no session. */
     call<T>(route: string, body: unknown): Promise<T> {

@@ -25,6 +25,20 @@ const grantsShape = {
 };
 
 export const loginBodySchema = z.strictObject({ email, password: z.string().min(1).max(200) });
+export const codeBodySchema = z.strictObject({
+  challenge: token,
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+export const challengeBodySchema = z.strictObject({ challenge: token });
+export const codeStepSchema = z.object({
+  codeRequired: z.literal(true),
+  challenge: z.string(),
+  sentTo: z.string(),
+  demoCode: z.string().nullable(),
+});
 export const tokenBodySchema = z.strictObject({ token });
 export const activateBodySchema = z.strictObject({ token, name, password: newPassword });
 export const forgotPasswordBodySchema = z.strictObject({ email });

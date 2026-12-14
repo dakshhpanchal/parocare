@@ -8,6 +8,10 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password'),
 });
 
+export const codeSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+
 export const forgotSchema = z.object({ email });
 
 const passwordPair = { password: newPassword, confirm: z.string() };
