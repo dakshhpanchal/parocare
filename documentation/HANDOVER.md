@@ -41,6 +41,8 @@ Added on top of the team's 13 December work (upstream `main` 2098ccc). Merged as
 - **Verified.** 506 backend tests on PGlite and PostgreSQL; 28/28 Playwright tests (new `e2e/matching.spec.ts`); production images build; the API image migrates an empty database and starts cleanly. One bug found and fixed in review: records in a removed area couldn't be saved.
 - **Open.** Founder to confirm whether some skills need a licence. Pets and smoking can't yet be strict rules (offered as a small follow-up). Production domain and Oracle region are still undecided.
 
+- **CI.** The Images workflow now runs only on `vedantsinggh/parocare`; on forks it is skipped (forks have no `BASE_DOMAIN`). Before that guard, one fork run published a public `ghcr.io/dakshhpanchal/parocare-api` package; it was deleted on 15 December.
+
 When running browser tests on a copy with other ports, also set `NEXT_PUBLIC_AGENCY_APP_URL` and `NEXT_PUBLIC_ADMIN_APP_URL` to the copy's ports; otherwise the support-session test opens the real apps.
 
 ## Demo additions — 15 December 2026
