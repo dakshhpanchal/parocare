@@ -1,6 +1,7 @@
 import { Permission } from '@parocare/permissions';
 import {
   Bell,
+  CalendarClock,
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
@@ -40,6 +41,12 @@ export const agencyNav: readonly Entry[] = [
     label: 'My offers',
     icon: HandHelping,
     permission: Permission.selfService.offers.respond,
+  },
+  {
+    href: '/my/availability',
+    label: 'My availability',
+    icon: CalendarClock,
+    permission: Permission.selfService.availability.update,
   },
   {
     href: '/my/time-off',

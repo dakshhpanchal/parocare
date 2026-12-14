@@ -51,6 +51,11 @@ export function createClientsModule(deps: {
         return {
           id: client.id,
           name: client.name,
+          health: {
+            allergies: client.allergies,
+            medicalNotes: client.medicalNotes,
+            carePlan: client.carePlan,
+          },
           active: client.status === 'active',
           statusLabel: client.status.replace('_', ' '),
           requiredCredentialTypeIds: need?.requiredCredentialTypeIds ?? [],

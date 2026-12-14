@@ -39,7 +39,11 @@ function ReturnToAdmin() {
   );
 }
 
-function SupportModeBanner({ agencyName, operatorName, expiresAt }: {
+function SupportModeBanner({
+  agencyName,
+  operatorName,
+  expiresAt,
+}: {
   agencyName: string;
   operatorName: string;
   expiresAt: string;
@@ -75,15 +79,27 @@ export function Shell({ children }: { children: ReactNode }) {
     }
   }, [status, path, router, support.status]);
 
-  if (support.status === 'ended' || support.status === 'expired' || support.status === 'unavailable') {
-    const title = support.status === 'expired'
-      ? 'Support session expired'
-      : support.status === 'ended' ? 'Support session ended' : 'Support session disconnected';
+  if (
+    support.status === 'ended' ||
+    support.status === 'expired' ||
+    support.status === 'unavailable'
+  ) {
+    const title =
+      support.status === 'expired'
+        ? 'Support session expired'
+        : support.status === 'ended'
+          ? 'Support session ended'
+          : 'Support session disconnected';
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6" role="status">
+      <main
+        className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
+        role="status"
+      >
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p>Support access has been cleared. No agency data remains visible in this workspace.</p>
-        <Button asChild><a href={ADMIN_URL}>Return to Parocare Admin</a></Button>
+        <Button asChild>
+          <a href={ADMIN_URL}>Return to Parocare Admin</a>
+        </Button>
         <Button
           variant="outline"
           onClick={() => {
@@ -109,39 +125,39 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   return (
     <>
-    {support.status === 'active' ? (
-      <SupportModeBanner
-        agencyName={support.access.agencyName}
-        operatorName={support.access.operatorName}
-        expiresAt={support.access.expiresAt}
-      />
-    ) : null}
-    <AppShell
-      product="Parocare"
-      items={agencyNav
-        .filter((item) => permissions.includes(item.permission))
-        .map((item) =>
-          item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
-        )}
-      currentPath={path}
-      link={Link}
-      headerEnd={
-        <div className="flex items-center gap-3">
-          <span className="hidden text-muted-foreground sm:inline">
-            {support.status === 'active'
-              ? `${support.access.operatorName} · ${support.access.agencyName}`
-              : `${user.name} · ${user.agencyName}`}
-          </span>
-          {support.status !== 'active' ? (
-            <Button variant="ghost" size="small" onClick={() => void auth.signOut()}>
-              Sign out
-            </Button>
-          ) : null}
-        </div>
-      }
-    >
-      {children}
-    </AppShell>
+      {support.status === 'active' ? (
+        <SupportModeBanner
+          agencyName={support.access.agencyName}
+          operatorName={support.access.operatorName}
+          expiresAt={support.access.expiresAt}
+        />
+      ) : null}
+      <AppShell
+        product="Parocare"
+        items={agencyNav
+          .filter((item) => permissions.includes(item.permission))
+          .map((item) =>
+            item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
+          )}
+        currentPath={path}
+        link={Link}
+        headerEnd={
+          <div className="flex items-center gap-3">
+            <span className="hidden text-muted-foreground sm:inline">
+              {support.status === 'active'
+                ? `${support.access.operatorName} · ${support.access.agencyName}`
+                : `${user.name} · ${user.agencyName}`}
+            </span>
+            {support.status !== 'active' ? (
+              <Button variant="ghost" size="small" onClick={() => void auth.signOut()}>
+                Sign out
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        {children}
+      </AppShell>
     </>
   );
 }

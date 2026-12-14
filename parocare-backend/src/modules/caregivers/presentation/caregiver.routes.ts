@@ -66,7 +66,7 @@ const credentialBody = {
   expiresOn: calendarDate.nullable(),
 };
 const slot = { startMinute: minute, endMinute: minute };
-const availabilityBody = {
+export const availabilityBody = {
   weekly: z.array(z.strictObject({ weekday: z.number().int().min(0).max(6), ...slot })).max(50),
   exceptions: z
     .array(z.strictObject({ date: calendarDate, available: z.boolean(), ...slot }))
@@ -116,7 +116,7 @@ const credential = z.object({
   expiresOn: z.string().nullable(),
   status: z.enum(CREDENTIAL_STATUSES),
 });
-const availability = z.object({
+export const availability = z.object({
   version: z.number().int(),
   weekly: z.array(
     z.object({ weekday: z.number(), startMinute: z.number(), endMinute: z.number() }),

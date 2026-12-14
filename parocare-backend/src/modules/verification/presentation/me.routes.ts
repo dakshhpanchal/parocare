@@ -8,6 +8,7 @@ import { success } from '../../../shared/http/response.js';
 import { successSchema } from '../../../shared/http/schemas.js';
 import type { CaregiverService } from '../../caregivers/application/caregiver-service.js';
 import { TIME_OFF_STATUSES } from '../../caregivers/domain/caregiver.js';
+import { availability, availabilityBody } from '../../caregivers/presentation/caregiver.routes.js';
 import type { CoverageService } from '../../coverage/application/coverage-service.js';
 import { OFFER_STATUSES } from '../../coverage/domain/coverage.js';
 import { VISIT_STATUSES } from '../../scheduling/domain/visit.js';
@@ -29,6 +30,9 @@ const detail = z.object({
   ...brief,
   instructions: z.string().nullable(),
   accessNotes: z.string().nullable(),
+  allergies: z.string().nullable(),
+  medicalNotes: z.string().nullable(),
+  carePlan: z.string().nullable(),
   clock,
   notes,
   canClockIn: z.boolean(),
@@ -142,6 +146,36 @@ export function registerMeRoutes(
       },
     );
   }
+
+  routes.get(
+    `${base}/availability`,
+    { schema: { response: one(availability) } },
+    async (request) => {
+      const actor = actorFrom(request);
+      const me = await work.self(actor);
+      const found = await caregivers.ownAvailability(actor, me.id);
+      return success(request.id, found ?? { version: 0, weekly: [], exceptions: [] });
+    },
+  );
+
+  routes.put(
+    `${base}/availability`,
+    {
+      schema: {
+        body: z.strictObject({ ...availabilityBody, version: z.number().int().min(0) }),
+        response: one(availability),
+      },
+    },
+    async (request) => {
+      const actor = actorFrom(request);
+      const me = await work.self(actor);
+      return success(
+        request.id,
+        await caregivers.saveOwnAvailability(actor, me.id, request.body),
+        'Availability saved',
+      );
+    },
+  );
 
   routes.get(
     `${base}/time-off`,

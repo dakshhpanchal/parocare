@@ -15,6 +15,7 @@ const selfService: readonly string[] = [
   P.selfService.visits.clock,
   P.selfService.notes.create,
   P.selfService.timeOff.create,
+  P.selfService.availability.update,
 ];
 
 const office = AGENCY_PERMISSIONS.filter((permission) => !selfService.includes(permission));

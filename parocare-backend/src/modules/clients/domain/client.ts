@@ -15,6 +15,10 @@ export type Client = RecordMeta & {
   preferredName: string | null;
   dateOfBirth: string | null;
   serviceNotes: string | null;
+  /** Health details the caregiver needs on the visit. */
+  allergies: string | null;
+  medicalNotes: string | null;
+  carePlan: string | null;
   status: ClientStatus;
 };
 

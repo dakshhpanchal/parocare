@@ -35,7 +35,14 @@ export type ClientStores = {
 /** Which of the given ids are live areas of the agency. */
 export type AreaCheck = (tenantId: string, ids: readonly string[]) => Promise<string[]>;
 
-export type ClientInput = Pick<Client, 'name' | 'preferredName' | 'dateOfBirth' | 'serviceNotes'>;
+export type ClientInput = Pick<
+  Client,
+  'name' | 'preferredName' | 'dateOfBirth' | 'serviceNotes'
+> & {
+  allergies?: string | null | undefined;
+  medicalNotes?: string | null | undefined;
+  carePlan?: string | null | undefined;
+};
 export type ContactInput = Omit<NewRecord<Contact>, 'clientId'>;
 export type LocationInput = Omit<NewRecord<Location>, 'clientId'>;
 export type RequirementsInput = Omit<NewRecord<Requirements>, 'clientId'>;
@@ -159,7 +166,12 @@ export class ClientService {
   ): Promise<Client> {
     authorize(actor, P.clients.records.create);
     return this.records.run(async () => {
-      const client = await this.records.create(this.client, actor, input);
+      const client = await this.records.create(this.client, actor, {
+        ...input,
+        allergies: input.allergies ?? null,
+        medicalNotes: input.medicalNotes ?? null,
+        carePlan: input.carePlan ?? null,
+      });
       await this.records.create(this.statusChange, actor, {
         clientId: client.id,
         fromStatus: null,
@@ -172,7 +184,11 @@ export class ClientService {
 
   update(actor: ActorContext, id: string, input: ClientInput & { version: number }) {
     authorize(actor, P.clients.records.update);
-    const { version, ...patch } = input;
+    const { version, ...given } = input;
+    // Health fields left out keep their saved values.
+    const patch = Object.fromEntries(
+      Object.entries(given).filter(([, value]) => value !== undefined),
+    ) as Partial<Client>;
     return this.records.change(this.client, actor, id, version, patch);
   }
 

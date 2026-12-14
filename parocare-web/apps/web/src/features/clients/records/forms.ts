@@ -9,6 +9,9 @@ export const profileShape = {
   preferredName: optional(),
   dateOfBirth: optionalDate,
   serviceNotes: optional(5000),
+  allergies: optional(2000),
+  medicalNotes: optional(5000),
+  carePlan: optional(10000),
 };
 export const profileSchema = z.object(profileShape);
 export type ProfileValues = z.infer<typeof profileSchema>;
@@ -18,6 +21,24 @@ export const profileFields: readonly Field[] = [
   { name: 'preferredName', label: 'Preferred name' },
   { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
   { name: 'serviceNotes', label: 'Service notes', type: 'textarea' },
+  {
+    name: 'allergies',
+    label: 'Allergies',
+    type: 'textarea',
+    hint: 'For example penicillin, peanuts. The caregiver sees this on each visit.',
+  },
+  {
+    name: 'medicalNotes',
+    label: 'Medical notes',
+    type: 'textarea',
+    hint: 'Conditions, medication',
+  },
+  {
+    name: 'carePlan',
+    label: 'Care plan',
+    type: 'textarea',
+    hint: 'What to do on each visit, step by step',
+  },
 ];
 
 export function profileValues(client?: Client): ProfileValues {
@@ -26,6 +47,9 @@ export function profileValues(client?: Client): ProfileValues {
     preferredName: client?.preferredName ?? '',
     dateOfBirth: client?.dateOfBirth ?? '',
     serviceNotes: client?.serviceNotes ?? '',
+    allergies: client?.allergies ?? '',
+    medicalNotes: client?.medicalNotes ?? '',
+    carePlan: client?.carePlan ?? '',
   };
 }
 
@@ -35,6 +59,9 @@ export function profileBody(values: ProfileValues) {
     preferredName: blankToNull(values.preferredName),
     dateOfBirth: blankToNull(values.dateOfBirth),
     serviceNotes: blankToNull(values.serviceNotes),
+    allergies: blankToNull(values.allergies),
+    medicalNotes: blankToNull(values.medicalNotes),
+    carePlan: blankToNull(values.carePlan),
   };
 }
 

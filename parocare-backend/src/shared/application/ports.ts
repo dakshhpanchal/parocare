@@ -66,6 +66,8 @@ export type ClientFacts = {
   smokingHome: boolean;
   genderPreference: 'female' | 'male' | null;
   genderStrict: boolean;
+  /** Shown to the assigned caregiver on a current visit. */
+  health: { allergies: string | null; medicalNotes: string | null; carePlan: string | null };
 };
 
 export type LocationFacts = {

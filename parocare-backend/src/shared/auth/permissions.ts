@@ -147,6 +147,9 @@ export const Permission = {
     timeOff: {
       create: 'selfService.timeOff.create',
     },
+    availability: {
+      update: 'selfService.availability.update',
+    },
   },
   notifications: {
     inbox: {

@@ -1226,6 +1226,32 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
   });
 
   describe('the caregiver’s own side', () => {
+    it('lets a caregiver set their own weekly availability, which the office sees', async () => {
+      const w = await setup();
+      const priya = await carer(w, 'Priya', 'contractor');
+      const p = await login(w, priya);
+      expect(await ok(p, 'GET', '/me/availability')).toMatchObject({ version: 0, weekly: [] });
+      const saved = await ok(p, 'PUT', '/me/availability', {
+        weekly: [{ weekday: 1, startMinute: 540, endMinute: 1020 }],
+        exceptions: [],
+        version: 0,
+      });
+      expect(saved.version).toBe(1);
+      expect(await ok(w.owner, 'GET', `/caregivers/${priya.id}/availability`)).toMatchObject({
+        weekly: [{ weekday: 1, startMinute: 540, endMinute: 1020 }],
+      });
+      expect(
+        await code(p, 'PUT', '/me/availability', {
+          weekly: [{ weekday: 1, startMinute: 600, endMinute: 540 }],
+          exceptions: [],
+          version: 1,
+        }),
+      ).toBe('VALIDATION_ERROR');
+      expect(
+        await code(w.owner, 'PUT', '/me/availability', { weekly: [], exceptions: [], version: 0 }),
+      ).toBe('NO_CAREGIVER_RECORD');
+    });
+
     it('clocks a contractor in and out with no location (L)', async () => {
       const w = await setup();
       const priya = await carer(w, 'Priya', 'contractor');
@@ -1240,9 +1266,33 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await ok(p, 'POST', `/me/offers/${own.id}/accept`);
       await ok(w.owner, 'POST', `/coverage/offers/${own.id}/confirm`);
 
+      const file = await ok(w.owner, 'GET', `/clients/${w.client.id}`);
+      const saved = await ok(w.owner, 'PATCH', `/clients/${w.client.id}`, {
+        name: file.name,
+        preferredName: null,
+        dateOfBirth: null,
+        serviceNotes: null,
+        allergies: 'Penicillin',
+        medicalNotes: 'Type 2 diabetes',
+        carePlan: 'Help with breakfast; check blood sugar.',
+        version: file.version,
+      });
+      // A save without the health fields keeps them.
+      const kept = await ok(w.owner, 'PATCH', `/clients/${w.client.id}`, {
+        name: file.name,
+        preferredName: 'Maggie',
+        dateOfBirth: null,
+        serviceNotes: null,
+        version: saved.version,
+      });
+      expect(kept).toMatchObject({ preferredName: 'Maggie', allergies: 'Penicillin' });
+
       h.clock.set(new Date('2026-01-31T17:12:00.000Z'));
       const before = await ok(p, 'GET', `/me/visits/${made.id}`);
       expect(before).toMatchObject({
+        allergies: 'Penicillin',
+        medicalNotes: 'Type 2 diabetes',
+        carePlan: 'Help with breakfast; check blood sugar.',
         accessNotes: 'Key under mat',
         canClockIn: true,
         canClockOut: false,
@@ -1257,8 +1307,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
 
       expect(done).toMatchObject({
         status: 'completed',
-        // How to get in is no longer theirs to see.
+        // How to get in, and health details, are no longer theirs to see.
         accessNotes: null,
+        allergies: null,
         clock: [
           { type: 'in', at: '2026-01-31 09:12' },
           { type: 'out', at: '2026-01-31 10:55' },

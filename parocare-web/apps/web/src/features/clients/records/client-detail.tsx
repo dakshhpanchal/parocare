@@ -35,6 +35,9 @@ function ProfileTab({ client }: { client: Client }) {
           ['Preferred name', client.preferredName],
           ['Date of birth', formatDate(client.dateOfBirth)],
           ['Service notes', client.serviceNotes],
+          ['Allergies', client.allergies],
+          ['Medical notes', client.medicalNotes],
+          ['Care plan', client.carePlan],
         ]}
       />
       <Can need={Permission.clients.records.update}>

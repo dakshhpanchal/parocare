@@ -390,6 +390,25 @@ export class CaregiverService {
     return found ?? null;
   }
 
+  /** A caregiver's own weekly availability. */
+  async ownAvailability(actor: ActorContext, caregiverId: string): Promise<Availability | null> {
+    authorize(actor, P.selfService.availability.update);
+    const [found] = await this.availabilityKind.store.list(actor.tenantId, {
+      where: { caregiverId },
+    });
+    return found ?? null;
+  }
+
+  /** A caregiver saving their own availability; scheduling checks use it at once. */
+  saveOwnAvailability(
+    actor: ActorContext,
+    caregiverId: string,
+    input: AvailabilityInput & { version: number },
+  ) {
+    authorize(actor, P.selfService.availability.update);
+    return this.storeAvailability(actor, caregiverId, input);
+  }
+
   /** Version 0 means none has been saved yet. */
   saveAvailability(
     actor: ActorContext,
@@ -397,6 +416,14 @@ export class CaregiverService {
     input: AvailabilityInput & { version: number },
   ) {
     authorize(actor, P.caregivers.availability.update);
+    return this.storeAvailability(actor, caregiverId, input);
+  }
+
+  private storeAvailability(
+    actor: ActorContext,
+    caregiverId: string,
+    input: AvailabilityInput & { version: number },
+  ) {
     const { version, ...values } = input;
     assertRanges([...values.weekly, ...values.exceptions]);
     return this.underCaregiver(actor, caregiverId, async () => {
