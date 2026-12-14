@@ -14,6 +14,7 @@ Phase 1 is for private-pay BC home-care agencies (pilot: 10–60 caregivers) to 
 | 11–13 · Timesheets, billing drafts and incidents | Implemented with recorded defaults; historical validation recorded in [HANDOVER.md](./HANDOVER.md). Product questions remain in [DECISIONS.md](./DECISIONS.md) |
 | 14 · Dashboard and reports | Implemented locally; final validation and manual acceptance remain outstanding |
 | 15 · Admin portal and support access | Implemented locally; final validation and manual acceptance remain outstanding |
+| Founder-requirement gaps (2026-12-13) | Implemented locally; manual acceptance outstanding. See below |
 | 16 · Hardening and pilot | Not complete |
 
 “Implemented” describes repository source. “Tested” means the named automated checks were actually observed. No Subphase 14/15 manual acceptance or deployed pilot verification is recorded here.
@@ -21,6 +22,23 @@ Phase 1 is for private-pay BC home-care agencies (pilot: 10–60 caregivers) to 
 ### Cross-cutting UI corrections
 
 A workflow correction pass improved time-off decisions, replacement suggestions, verification corrections and timesheet submission checks. A shared API reliability fix also preserves interrupted response-body reads as transient failures. These changes support existing subphases and do not expand Phase 1 scope.
+
+### Founder-requirement gap pass (2026-12-13)
+
+A review against the 3 November founder requirements found work missing outside the subphases. Now implemented locally, with automated tests:
+
+- **Data import (§10.2).** `Import & export` page: CSV import of clients (with primary contact, home address and care requirements) and caregivers (with an engagement). A check runs first and lists each row as ready, a possible duplicate, or needing fixes; only ready rows are saved, in one transaction. Templates download from the page.
+- **Record export (§10.2).** CSV export of clients, caregivers and visits for a date range (at most 366 days), using `reporting.exports.create`. Each export is audited.
+- **Public website (§10.3).** New `apps/site` with product information, a login link and a demo request form. Requests are stored and worked in the admin portal (`platform.demoRequests.*`). Copy awaits founder review.
+- **Caregiver records (§4.1).** Service areas, work preferences, and statuses onboarding / active / on leave / inactive. Only active caregivers can be scheduled.
+- **Client care requirements (§3.2).** Service frequency and preferences.
+- **Schedule (§4.2).** Day view beside the week view, and search by client, caregiver or service.
+
+Role editing (§3.1) is not part of Phase 1 (reconfirmed 13 Dec 2026). Open product questions were answered on 13 Dec 2026; see [DECISIONS.md](./DECISIONS.md). Caregivers are now told when the office corrects their visit times.
+
+### Deployment (2026-12-13)
+
+[`deploy/`](../deploy/README.md) runs the whole product on one Oracle Cloud VPS with Docker Compose and Caddy (automatic HTTPS; `sslip.io` names until a domain is chosen), runs migrations on API start, and includes backup and restore-check scripts. The full stack was built and smoke-tested locally, including a backup and restore check. It has not yet been deployed to the VPS.
 
 ## Working defaults (change if the team answers otherwise)
 - **Docs:** `HANDOVER_DOC.md` mentions FastAPI, leads, branches, Aadhaar/PAN, and `DESIGN_SYSTEM.md` uses document/loan examples. Take only their stack, testing, PII and visual rules. Backend stays Fastify + Postgres.

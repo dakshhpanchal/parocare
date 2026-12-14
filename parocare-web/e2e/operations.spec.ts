@@ -66,7 +66,7 @@ async function addClient(page: Page, name: string) {
 
 async function openSchedule(page: Page) {
   await nav(page, 'Schedule').click();
-  await expect(page.getByRole('heading', { name: 'Weekly schedule' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Schedule', exact: true })).toBeVisible();
 }
 
 const block = (page: Page, text: RegExp) => page.getByRole('button', { name: text });

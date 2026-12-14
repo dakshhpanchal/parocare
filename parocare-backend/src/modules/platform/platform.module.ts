@@ -9,6 +9,8 @@ import { PlatformAgencyLifecycleService } from './application/agency-lifecycle-s
 import { DrizzleAgencyDirectoryRepository } from './infrastructure/drizzle-agency-directory-repository.js';
 import { DrizzleSupportSessionRepository } from './infrastructure/drizzle-support-session-repository.js';
 import { SupportSessionService } from './application/support-session-service.js';
+import { DemoRequestService } from './application/demo-request-service.js';
+import { DrizzleDemoRequestRepository } from './infrastructure/drizzle-demo-request-repository.js';
 
 export function createPlatformModule(deps: {
   database: DatabaseContext;
@@ -16,6 +18,7 @@ export function createPlatformModule(deps: {
   audit: AuditLog;
   clock: Clock;
   ids: IdGenerator;
+  demoRequestNotify?: ConstructorParameters<typeof DemoRequestService>[3];
 }) {
   const agencies = new DrizzleAgencyDirectoryRepository(deps.database);
   const supportSessions = new SupportSessionService(
@@ -35,6 +38,12 @@ export function createPlatformModule(deps: {
       deps.clock,
     ),
     supportSessions,
+    demoRequests: new DemoRequestService(
+      new DrizzleDemoRequestRepository(deps.database),
+      deps.clock,
+      deps.ids,
+      deps.demoRequestNotify,
+    ),
   };
 }
 

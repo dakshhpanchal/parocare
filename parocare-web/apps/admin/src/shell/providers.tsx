@@ -3,7 +3,7 @@
 import { ApiError } from '@parocare/api';
 import { SessionProvider } from '@parocare/auth';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { SupportSessionProvider } from '@/features/platform/supportSessions/support-session-context';
 import { authClient } from '@/lib/api';
@@ -18,6 +18,15 @@ function shouldRetry(failures: number, error: Error): boolean {
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } }),
+  );
+  useEffect(
+    () =>
+      sessionStore.subscribe((state, previous) => {
+        if (previous.user && state.user?.id !== previous.user.id) {
+          queryClient.clear();
+        }
+      }),
+    [queryClient],
   );
   return (
     <SessionProvider store={sessionStore} restore={authClient.restore}>

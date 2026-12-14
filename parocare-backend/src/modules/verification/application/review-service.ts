@@ -4,6 +4,7 @@ import { Permission as P } from '../../../shared/auth/permissions.js';
 import { addDays, MINUTES_PER_DAY } from '../../../shared/eligibility/dates.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
+import type { Notifier } from '../../../shared/notifications/ports.js';
 import type { AgencyClock } from '../../../shared/time/agency-clock.js';
 import type { WallTime } from '../../../shared/time/zoned.js';
 import type {
@@ -49,6 +50,7 @@ export class ReviewService {
     private readonly tolerance: (tenantId: string) => Promise<number>,
     /** Set later: whether a submitted or approved pay period covers a date. */
     private readonly settled: () => (tenantId: string, date: string) => Promise<boolean>,
+    private readonly notifier: Notifier,
   ) {}
 
   /** Visits that ended and need a decision, oldest first. */
@@ -135,7 +137,35 @@ export class ReviewService {
       if (visit.status === 'in_progress' && input.action === 'corrected') {
         await this.scheduling.progress(actor, visitId, 'completed');
       }
+      if (input.action === 'corrected' && actualStart && actualEnd) {
+        await this.tellCaregiver(actor, visit, actualStart, actualEnd, input.reason.trim());
+      }
       return this.detail(actor, visitId);
+    });
+  }
+
+  /** A caregiver hears when the office records different times for their visit. */
+  private async tellCaregiver(
+    actor: ActorContext,
+    visit: Visit,
+    start: Date,
+    end: Date,
+    reason: string,
+  ): Promise<void> {
+    if (!visit.caregiverId) return;
+    const [person] = await this.caregivers.facts(actor.tenantId, [visit.caregiverId]);
+    if (!person?.userId) return;
+    const from = await this.clock.text(actor.tenantId, start);
+    const to = await this.clock.text(actor.tenantId, end);
+    // Emails never name clients, so the visit is identified by its date only.
+    await this.notifier.notify({
+      tenantId: actor.tenantId,
+      userIds: [person.userId],
+      category: 'verification',
+      title: 'Visit times corrected',
+      body: `The office recorded your visit on ${visit.date} as ${from} to ${to}. Reason: ${reason}`,
+      link: `/my/visits/${visit.id}`,
+      email: true,
     });
   }
 

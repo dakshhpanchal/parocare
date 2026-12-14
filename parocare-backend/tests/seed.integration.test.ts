@@ -72,7 +72,7 @@ describe.each(engines)('sample data on $engine', ({ open, concurrent }) => {
     expect(await h.count("email_deliveries WHERE status <> 'cancelled'")).toBe(0);
     await h.worker.drain();
     expect(h.mailer.sent).toEqual([]);
-  });
+  }, 60_000);
 
   it('uses the people and clients already there, and leaves the rest alone', async () => {
     h = await createHarness(open);

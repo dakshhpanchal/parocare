@@ -37,11 +37,12 @@ export function createRuntime(env: Env, database: DatabaseClient) {
   const outbox = new DrizzleOutbox(context, ids);
   const audit = new DrizzleAuditLog(context, ids);
   const webAppUrl = env.WEB_APP_URL;
+  const mailer = createMailer(env, logger);
   const agency = createAgencyModule({ database: context, clock, audit });
   const notifications = createNotificationsModule({
     database: context,
     outbox,
-    mailer: createMailer(env, logger),
+    mailer,
     replyTo: agency.replyTo,
     webAppUrl,
     directory: () => identity.directory,
@@ -78,6 +79,9 @@ export function createRuntime(env: Env, database: DatabaseClient) {
     audit,
     clock,
     ids,
+    ...(env.DEMO_REQUEST_NOTIFY_EMAIL
+      ? { demoRequestNotify: { mailer, to: env.DEMO_REQUEST_NOTIFY_EMAIL, logger } }
+      : {}),
   });
   for (const [kind, composer] of identity.emailComposers) {
     notifications.sender.register(kind, composer);

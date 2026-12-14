@@ -1,12 +1,11 @@
 'use client';
 
 import { Permission, useCan, useCanAll } from '@parocare/permissions';
-import { useSessionStore } from '@parocare/auth';
 import { Button, DataTable, EmptyState, LoadingState, PageHeader, Pagination, Tabs } from '@parocare/ui';
 import { useState } from 'react';
 
 import { useRecord, useRecordPage } from '../../records/api';
-import { getSupportSessionHeaders } from '@/features/support/access-state';
+import { downloadCsv } from '../../records/download';
 
 type ReportItem = Record<string, unknown>;
 
@@ -21,7 +20,6 @@ const REPORTS = [
 
 export function ExportButton({ report }: { report: string }) {
   const canExport = useCan(Permission.reporting.exports.create);
-  const token = useSessionStore((state) => state.token);
   const [exportError, setExportError] = useState<string | null>(null);
   if (!canExport) return null;
   return (
@@ -31,26 +29,7 @@ export function ExportButton({ report }: { report: string }) {
         onClick={async () => {
           setExportError(null);
           try {
-            const response = await fetch(
-              `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000'}${`/api/v1/reporting/reports/${report}/export`}`,
-              {
-                headers: {
-                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                  ...getSupportSessionHeaders(),
-                },
-                credentials: 'include',
-              },
-            );
-            if (!response.ok) throw new Error('Could not export the report');
-            const blob = await response.blob();
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = `${report}.csv`;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            await downloadCsv(`/api/v1/reporting/reports/${report}/export`, `${report}.csv`);
           } catch (error) {
             setExportError(error instanceof Error ? error.message : 'Could not export the report');
           }

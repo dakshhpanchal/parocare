@@ -1,10 +1,10 @@
 # Parocare web
 
-Frontend workspace for Parocare: the agency product and the Parocare admin portal.
+Frontend workspace for Parocare: the agency product, the Parocare admin portal and the public website.
 
 It holds the app shell, shared components and packages, the permission catalog, and the coding rules in [AGENTS.md](./AGENTS.md). Product screens are added subphase by subphase.
 
-Sign in to the agency app with an account created by `npm run provision` in `parocare-backend`. The admin portal has no sign-in screen yet; its `/dev/preview` page checks API status and returns 404 in production.
+Sign in to the agency app with an account created by `npm run provision` in `parocare-backend`. Sign in to the admin portal at `/login` with a platform operator account; its `/dev/preview` page checks API status and returns 404 in production.
 
 ## Apps
 
@@ -12,6 +12,7 @@ Sign in to the agency app with an account created by `npm run provision` in `par
 | --- | --- | --- | --- |
 | Agency product | `@parocare/web` | 3001 | Owners, admins, schedulers, caregivers |
 | Admin portal | `@parocare/admin` | 3002 | Parocare operators |
+| Public website | `@parocare/site` | 3003 | Agencies considering Parocare |
 
 ## Packages
 
@@ -28,6 +29,7 @@ Sign in to the agency app with an account created by `npm run provision` in `par
 npm install
 npm run dev:web
 npm run dev:admin
+npm run dev:site
 npm run typecheck
 npm run lint
 npm test
@@ -37,6 +39,8 @@ npm run api:types  # after the backend's openapi.json changes
 ```
 
 Copy `.env.example` to `.env.local` inside an app when you need API URLs.
+
+The public website's copy follows the Phase 1 founder requirements and needs founder review before launch. Demo requests sent from it are listed in the admin portal under **Demo requests**. Add the site's origin to the backend's `CORS_ORIGINS`.
 
 ## Product requirements
 

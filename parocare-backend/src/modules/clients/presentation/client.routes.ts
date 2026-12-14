@@ -48,6 +48,8 @@ const locationBody = {
 };
 const requirementsBody = {
   serviceType: optionalText(200),
+  serviceFrequency: optionalText(200).default(null),
+  preferences: optionalText(2000).default(null),
   careNotes: optionalText(5000),
   requiredCredentialTypeIds: idList,
   requiredSkills: textList,
@@ -91,6 +93,8 @@ const location = z.object({
 const requirements = z.object({
   version: z.number().int(),
   serviceType: z.string().nullable(),
+  serviceFrequency: z.string().nullable(),
+  preferences: z.string().nullable(),
   careNotes: z.string().nullable(),
   requiredCredentialTypeIds: z.array(z.string()),
   requiredSkills: z.array(z.string()),
@@ -107,6 +111,8 @@ const statusChange = z.object({
 const NO_REQUIREMENTS = {
   version: 0,
   serviceType: null,
+  serviceFrequency: null,
+  preferences: null,
   careNotes: null,
   requiredCredentialTypeIds: [],
   requiredSkills: [],

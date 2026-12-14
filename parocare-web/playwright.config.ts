@@ -17,6 +17,9 @@ export const mailDirectory = path.join(tmpdir(), 'parocare-e2e-mail');
 
 export default defineConfig({
   testDir: './e2e',
+  // The apps run as dev servers that compile pages on first visit; parallel workers overload
+  // them and sign-in times out. One worker runs the whole suite reliably.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? 'github' : 'list',
   use: { trace: 'retain-on-failure' },

@@ -13,5 +13,5 @@ export function hasAllPermissions(
   permissions: readonly string[],
   required: readonly string[],
 ): boolean {
-  return required.every((permission) => permissions.includes(permission));
+  return required.length > 0 && required.every((permission) => permissions.includes(permission));
 }

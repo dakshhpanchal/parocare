@@ -12,6 +12,21 @@
 | Permissions are `module.submodule.action` strings, identical in both apps | Web catalog convention |
 | Caregivers get `selfService.*` permissions limited to their own records | Need-to-know requirement |
 | Employee and contractor engagements are separate records | PRD |
+| Timesheet periods every two weeks from Monday 5 January 2026 | Approved 13 Dec 2026 |
+| Owners and Admins approve timesheets; Schedulers submit | Approved 13 Dec 2026 |
+| Pay rates per engagement | Approved 13 Dec 2026 |
+| Contractor offer deadline unset until each agency sets it | Approved 13 Dec 2026 |
+| One hourly bill rate per client agreement | Approved 13 Dec 2026 |
+| Tax only when a client's agreement sets a percentage | Approved 13 Dec 2026 |
+| Verification tolerance 15 minutes, per agency | Approved 13 Dec 2026 |
+| Only missing or expired credentials may be overridden, by Owners and Admins, with a reason | Approved 13 Dec 2026 |
+| One email belongs to one agency, caregivers included | Reconfirmed 13 Dec 2026 |
+| No role editor in Phase 1 | Reconfirmed 13 Dec 2026 |
+| Imported caregivers default to onboarding | Approved 13 Dec 2026 |
+| Demo requests are stored, listed in the admin portal, and emailed to `DEMO_REQUEST_NOTIFY_EMAIL` when set | Approved 13 Dec 2026 |
+| Pilot email through Gmail / Google Workspace SMTP | Approved 13 Dec 2026 |
+| Hosting on the founder's existing Oracle Cloud VPS, with Docker Compose | Approved 13 Dec 2026 |
+| The repository stays public | Approved 13 Dec 2026 |
 
 ## Scheduling eligibility rules
 
@@ -28,9 +43,9 @@ Approved 1 Dec 2026. The same rules apply to every agency for now; per-agency se
 | Credential types | Created by each agency; none preset |
 | Time off | Whole days |
 
-## Verification: choices made while building
+## Verification rules
 
-Not yet confirmed by the product team.
+Confirmed 13 Dec 2026.
 
 | Choice | Detail |
 |---|---|
@@ -39,12 +54,12 @@ Not yet confirmed by the product team.
 | What "short" means | Small lateness and early leaving that add up past the tolerance; larger ones are named on their own |
 | Decisions | Accept the clocked times, record actual times, or not worked; each needs a reason. Decisions are never edited: a later one counts |
 | Who decides | Owners, Admins and Schedulers may review; recording corrected times requires additional authorization |
-| Caregiver told of a correction | No |
+| Caregiver told of a correction | Yes, in the app and by email, with the visit date and the recorded times |
 | Queue window | The last two months |
 
-## Product behavior to confirm
+## Product behavior
 
-These choices are present in the implementation but have not been confirmed as product policy.
+Confirmed 13 Dec 2026.
 
 - Time-off declines currently require a reason of up to 500 characters. Caregivers receive in-app and email notices when requests are approved or declined; decline notices include the reason.
 - A phone-recorded clock-in remains evidence and cannot be changed during office correction. The clock-out may be corrected. Visits that are pending or need review block timesheet submission.
@@ -54,6 +69,9 @@ These choices are present in the implementation but have not been confirmed as p
 - A confirmed contractor visit cannot be changed in time, place or service; it must be reopened and offered again. Before confirmation, an offer shows city and service, not client or address.
 - Clock-in is allowed on the visit day until the visit ends; clock-out is allowed until the end of the following day. Entry instructions are hidden after the visit.
 - Emails do not name clients. Linking a caregiver account is restricted to Owners and Admins.
+
+- Imported clients default to *inquiry* unless the file says otherwise.
+- An import row is a possible duplicate when a client has the same name and the same (or a blank) birth date, or a caregiver has the same email, or the same name and phone number. Duplicates are skipped, never merged.
 
 ## Defaults in use; confirm if needed
 
@@ -68,29 +86,11 @@ These choices are present in the implementation but have not been confirmed as p
 
 ## Open questions for the product team
 
-### Timesheets: built with defaults, confirm
+Answered on 13 December 2026; see **Decided** above. Still open:
 
-Built with the defaults shown. Each can be changed: period and approvers in settings or permissions, rates per engagement.
-
-| # | Question | Options | Current default |
-|---|---|---|---|
-| 1 | How long is a timesheet period? | Weekly, every two weeks, or twice a month | Every two weeks from Monday 5 January 2026 |
-| 2 | Who approves timesheets? | Owners and Admins, also Schedulers, or a named person | Owners and Admins |
-| 3 | What are the pay rates? | Per caregiver, per engagement type, or per service | Per engagement, left blank |
-
-### Needed later
-
-1. Confirm invoice-draft billing rates and tax handling. The current model uses one hourly rate per client agreement, with no rate per service.
-2. Which email service should be used for the pilot?
-3. Is the four-hour contractor offer deadline shown in the settings mockup approved, or should it remain unset by default?
-4. Are the credential-only override rule and verification choices above correct, including the 15-minute tolerance and meaning of “short”?
-5. May a caregiver work for more than one agency on Parocare? The current design requires a separate email for each agency.
-6. Does the authorization PRD's role management require screens in Phase 1?
-7. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) apply to Parocare?
-8. Should the repository remain public?
-9. Which deployment region should be used? A Canadian AWS region has been suggested but is not required by the current documents.
-
-Offer deadlines, rates, geofence policy, approvers and pilot pricing remain unset. Drag-and-drop, GPS and signatures remain out of scope unless the product requirements change.
+1. A domain name for production. Until one is chosen, the deployment uses `sslip.io` names built from the server's IP address.
+2. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) apply to Parocare.
+3. The Oracle region of the existing VPS. A Canadian region keeps data in Canada, which simplifies the BC privacy (PIPA) review.
 
 ## Reporting definitions
 

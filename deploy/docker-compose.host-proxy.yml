@@ -1,0 +1,16 @@
+# For a server that already runs its own Caddy (or nginx) on ports 80 and 443.
+# The bundled Caddy is switched off, and the apps listen on localhost only, for the
+# server's proxy to forward to. Turn on by adding this line to deploy/.env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.host-proxy.yml
+# Then add the four sites in Caddyfile.host-proxy to the server's /etc/caddy/Caddyfile.
+services:
+  caddy:
+    profiles: [bundled-proxy]
+  api:
+    ports: ['127.0.0.1:4000:3000']
+  web:
+    ports: ['127.0.0.1:4001:3000']
+  admin:
+    ports: ['127.0.0.1:4002:3000']
+  site:
+    ports: ['127.0.0.1:4003:3000']

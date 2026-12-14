@@ -15,6 +15,8 @@ type Caregiver = Data<'/api/v1/caregivers'>[number];
 
 const schema = z.object({
   serviceType: optional(),
+  serviceFrequency: optional(),
+  preferences: optional(2000),
   careNotes: optional(5000),
   requiredCredentialTypeIds: z.array(z.string()),
   requiredSkills: optional(2000),
@@ -47,6 +49,8 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
           <Details
             items={[
               ['Service', current.serviceType],
+              ['How often', current.serviceFrequency],
+              ['Preferences', current.preferences],
               ['Care requirements', current.careNotes],
               ['Required credentials', names(current.requiredCredentialTypeIds, typeOptions)],
               ['Required skills', current.requiredSkills.join(', ')],
@@ -68,6 +72,8 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                   schema={schema}
                   initial={{
                     serviceType: current.serviceType ?? '',
+                    serviceFrequency: current.serviceFrequency ?? '',
+                    preferences: current.preferences ?? '',
                     careNotes: current.careNotes ?? '',
                     requiredCredentialTypeIds: current.requiredCredentialTypeIds,
                     requiredSkills: current.requiredSkills.join(', '),
@@ -75,6 +81,17 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                   }}
                   fields={[
                     { name: 'serviceType', label: 'Service' },
+                    {
+                      name: 'serviceFrequency',
+                      label: 'How often',
+                      hint: 'For example: weekdays, mornings; or 3 visits a week',
+                    },
+                    {
+                      name: 'preferences',
+                      label: 'Preferences',
+                      type: 'textarea',
+                      hint: 'For example language or caregiver preferences. Guidance, not a rule',
+                    },
                     { name: 'careNotes', label: 'Care requirements', type: 'textarea' },
                     {
                       name: 'requiredCredentialTypeIds',
@@ -99,6 +116,8 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                     path,
                     body: {
                       serviceType: blankToNull(values.serviceType),
+                      serviceFrequency: blankToNull(values.serviceFrequency),
+                      preferences: blankToNull(values.preferences),
                       careNotes: blankToNull(values.careNotes),
                       requiredCredentialTypeIds: values.requiredCredentialTypeIds,
                       requiredSkills: toList(values.requiredSkills),

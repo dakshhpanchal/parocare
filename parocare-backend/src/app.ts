@@ -44,11 +44,13 @@ import {
   registerAuthRoutes,
   registerPlatformAuthRoutes,
 } from './modules/identity/presentation/auth.routes.js';
+import { registerPortabilityRoutes } from './modules/portability/presentation/portability.routes.js';
 import { registerReportingRoutes } from './modules/reporting/presentation/reporting.routes.js';
 import type { PlatformModule } from './modules/platform/platform.module.js';
 import { registerAgencyDirectoryRoutes } from './modules/platform/presentation/agency-directory.routes.js';
 import { registerSupportSessionRoutes } from './modules/platform/presentation/support-session.routes.js';
 import { registerAgencyCreationRoutes } from './modules/platform/presentation/agency-creation.routes.js';
+import { registerDemoRequestRoutes } from './modules/platform/presentation/demo-request.routes.js';
 import { registerAgencyLifecycleRoutes } from './modules/platform/presentation/agency-lifecycle.routes.js';
 import { AGENCY_PERMISSIONS, Permission } from './shared/auth/permissions.js';
 
@@ -65,8 +67,8 @@ declare module 'fastify' {
 
 const PLATFORM_PREFIX = '/api/platform/';
 const SUPPORT_SESSION_HEADER = 'x-support-session-id';
-const SUPPORT_READ_PERMISSIONS = AGENCY_PERMISSIONS.filter((permission) =>
-  permission.endsWith('.read'),
+const SUPPORT_READ_PERMISSIONS = AGENCY_PERMISSIONS.filter(
+  (permission) => permission.endsWith('.read') && !permission.startsWith('selfService.'),
 ).concat(
   // CSV export is a GET that computes a response without changing agency state.
   Permission.reporting.exports.create,
@@ -89,7 +91,10 @@ export type AppDependencies = {
   trustProxy: boolean;
   authAttemptsPerMinute: number;
   identity: Pick<IdentityModule, 'auth' | 'platformAuth' | 'accounts'>;
-  platform: Pick<PlatformModule, 'agencyDirectory' | 'agencyCreation' | 'agencyLifecycle' | 'supportSessions'>;
+  platform: Pick<
+    PlatformModule,
+    'agencyDirectory' | 'agencyCreation' | 'agencyLifecycle' | 'supportSessions' | 'demoRequests'
+  >;
   agency: Pick<AgencyModule, 'settings'>;
   notifications: Pick<NotificationsModule, 'inbox'>;
   operations: Omit<Operations, 'outboxHandlers' | 'reporting'> & {
@@ -263,6 +268,9 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerSupportSessionRoutes(app, deps.platform.supportSessions);
   registerAgencyCreationRoutes(app, deps.platform.agencyCreation);
   registerAgencyLifecycleRoutes(app, deps.platform.agencyLifecycle);
+  registerDemoRequestRoutes(app, deps.platform.demoRequests, {
+    submissionsPerMinute: deps.authAttemptsPerMinute,
+  });
   registerAccountRoutes(app, deps.identity.accounts, deps.idempotent);
   registerSettingsRoutes(app, deps.agency.settings);
   registerNotificationRoutes(app, deps.notifications.inbox);
@@ -276,12 +284,14 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     billing,
     incidents,
     reporting,
+    portability,
   } = deps.operations;
   if (reporting) registerReportingRoutes(app, reporting.reporting);
   registerTimesheetRoutes(app, timesheets.timesheets);
   registerBillingRoutes(app, billing.billing);
   registerIncidentRoutes(app, incidents.incidents);
   registerClientRoutes(app, clients.clients);
+  registerPortabilityRoutes(app, portability.portability);
   registerCaregiverRoutes(app, caregivers.caregivers);
   registerSchedulingRoutes(app, scheduling.scheduling, deps.idempotent);
   registerCoverageRoutes(app, coverage.coverage, deps.idempotent);

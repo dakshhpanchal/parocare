@@ -2,7 +2,7 @@
 
 import { ApiError } from '@parocare/api';
 import { PlatformPermission, useCan } from '@parocare/permissions/platform';
-import { DataTable, EmptyState, ErrorState, LoadingState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
+import { DataTable, EmptyState, ErrorState, LoadingState, NoAccessState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -35,7 +35,7 @@ export function SupportSessionList() {
     enabled: canRead,
   });
 
-  if (!canRead) return <EmptyState title="You don’t have support-session access" />;
+  if (!canRead) return <NoAccessState title="You don’t have support-session access" />;
   if (query.isPending) return <LoadingState label="Loading support sessions" />;
   if (query.isError) {
     return <ErrorState message={query.error instanceof ApiError ? query.error.message : 'Could not load support sessions.'} onRetry={() => void query.refetch()} />;

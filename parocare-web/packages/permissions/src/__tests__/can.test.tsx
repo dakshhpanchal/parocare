@@ -29,4 +29,28 @@ describe('Can', () => {
 
     expect(screen.getByText('visible')).toBeDefined();
   });
+
+  it('denies access when needAll or needAny is empty', () => {
+    const store = createSessionStore();
+    store.getState().setSession('token', {
+      id: '1',
+      email: 'ops@parocare.test',
+      name: 'Sam',
+      permissions: [PlatformPermission.agencies.read],
+    });
+
+    render(
+      <SessionProvider store={store}>
+        <Can needAll={[]} fallback={<p>denied-all</p>}>
+          <p>allowed-all</p>
+        </Can>
+        <Can needAny={[]} fallback={<p>denied-any</p>}>
+          <p>allowed-any</p>
+        </Can>
+      </SessionProvider>,
+    );
+
+    expect(screen.getByText('denied-all')).toBeDefined();
+    expect(screen.getByText('denied-any')).toBeDefined();
+  });
 });

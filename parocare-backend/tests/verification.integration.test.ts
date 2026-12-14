@@ -171,6 +171,12 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
     // The original evidence is untouched: still only the clock-in.
     const evidence = await ok(owner, 'GET', `/schedule/visits/${unclosed.id}/evidence`);
     expect(evidence.clock).toMatchObject([{ type: 'in', at: `${TODAY} 12:00` }]);
+    // The caregiver is told, by visit date only, never by client name.
+    const [notice] = await ok(carer, 'GET', '/notifications');
+    expect(notice).toMatchObject({
+      title: 'Visit times corrected',
+      body: `The office recorded your visit on ${TODAY} as ${TODAY} 12:00 to ${TODAY} 13:02. Reason: Phone battery died; confirmed with the client`,
+    });
 
     expect(
       (

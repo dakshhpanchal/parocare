@@ -8,6 +8,7 @@ import {
   getSupportSessionHeaders,
   hasStoredSupportContext,
   leaveSupportMode,
+  listSupportPermissions,
   pauseSupportAccess,
   persistSupportAccess,
   readStoredSupportAccess,
@@ -59,6 +60,13 @@ describe('agency support access state', () => {
     expect(readStoredSupportAccess()).toEqual(access);
     expect(readStoredSupportTerminal()).toBeNull();
     expect(getSupportSessionHeaders()).toEqual({ 'x-support-session-id': access.sessionId });
+  });
+
+  it('includes read and export permissions without caregiver self-service', () => {
+    const permissions = listSupportPermissions();
+    expect(permissions.some((permission) => permission.startsWith('selfService.'))).toBe(false);
+    expect(permissions).toContain('agency.settings.read');
+    expect(permissions).toContain('reporting.exports.create');
   });
 
   it.each(['ended', 'expired', 'unavailable'] as const)(

@@ -48,6 +48,8 @@ export const clientLocationsTable = pgTable('client_locations', {
 export const clientRequirementsTable = pgTable('client_requirements', {
   ...child(),
   serviceType: varchar('service_type', { length: 200 }),
+  serviceFrequency: varchar('service_frequency', { length: 200 }),
+  preferences: text('preferences'),
   careNotes: text('care_notes'),
   requiredCredentialTypeIds: uuid('required_credential_type_ids').array().notNull(),
   requiredSkills: text('required_skills').array().notNull(),

@@ -292,6 +292,8 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       status: 'active',
       skills: o.skills ?? [],
       preferredWeeklyMinutes: (o.hours ?? 30) * 60,
+      serviceAreas: people.size % 2 === 0 ? ['Vancouver', 'Burnaby'] : ['Vancouver', 'Richmond'],
+      workPreferences: people.size % 3 === 0 ? 'Prefers mornings; no overnight visits' : null,
     });
     if (o.kind) {
       await caregivers.addEngagement(office, added.id, {
@@ -453,6 +455,8 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     });
     await clients.saveRequirements(office, added.id, {
       serviceType: service,
+      serviceFrequency: 'Weekdays',
+      preferences: null,
       careNotes: null,
       requiredCredentialTypeIds: (need.credentials ?? []).map(typeId),
       requiredSkills: need.skills ?? [],
@@ -673,6 +677,8 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     status: 'inactive',
     skills: tom.skills,
     preferredWeeklyMinutes: tom.preferredWeeklyMinutes,
+    serviceAreas: tom.serviceAreas,
+    workPreferences: tom.workPreferences,
     version: tom.version,
   });
   await changeStatus(client('Helen Brooks').id, 'hospitalized', 'Admitted, expected five days');

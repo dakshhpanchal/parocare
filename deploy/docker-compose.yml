@@ -1,0 +1,120 @@
+# Parocare on one server: Postgres, the API, three Next.js apps and Caddy for HTTPS.
+# deploy/scripts/deploy.sh pulls the images GitHub Actions builds; BUILD_LOCALLY=1 builds here.
+
+x-web-build: &web-build
+  context: ../parocare-web
+  dockerfile: Dockerfile
+  args: &web-args
+    NEXT_PUBLIC_API_BASE_URL: https://api.${BASE_DOMAIN:?set BASE_DOMAIN in .env}
+    NEXT_PUBLIC_ADMIN_API_BASE_URL: https://api.${BASE_DOMAIN}
+    NEXT_PUBLIC_AGENCY_APP_URL: https://app.${BASE_DOMAIN}
+    NEXT_PUBLIC_ADMIN_APP_URL: https://admin.${BASE_DOMAIN}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: paro_care
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: paro_care
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U paro_care -d paro_care']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+    # No published port: only the API reaches the database.
+
+  api:
+    image: ghcr.io/vedantsinggh/parocare-api:${IMAGE_TAG:-latest}
+    build: ../parocare-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://paro_care:${POSTGRES_PASSWORD}@postgres:5432/paro_care
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      WEB_APP_URL: https://app.${BASE_DOMAIN}
+      CORS_ORIGINS: https://${BASE_DOMAIN},https://app.${BASE_DOMAIN},https://admin.${BASE_DOMAIN}
+      TRUST_PROXY: 'true'
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      DEMO_REQUEST_NOTIFY_EMAIL: ${DEMO_REQUEST_NOTIFY_EMAIL:-}
+    # Migrations run on every start; applied ones are skipped.
+    command: ['sh', '-c', 'node dist/database/migrate-cli.js && exec node dist/server.js']
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/ready >/dev/null || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *logging
+
+  web:
+    image: ghcr.io/vedantsinggh/parocare-web:${IMAGE_TAG:-latest}
+    build:
+      <<: *web-build
+      args:
+        <<: *web-args
+        APP: web
+    restart: unless-stopped
+    logging: *logging
+
+  admin:
+    image: ghcr.io/vedantsinggh/parocare-admin:${IMAGE_TAG:-latest}
+    build:
+      <<: *web-build
+      args:
+        <<: *web-args
+        APP: admin
+    restart: unless-stopped
+    logging: *logging
+
+  site:
+    image: ghcr.io/vedantsinggh/parocare-site:${IMAGE_TAG:-latest}
+    build:
+      <<: *web-build
+      args:
+        <<: *web-args
+        APP: site
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api, web, admin, site]
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  postgres:
+  caddy_data:
+  caddy_config:

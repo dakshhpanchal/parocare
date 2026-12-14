@@ -416,10 +416,10 @@ export class DrizzleReportingRepository implements ReportingRepository {
       ? await this.db().select({
           status: draftsTable.status,
           count: sql<number>`count(*)::int`,
-          billableMinutes: sql<number>`coalesce(sum(${draftsTable.billableMinutes}),0)::int`,
-          subtotalCents: sql<number>`coalesce(sum(${draftsTable.subtotalCents}),0)::int`,
-          taxCents: sql<number>`coalesce(sum(${draftsTable.taxCents}),0)::int`,
-          totalCents: sql<number>`coalesce(sum(${draftsTable.totalCents}),0)::int`,
+          billableMinutes: sql<string>`coalesce(sum(${draftsTable.billableMinutes}),0)::bigint`,
+          subtotalCents: sql<string>`coalesce(sum(${draftsTable.subtotalCents}),0)::bigint`,
+          taxCents: sql<string>`coalesce(sum(${draftsTable.taxCents}),0)::bigint`,
+          totalCents: sql<string>`coalesce(sum(${draftsTable.totalCents}),0)::bigint`,
         }).from(draftsTable).where(and(...draftParts)).groupBy(draftsTable.status)
         .orderBy(asc(draftsTable.status)).limit(draftLimit).offset(draftOffset)
       : [];

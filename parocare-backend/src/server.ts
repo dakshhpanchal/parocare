@@ -18,12 +18,17 @@ async function shutdown(signal: string): Promise<void> {
   await database.close();
 }
 
-process.once('SIGINT', () => {
-  void shutdown('SIGINT').then(() => process.exit(0));
-});
-process.once('SIGTERM', () => {
-  void shutdown('SIGTERM').then(() => process.exit(0));
-});
+function handleSignal(signal: string): void {
+  void shutdown(signal)
+    .then(() => process.exit(0))
+    .catch((error: unknown) => {
+      app.log.error({ err: error, signal }, 'shutdown failed');
+      process.exit(1);
+    });
+}
+
+process.once('SIGINT', () => handleSignal('SIGINT'));
+process.once('SIGTERM', () => handleSignal('SIGTERM'));
 
 await app.listen({ host: env.HOST, port: env.PORT });
 outboxWorker.start(OUTBOX_POLL_INTERVAL_MS);

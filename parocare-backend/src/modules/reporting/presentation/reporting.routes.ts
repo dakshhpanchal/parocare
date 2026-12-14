@@ -9,7 +9,7 @@ import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, successSchema } from '../../../shared/http/schemas.js';
 import type { ReportingService } from '../application/reporting-service.js';
 import { REPORT_IDS } from '../domain/reporting.js';
-import { csvDocument } from './csv.js';
+import { csvDocument } from '../../../shared/csv/csv.js';
 
 const dateRange = z.object({
   from: z.iso.date().optional(),
@@ -133,6 +133,8 @@ export function registerReportingRoutes(app: FastifyInstance, reporting: Reporti
       response: { 200: z.string() },
       params: z.strictObject({ report: z.enum(REPORT_IDS) }),
       querystring: reportFilter.extend({
+        status: z.enum(['scheduled', 'in_progress', 'completed', 'cancelled']).optional(),
+        grouping: z.enum(['status', 'day']).default('status'),
         caregiverId: z.uuid().optional(),
         asOf: z.iso.date().optional(),
       }),
@@ -144,7 +146,8 @@ export function registerReportingRoutes(app: FastifyInstance, reporting: Reporti
     const filter = validateRange(request.query);
     const { headers, rows } = await reporting.exportRows(actor, report, {
       ...filter,
-      grouping: 'status',
+      grouping: request.query.grouping,
+      ...(request.query.status ? { status: request.query.status } : {}),
       ...(request.query.caregiverId ? { caregiverId: request.query.caregiverId } : {}),
       ...(request.query.asOf ? { asOf: request.query.asOf } : {}),
     });

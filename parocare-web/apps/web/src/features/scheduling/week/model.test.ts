@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { rowsFor, toneOf, type Visit } from './model';
+import { rowsFor, searchVisits, toneOf, type Visit } from './model';
 
 const visit = (over: Partial<Visit>) =>
   ({
@@ -37,5 +37,17 @@ describe('week rows', () => {
     const broken = visit({ caregiverId: null, problems: problem });
     expect(rowsFor('open', [broken, visit({ id: '2' })])).toHaveLength(1);
     expect(rowsFor('open', [visit({ status: 'cancelled', caregiverId: null })])).toEqual([]);
+  });
+});
+
+describe('schedule search', () => {
+  it('matches client, caregiver or service, ignoring case', () => {
+    const visits = [
+      visit({ id: '1' }),
+      visit({ id: '2', clientName: 'Helen', caregiverName: null, service: 'Bathing' }),
+    ];
+    expect(searchVisits(visits, 'asha').map((item) => item.id)).toEqual(['1']);
+    expect(searchVisits(visits, ' BATH ').map((item) => item.id)).toEqual(['2']);
+    expect(searchVisits(visits, '')).toHaveLength(2);
   });
 });

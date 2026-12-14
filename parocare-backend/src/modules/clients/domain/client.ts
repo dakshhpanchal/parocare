@@ -45,6 +45,10 @@ export type Location = RecordMeta & {
 export type Requirements = RecordMeta & {
   clientId: string;
   serviceType: string | null;
+  /** How often service is needed, for example "Weekdays, mornings". */
+  serviceFrequency: string | null;
+  /** What the client prefers, such as caregiver gender or language. Guidance, not a rule. */
+  preferences: string | null;
   careNotes: string | null;
   requiredCredentialTypeIds: string[];
   requiredSkills: string[];

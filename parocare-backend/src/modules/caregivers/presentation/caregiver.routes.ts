@@ -39,6 +39,8 @@ const profileBody = {
     .min(0)
     .max(7 * MINUTES_PER_DAY)
     .nullable(),
+  serviceAreas: textList.default([]),
+  workPreferences: optionalText(2000).default(null),
 };
 const engagementBody = {
   type: engagementType,
@@ -70,6 +72,8 @@ const caregiver = z.object({
   userId: z.string().nullable(),
   skills: z.array(z.string()),
   preferredWeeklyMinutes: z.number().int().nullable(),
+  serviceAreas: z.array(z.string()),
+  workPreferences: z.string().nullable(),
 });
 const summary = caregiver.extend({
   engagement: engagementType.nullable(),

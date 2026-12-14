@@ -17,11 +17,10 @@ import { useState } from 'react';
 import { useInbox, useMarkRead, useUnreadCount } from './api';
 import { FollowUps } from './follow-ups';
 import { categoryLabel, dateTime } from './format';
-import { useSupportAccess } from '@/features/support/support-access-provider';
 
 const PAGE_SIZE = 20;
 
-function Inbox({ readOnly }: { readOnly: boolean }) {
+function Inbox({ canUpdate }: { canUpdate: boolean }) {
   const [page, setPage] = useState(1);
   const inbox = useInbox(page, PAGE_SIZE);
   const markRead = useMarkRead();
@@ -56,14 +55,14 @@ function Inbox({ readOnly }: { readOnly: boolean }) {
                 <Button asChild variant="outline" size="small">
                   <Link
                     href={item.link}
-                    {...(readOnly ? {} : { onClick: () => markRead.mutate(item.id) })}
+                    {...(canUpdate ? { onClick: () => markRead.mutate(item.id) } : {})}
                     aria-label={`Open: ${item.title}`}
                   >
                     Open
                   </Link>
                 </Button>
               ) : null}
-              {item.readAt || readOnly ? null : (
+              {item.readAt || !canUpdate ? null : (
                 <Button
                   variant="ghost"
                   size="small"
@@ -83,9 +82,8 @@ function Inbox({ readOnly }: { readOnly: boolean }) {
 }
 
 export function NotificationsPage() {
-  const support = useSupportAccess();
-  const readOnly = support.status === 'active';
   const canRead = useCan(Permission.notifications.inbox.read);
+  const canUpdate = useCan(Permission.notifications.inbox.update);
   const canFollowUp = useCan(Permission.notifications.deliveries.read);
   const unread = useUnreadCount();
   const markRead = useMarkRead();
@@ -95,7 +93,7 @@ export function NotificationsPage() {
         title="Notifications"
         description="News about your work and anything that needs a call"
         action={
-          unread.data?.unread && !readOnly ? (
+          unread.data?.unread && canUpdate ? (
             <Button variant="outline" onClick={() => markRead.mutate('all')}>
               Mark all read
             </Button>
@@ -103,7 +101,7 @@ export function NotificationsPage() {
         }
       />
       {canFollowUp ? <FollowUps /> : null}
-      {canRead ? <Inbox readOnly={readOnly} /> : <NoAccessState />}
+      {canRead ? <Inbox canUpdate={canUpdate} /> : <NoAccessState />}
     </>
   );
 }

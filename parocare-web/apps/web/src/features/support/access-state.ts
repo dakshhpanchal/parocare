@@ -1,3 +1,14 @@
+import { Permission, listAgencyPermissions } from '@parocare/permissions';
+
+export function listSupportPermissions(): string[] {
+  return [
+    ...listAgencyPermissions().filter(
+      (permission) => permission.endsWith('.read') && !permission.startsWith('selfService.'),
+    ),
+    Permission.reporting.exports.create,
+  ];
+}
+
 export type SupportAccess = {
   sessionId: string;
   tenantId: string;

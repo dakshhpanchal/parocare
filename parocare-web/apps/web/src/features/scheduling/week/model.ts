@@ -56,3 +56,14 @@ export function rowsFor(view: View, visits: readonly Visit[]): Row[] {
     a.key === '' ? -1 : b.key === '' ? 1 : a.label.localeCompare(b.label),
   );
 }
+
+/** Visits whose client, caregiver or service contains the text, ignoring case. */
+export function searchVisits(visits: readonly Visit[], text: string): Visit[] {
+  const wanted = text.trim().toLowerCase();
+  if (!wanted) return [...visits];
+  return visits.filter((visit) =>
+    [visit.clientName, visit.caregiverName, visit.service].some((value) =>
+      value?.toLowerCase().includes(wanted),
+    ),
+  );
+}

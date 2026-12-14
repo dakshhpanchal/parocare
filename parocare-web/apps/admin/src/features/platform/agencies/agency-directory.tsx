@@ -2,7 +2,7 @@
 
 import { ApiError } from '@parocare/api';
 import { useCan } from '@parocare/permissions/platform';
-import { Button, DataTable, EmptyState, ErrorState, Input, LoadingState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
+import { Button, DataTable, EmptyState, ErrorState, Input, LoadingState, NoAccessState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -47,7 +47,7 @@ export function AgencyDirectory() {
     enabled: canRead,
   });
 
-  if (!canRead) return <EmptyState title="You don’t have agency directory access" />;
+  if (!canRead) return <NoAccessState title="You don’t have agency directory access" />;
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

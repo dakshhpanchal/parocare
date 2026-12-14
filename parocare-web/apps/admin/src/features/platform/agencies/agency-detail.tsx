@@ -3,7 +3,7 @@
 import { ApiError } from '@parocare/api';
 import { useCan } from '@parocare/permissions/platform';
 import { PlatformPermission } from '@parocare/permissions/platform';
-import { Alert, Button, Dialog, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge, TextAreaField } from '@parocare/ui';
+import { Alert, Button, Dialog, ErrorState, LoadingState, NoAccessState, PageHeader, StatusBadge, TextAreaField } from '@parocare/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -46,7 +46,7 @@ export function AgencyDetail() {
     },
   });
 
-  if (!canRead) return <EmptyState title="You don’t have agency directory access" />;
+  if (!canRead) return <NoAccessState title="You don’t have agency directory access" />;
   if (agency.isPending) return <LoadingState label="Loading agency" />;
   if (agency.isError) {
     return <ErrorState message={agency.error instanceof ApiError ? agency.error.message : 'Could not load this agency.'} onRetry={() => void agency.refetch()} />;

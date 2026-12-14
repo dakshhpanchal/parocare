@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { csvDocument, csvEscape } from '../src/modules/reporting/presentation/csv.js';
+import { csvDocument, csvEscape } from '../src/shared/csv/csv.js';
 import { isVerifiedCompletedVisit, MostFrequentCaregiverV1 } from '../src/modules/reporting/domain/continuity.js';
 
 describe('continuity v1', () => {
