@@ -204,12 +204,57 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     expect(await code(scheduler, 'POST', '/agency/areas', { name: 'North' })).toBe('FORBIDDEN');
     expect(await ok(other.owner, 'GET', '/agency/areas')).toMatchObject({ travel: [{}] });
 
+    const profile = (areaIds: string[], version: number) => ({
+      name: 'Asha',
+      email: `asha@${w.label}.test`,
+      phone: null,
+      status: 'active',
+      skills: [],
+      preferredWeeklyMinutes: null,
+      gender: 'female',
+      areaIds,
+      version,
+    });
+    const both = await ok(
+      w.owner,
+      'PATCH',
+      `/caregivers/${w.people.Asha!.id}`,
+      profile(
+        [w.west.id, w.east.id],
+        (await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}`)).version,
+      ),
+    );
+
     // Removing an area clears its travel times.
     await ok(w.owner, 'DELETE', `/agency/areas/${w.east.id}`);
     expect(await ok(w.owner, 'GET', '/agency/areas')).toMatchObject({
       areas: [{ name: 'West' }],
       travel: [],
     });
+
+    // Records still in the removed area can be saved; the old area is dropped.
+    const [home] = await ok(w.owner, 'GET', `/clients/${w.james.id}/locations`);
+    expect(home.areaId).toBe(w.east.id);
+    const saved = await ok(w.owner, 'PATCH', `/clients/${w.james.id}/locations/${home.id}`, {
+      label: home.label,
+      addressLine1: home.addressLine1,
+      addressLine2: null,
+      city: home.city,
+      province: home.province,
+      postalCode: home.postalCode,
+      accessNotes: null,
+      isPrimary: true,
+      areaId: w.east.id,
+      version: home.version,
+    });
+    expect(saved.areaId).toBeNull();
+    const kept = await ok(
+      w.owner,
+      'PATCH',
+      `/caregivers/${w.people.Asha!.id}`,
+      profile([w.west.id, w.east.id], both.version),
+    );
+    expect(kept.areaIds).toEqual([w.west.id]);
   });
 
   it('blocks a missing skill or a strict gender rule, and warns about the rest', async () => {

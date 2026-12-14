@@ -265,9 +265,9 @@ export class ClientService {
   addLocation(actor: ActorContext, clientId: string, input: LocationInput): Promise<Location> {
     authorize(actor, P.clients.locations.create);
     return this.underClient(actor, clientId, async () => {
-      await this.assertArea(actor.tenantId, input.areaId);
+      const areaId = await this.liveArea(actor.tenantId, input.areaId, null);
       await this.demoteOthers(this.location, actor, clientId, input.isPrimary);
-      return this.records.create(this.location, actor, { ...input, clientId });
+      return this.records.create(this.location, actor, { ...input, areaId, clientId });
     });
   }
 
@@ -280,10 +280,10 @@ export class ClientService {
     authorize(actor, P.clients.locations.update);
     const { version, ...patch } = input;
     return this.underClient(actor, clientId, async () => {
-      await this.child(this.location, actor, clientId, id);
-      await this.assertArea(actor.tenantId, patch.areaId);
+      const current = await this.child(this.location, actor, clientId, id);
+      const areaId = await this.liveArea(actor.tenantId, patch.areaId, current.areaId);
       await this.demoteOthers(this.location, actor, clientId, patch.isPrimary, id);
-      return this.records.change(this.location, actor, id, version, patch);
+      return this.records.change(this.location, actor, id, version, { ...patch, areaId });
     });
   }
 
@@ -315,10 +315,19 @@ export class ClientService {
     });
   }
 
-  private async assertArea(tenantId: string, areaId: string | null): Promise<void> {
-    if (areaId && (await this.areas(tenantId, [areaId])).length === 0) {
-      throw new ValidationError('That area isn’t in your agency.');
+  /** The area to save: one removed since it was saved becomes none; others are refused. */
+  private async liveArea(
+    tenantId: string,
+    areaId: string | null,
+    saved: string | null,
+  ): Promise<string | null> {
+    if (!areaId || (await this.areas(tenantId, [areaId])).length > 0) {
+      return areaId;
     }
+    if (areaId === saved) {
+      return null;
+    }
+    throw new ValidationError('That area isn’t in your agency.');
   }
 
   private async assertKnown(tenantId: string, values: RequirementsInput): Promise<void> {
