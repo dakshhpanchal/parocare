@@ -10390,12 +10390,19 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "postalPrefixes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
                             },
                             "required": [
                               "id",
                               "version",
-                              "name"
+                              "name",
+                              "postalPrefixes"
                             ],
                             "additionalProperties": false
                           }
@@ -10496,6 +10503,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "postalPrefixes": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 10
+                    }
                   }
                 },
                 "required": [
@@ -10535,12 +10550,19 @@
                         },
                         "name": {
                           "type": "string"
+                        },
+                        "postalPrefixes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "id",
                         "version",
-                        "name"
+                        "name",
+                        "postalPrefixes"
                       ],
                       "additionalProperties": false
                     },
@@ -10594,6 +10616,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "postalPrefixes": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 10
+                    }
                   },
                   "version": {
                     "type": "integer",
@@ -10652,12 +10682,19 @@
                         },
                         "name": {
                           "type": "string"
+                        },
+                        "postalPrefixes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "id",
                         "version",
-                        "name"
+                        "name",
+                        "postalPrefixes"
                       ],
                       "additionalProperties": false
                     },
@@ -17325,6 +17362,105 @@
         }
       }
     },
+    "/api/v1/agency/travel/missing": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pairs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "firstAreaId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "secondAreaId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "firstAreaName": {
+                                "type": "string"
+                              },
+                              "secondAreaName": {
+                                "type": "string"
+                              },
+                              "uses": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "firstAreaId",
+                              "secondAreaId",
+                              "firstAreaName",
+                              "secondAreaName",
+                              "uses"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "pairs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/schedule/week": {
       "get": {
         "parameters": [
@@ -17492,6 +17628,25 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "warnings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "message"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -17519,7 +17674,8 @@
                               "priority",
                               "extraTravelAgreed",
                               "moveNote",
-                              "problems"
+                              "problems",
+                              "warnings"
                             ],
                             "additionalProperties": false
                           }
@@ -17832,6 +17988,25 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "warnings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -17859,7 +18034,8 @@
                           "priority",
                           "extraTravelAgreed",
                           "moveNote",
-                          "problems"
+                          "problems",
+                          "warnings"
                         ],
                         "additionalProperties": false
                       }
@@ -18315,6 +18491,25 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -18342,7 +18537,8 @@
                         "priority",
                         "extraTravelAgreed",
                         "moveNote",
-                        "problems"
+                        "problems",
+                        "warnings"
                       ],
                       "additionalProperties": false
                     },
@@ -18716,6 +18912,25 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -18743,7 +18958,8 @@
                         "priority",
                         "extraTravelAgreed",
                         "moveNote",
-                        "problems"
+                        "problems",
+                        "warnings"
                       ],
                       "additionalProperties": false
                     },
@@ -19024,6 +19240,25 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "warnings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -19051,7 +19286,8 @@
                             "priority",
                             "extraTravelAgreed",
                             "moveNote",
-                            "problems"
+                            "problems",
+                            "warnings"
                           ],
                           "additionalProperties": false
                         },
@@ -19306,6 +19542,25 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -19333,7 +19588,8 @@
                         "priority",
                         "extraTravelAgreed",
                         "moveNote",
-                        "problems"
+                        "problems",
+                        "warnings"
                       ],
                       "additionalProperties": false
                     },
@@ -19942,6 +20198,25 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "warnings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "message"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -19969,7 +20244,8 @@
                               "priority",
                               "extraTravelAgreed",
                               "moveNote",
-                              "problems"
+                              "problems",
+                              "warnings"
                             ],
                             "additionalProperties": false
                           },
@@ -20352,6 +20628,25 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -20379,7 +20674,8 @@
                         "priority",
                         "extraTravelAgreed",
                         "moveNote",
-                        "problems"
+                        "problems",
+                        "warnings"
                       ],
                       "additionalProperties": false
                     },
@@ -20579,6 +20875,25 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "warnings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -20606,7 +20921,8 @@
                             "priority",
                             "extraTravelAgreed",
                             "moveNote",
-                            "problems"
+                            "problems",
+                            "warnings"
                           ],
                           "additionalProperties": false
                         },
@@ -21445,6 +21761,25 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "warnings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "message"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -21472,7 +21807,8 @@
                               "priority",
                               "extraTravelAgreed",
                               "moveNote",
-                              "problems"
+                              "problems",
+                              "warnings"
                             ],
                             "additionalProperties": false
                           },
@@ -21757,6 +22093,25 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "warnings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -21784,7 +22139,8 @@
                             "priority",
                             "extraTravelAgreed",
                             "moveNote",
-                            "problems"
+                            "problems",
+                            "warnings"
                           ],
                           "additionalProperties": false
                         },
@@ -22223,6 +22579,25 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "warnings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -22250,7 +22625,8 @@
                             "priority",
                             "extraTravelAgreed",
                             "moveNote",
-                            "problems"
+                            "problems",
+                            "warnings"
                           ],
                           "additionalProperties": false
                         },

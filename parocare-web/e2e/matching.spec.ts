@@ -151,3 +151,42 @@ test('areas, matching rules, EP0 first and moving an EP1 visit', async ({ page }
   await expect(page.getByText('EP0: never miss')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Move to another day' })).toHaveCount(0);
 });
+
+test('a postal prefix fills the area of a new address, and addresses without one are flagged', async ({
+  page,
+}) => {
+  const { email } = createAgency();
+  await page.goto(`${WEB}/login`);
+  await signIn(page, email);
+  await nav(page, 'Settings').click();
+  await page.getByRole('button', { name: 'Add area' }).click();
+  const form = dialog(page, 'Add area');
+  await form.getByLabel('Area name').fill('Kitsilano');
+  await form.getByLabel('Postal prefixes').fill('v6k, V6J');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('cell', { name: 'V6J, V6K' })).toBeVisible();
+
+  await nav(page, 'Clients').click();
+  await page.getByRole('button', { name: 'New client' }).click();
+  const client = dialog(page, 'New client');
+  await client.getByLabel('Full name').fill('Doris Campbell');
+  await client.getByLabel('Starting status').selectOption('active');
+  await client.getByRole('button', { name: 'Add client' }).click();
+  await page.getByRole('link', { name: 'Doris Campbell' }).click();
+  await page.getByRole('tab', { name: 'Locations' }).click();
+  for (const [label, postal] of [
+    ['Home', 'V6K 3B3'],
+    ['Daughter', 'V5L 1A1'],
+  ]) {
+    await page.getByRole('button', { name: 'Add location' }).click();
+    const place = dialog(page, 'Add location');
+    await place.getByLabel('Label').fill(label!);
+    await place.getByLabel('Street address').fill('4105 Dunbar Street');
+    await place.getByLabel('City').fill('Vancouver');
+    await place.getByLabel('Postal code').fill(postal!);
+    await place.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('cell', { name: new RegExp(`^${label}`) })).toBeVisible();
+  }
+  await expect(page.getByRole('cell', { name: 'Kitsilano', exact: true })).toBeVisible();
+  await expect(page.getByText('No area: travel unknown')).toBeVisible();
+});

@@ -22,7 +22,8 @@ type CreateAgencyInput = {
 };
 
 type ProvisioningAttribution =
-  { kind: 'cli' } | { kind: 'platform'; operatorId: string; requestId: string };
+  | { kind: 'cli' }
+  | { kind: 'platform'; operatorId: string; requestId: string };
 
 /**
  * Creates the first accounts from the command line. The admin portal will create agencies;

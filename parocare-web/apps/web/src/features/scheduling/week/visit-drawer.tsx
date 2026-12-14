@@ -151,6 +151,19 @@ export function VisitDrawer({
           ))}
         </ul>
       ) : null}
+      {visit.warnings.length > 0 ? (
+        <section
+          aria-label="Travel warnings"
+          className="rounded-md border border-warning bg-muted p-3"
+        >
+          <h3 className="font-medium">Check travel</h3>
+          <ul className="list-disc pl-5">
+            {visit.warnings.map((warning) => (
+              <li key={warning.code}>{warning.message}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <Details
         items={[
           ['Client', visit.clientName],

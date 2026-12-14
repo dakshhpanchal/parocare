@@ -57,18 +57,15 @@ describe('auth client', () => {
 
   it('aborts refresh at its configured deadline without rejecting the persisted login', async () => {
     let requestSignal: AbortSignal | undefined;
-    const fetchMock = vi.fn<typeof fetch>(
-      (_input, init) =>
-        new Promise<Response>((_resolve, reject) => {
-          const signal = init?.signal;
-          if (!signal) {
-            reject(new Error('Expected the configured refresh deadline signal'));
-            return;
-          }
-          requestSignal = signal;
-          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-        }),
-    );
+    const fetchMock = vi.fn<typeof fetch>((_input, init) => new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      if (!signal) {
+        reject(new Error('Expected the configured refresh deadline signal'));
+        return;
+      }
+      requestSignal = signal;
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
     vi.stubGlobal('fetch', fetchMock);
     const store = createSessionStore();
     const auth = createAuthClient({
@@ -90,10 +87,7 @@ describe('auth client', () => {
       throw new TypeError('fetch failed');
     });
 
-    await expect(auth.restoreForRequest()).rejects.toMatchObject({
-      code: 'NETWORK_ERROR',
-      status: null,
-    });
+    await expect(auth.restoreForRequest()).rejects.toMatchObject({ code: 'NETWORK_ERROR', status: null });
   });
 
   it('clears the session even if the sign-out call fails', async () => {

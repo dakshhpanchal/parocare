@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { rowsFor, searchVisits, toneOf, type Visit } from './model';
+import { hasWarnings, rowsFor, searchVisits, toneOf, type Visit } from './model';
 
 const visit = (over: Partial<Visit>) =>
   ({
@@ -11,12 +11,21 @@ const visit = (over: Partial<Visit>) =>
     caregiverName: 'Asha',
     status: 'scheduled',
     problems: [],
+    warnings: [],
     ...over,
   }) as Visit;
 
 const problem = [{ code: 'timeOff', message: 'x' }];
 
 describe('week rows', () => {
+  it('shows a travel warning without calling it a problem', () => {
+    const tight = visit({ warnings: [{ code: 'travelTight', message: 'Only 5 min' }] });
+    expect(toneOf(tight)).toBe('assigned');
+    expect(hasWarnings(tight)).toBe(true);
+    expect(rowsFor('problems', [tight, visit({ id: '2' })])).toHaveLength(1);
+    expect(hasWarnings(visit({ status: 'completed', warnings: tight.warnings }))).toBe(false);
+  });
+
   it('names the state of a visit, worst first', () => {
     expect(toneOf(visit({}))).toBe('assigned');
     expect(toneOf(visit({ caregiverId: null }))).toBe('open');

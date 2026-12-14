@@ -4543,6 +4543,7 @@ export interface paths {
                                     id: string;
                                     version: number;
                                     name: string;
+                                    postalPrefixes: string[];
                                 }[];
                                 travel: {
                                     /** Format: uuid */
@@ -4578,6 +4579,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        postalPrefixes?: string[];
                     };
                 };
             };
@@ -4596,6 +4598,7 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 name: string;
+                                postalPrefixes: string[];
                             };
                             message: string;
                             meta: {
@@ -4671,6 +4674,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        postalPrefixes?: string[];
                         version: number;
                     };
                 };
@@ -4690,6 +4694,7 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 name: string;
+                                postalPrefixes: string[];
                             };
                             message: string;
                             meta: {
@@ -7333,6 +7338,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agency/travel/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                pairs: {
+                                    /** Format: uuid */
+                                    firstAreaId: string;
+                                    /** Format: uuid */
+                                    secondAreaId: string;
+                                    firstAreaName: string;
+                                    secondAreaName: string;
+                                    uses: number;
+                                }[];
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedule/week": {
         parameters: {
             query?: never;
@@ -7395,6 +7455,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -7532,6 +7596,10 @@ export interface paths {
                                 extraTravelAgreed: boolean;
                                 moveNote: string | null;
                                 problems: {
+                                    code: string;
+                                    message: string;
+                                }[];
+                                warnings: {
                                     code: string;
                                     message: string;
                                 }[];
@@ -7717,6 +7785,10 @@ export interface paths {
                                     code: string;
                                     message: string;
                                 }[];
+                                warnings: {
+                                    code: string;
+                                    message: string;
+                                }[];
                             };
                             message: string;
                             meta: {
@@ -7870,6 +7942,10 @@ export interface paths {
                                     code: string;
                                     message: string;
                                 }[];
+                                warnings: {
+                                    code: string;
+                                    message: string;
+                                }[];
                             };
                             message: string;
                             meta: {
@@ -7954,6 +8030,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -8050,6 +8130,10 @@ export interface paths {
                                 extraTravelAgreed: boolean;
                                 moveNote: string | null;
                                 problems: {
+                                    code: string;
+                                    message: string;
+                                }[];
+                                warnings: {
                                     code: string;
                                     message: string;
                                 }[];
@@ -8305,6 +8389,10 @@ export interface paths {
                                         code: string;
                                         message: string;
                                     }[];
+                                    warnings: {
+                                        code: string;
+                                        message: string;
+                                    }[];
                                 };
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -8462,6 +8550,10 @@ export interface paths {
                                     code: string;
                                     message: string;
                                 }[];
+                                warnings: {
+                                    code: string;
+                                    message: string;
+                                }[];
                             };
                             message: string;
                             meta: {
@@ -8540,6 +8632,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -8907,6 +9003,10 @@ export interface paths {
                                         code: string;
                                         message: string;
                                     }[];
+                                    warnings: {
+                                        code: string;
+                                        message: string;
+                                    }[];
                                 };
                                 outcome: {
                                     /** @enum {string} */
@@ -9003,6 +9103,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -9138,6 +9242,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];

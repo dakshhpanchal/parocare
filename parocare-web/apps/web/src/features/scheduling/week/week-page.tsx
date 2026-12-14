@@ -20,6 +20,7 @@ import { addDays, dayLabel, timeRange } from '../../records/clock-text';
 import { Loaded } from '../../records/query-state';
 import { blankToNull } from '../../records/values';
 import {
+  hasWarnings,
   rowsFor,
   searchVisits,
   TONE_LABELS,
@@ -58,6 +59,7 @@ function VisitBlock({ visit, view, onOpen }: { visit: Visit; view: View; onOpen:
         {TONE_LABELS[tone]}
         {visit.status === 'scheduled' && !visit.published ? ' · Draft' : ''}
       </span>
+      {hasWarnings(visit) ? <span className="font-medium text-warning">⚠ Check travel</span> : null}
     </button>
   );
 }

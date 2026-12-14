@@ -53,6 +53,7 @@ export const visitSchema = z.object({
   extraTravelAgreed: z.boolean(),
   moveNote: z.string().nullable(),
   problems: z.array(z.object({ code: z.string(), message: z.string() })),
+  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
 });
 
 export function visitBody(visit: VisitView) {
@@ -109,6 +110,29 @@ export function registerSchedulingRoutes(
   const visits = `${base}/visits`;
   const params = idParams;
   const dated = z.object({ date: calendarDate });
+
+  routes.get(
+    '/api/v1/agency/travel/missing',
+    {
+      schema: {
+        response: one(
+          z.object({
+            pairs: z.array(
+              z.object({
+                firstAreaId: z.uuid(),
+                secondAreaId: z.uuid(),
+                firstAreaName: z.string(),
+                secondAreaName: z.string(),
+                uses: z.number().int(),
+              }),
+            ),
+          }),
+        ),
+      },
+    },
+    async (request) =>
+      success(request.id, { pairs: await scheduling.missingTravel(actorFrom(request)) }),
+  );
 
   routes.get(
     `${base}/week`,

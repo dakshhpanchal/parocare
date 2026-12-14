@@ -22,6 +22,11 @@ export function toneOf(visit: Visit): Tone {
   return visit.caregiverId ? 'assigned' : 'open';
 }
 
+/** Travel to check: never blocks, but worth a look. */
+export function hasWarnings(visit: Visit): boolean {
+  return visit.status === 'scheduled' && visit.warnings.length > 0;
+}
+
 export const TONE_LABELS: Record<Tone, string> = {
   assigned: 'Assigned',
   open: 'Open',
@@ -41,7 +46,7 @@ export function rowsFor(view: View, visits: readonly Visit[]): Row[] {
     if (view === 'open') {
       return tone !== 'cancelled' && tone !== 'done' && !visit.caregiverId;
     }
-    return view === 'problems' ? tone === 'problem' : true;
+    return view === 'problems' ? tone === 'problem' || hasWarnings(visit) : true;
   });
   const rows = new Map<string, Row>();
   for (const visit of shown) {

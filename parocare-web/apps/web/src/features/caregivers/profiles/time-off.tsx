@@ -151,9 +151,7 @@ function Requests({ path, showName }: { path: string; showName: boolean }) {
                             }
                             schema={declineSchema}
                             initial={{ reason: '' }}
-                            fields={[
-                              { name: 'reason', label: 'Reason (required)', type: 'textarea' },
-                            ]}
+                            fields={[{ name: 'reason', label: 'Reason (required)', type: 'textarea' }]}
                             write={({ reason }) => ({
                               method: 'POST',
                               path: `/time-off/${item.id}/decision`,

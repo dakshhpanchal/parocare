@@ -1,7 +1,7 @@
 'use client';
 
 import { Can, Permission, useCan } from '@parocare/permissions';
-import { Button, DataTable, EmptyState } from '@parocare/ui';
+import { Button, DataTable, EmptyState, StatusBadge } from '@parocare/ui';
 
 import { areaName, areaOptions, useAreas } from '../../agency/areas/model';
 import { useRecord } from '../../records/api';
@@ -59,7 +59,13 @@ export function LocationsTab({ clientId }: { clientId: string }) {
                 { header: 'Address', cell: address },
                 {
                   header: 'Area',
-                  cell: (location) => areaName(areas.data, location.areaId) ?? '—',
+                  cell: (location) =>
+                    areaName(areas.data, location.areaId) ??
+                    (areas.data ? (
+                      <StatusBadge tone="warning">No area: travel unknown</StatusBadge>
+                    ) : (
+                      '—'
+                    )),
                 },
                 { header: 'Access', cell: (location) => location.accessNotes ?? '—' },
                 {
