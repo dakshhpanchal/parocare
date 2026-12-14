@@ -265,9 +265,9 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   }
 
   // --- areas: nearby neighbourhoods, and the usual drive between them
-  const west = await areas.add(office, 'West Side');
-  const downtown = await areas.add(office, 'Downtown');
-  const east = await areas.add(office, 'East Side');
+  const west = await areas.add(office, 'West Side', ['V6K', 'V6J', 'V6R']);
+  const downtown = await areas.add(office, 'Downtown', ['V6B', 'V6E', 'V6G', 'V6Z']);
+  const east = await areas.add(office, 'East Side', ['V5L', 'V5N', 'V5T']);
   for (const [from, to, minutes] of [
     [west, downtown, 15],
     [downtown, east, 15],
