@@ -52,6 +52,8 @@ const offer = z.object({
   status: z.enum(OFFER_STATUSES),
   message: z.string().nullable(),
   deadlineText: z.string(),
+  sentText: z.string(),
+  respondedText: z.string().nullable(),
   closedReason: z.string().nullable(),
 });
 const empty = z.object({});

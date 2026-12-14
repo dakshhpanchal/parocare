@@ -8687,6 +8687,8 @@ export interface paths {
                                 status: "pending" | "accepted" | "declined" | "expired" | "confirmed" | "withdrawn";
                                 message: string | null;
                                 deadlineText: string;
+                                sentText: string;
+                                respondedText: string | null;
                                 closedReason: string | null;
                             }[];
                             message: string;

@@ -1211,6 +1211,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       expect(results.filter((result) => result === 'OK')).toHaveLength(1);
       const statuses = (await offers(w, made.id)).map((item: { status: string }) => item.status);
       expect(statuses.sort()).toEqual(['confirmed', 'withdrawn']);
+      // Each offer keeps when it was sent and answered.
+      for (const item of await offers(w, made.id)) {
+        expect(item.sentText).toMatch(/\d/);
+        expect(item.respondedText).toMatch(/\d/);
+      }
 
       const other = await visit(w, { date: TUESDAY });
       await offerTo(w, other.id, priya, 10);

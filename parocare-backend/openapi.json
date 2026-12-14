@@ -20976,6 +20976,13 @@
                           "deadlineText": {
                             "type": "string"
                           },
+                          "sentText": {
+                            "type": "string"
+                          },
+                          "respondedText": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "closedReason": {
                             "nullable": true,
                             "type": "string"
@@ -20988,6 +20995,8 @@
                           "status",
                           "message",
                           "deadlineText",
+                          "sentText",
+                          "respondedText",
                           "closedReason"
                         ],
                         "additionalProperties": false
