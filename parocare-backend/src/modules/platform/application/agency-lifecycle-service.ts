@@ -2,7 +2,10 @@ import type { AuditLog } from '../../../shared/audit/audit-log.js';
 import { authorizePlatform } from '../../../shared/application/platform-authorization.js';
 import { PlatformPermission } from '../../../shared/auth/permissions.js';
 import type { Clock } from '../../../shared/clock/clock.js';
-import { ConcurrentModificationError, NotFoundError } from '../../../shared/errors/domain-error.js';
+import {
+  ConcurrentModificationError,
+  NotFoundError,
+} from '../../../shared/errors/domain-error.js';
 import type { OperatorPrincipal } from '../../../shared/http/actor.js';
 import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
 import type {

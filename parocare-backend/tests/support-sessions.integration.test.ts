@@ -14,86 +14,33 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
 
   beforeEach(async () => {
     h = await createHarness(open);
-    operatorId = await h.identity.provisioning.createOperator({
-      email: 'support@session.test',
-      name: 'Support Operator',
-      password: PASSWORD,
-    });
-    const login = await h.post('/api/platform/v1/auth/login', {
-      email: 'support@session.test',
-      password: PASSWORD,
-    });
+    operatorId = await h.identity.provisioning.createOperator({ email: 'support@session.test', name: 'Support Operator', password: PASSWORD });
+    const login = await h.post('/api/platform/v1/auth/login', { email: 'support@session.test', password: PASSWORD });
     headers = { authorization: `Bearer ${login.json().data.accessToken as string}` };
   });
   afterEach(async () => h.close());
 
   async function agency(label: string): Promise<string> {
-    return (
-      await h.identity.provisioning.createAgency({
-        agencyName: label,
-        ownerEmail: `${label.toLowerCase()}@support.test`,
-        ownerName: 'Agency Owner',
-        password: PASSWORD,
-      })
-    ).agencyId;
+    return (await h.identity.provisioning.createAgency({ agencyName: label, ownerEmail: `${label.toLowerCase()}@support.test`, ownerName: 'Agency Owner', password: PASSWORD })).agencyId;
   }
-  async function start(
-    agencyId: string,
-    justification = 'Customer requested assistance',
-    requestId = randomUUID(),
-  ) {
-    return h.post(
-      `/api/platform/v1/agencies/${agencyId}/support-sessions`,
-      { justification },
-      { headers: { ...headers, 'x-request-id': requestId } },
-    );
+  async function start(agencyId: string, justification = 'Customer requested assistance', requestId = randomUUID()) {
+    return h.post(`/api/platform/v1/agencies/${agencyId}/support-sessions`, { justification }, { headers: { ...headers, 'x-request-id': requestId } });
   }
 
   it('starts for active and suspended agencies with 60-minute expiry and safe attribution', async () => {
     const activeId = await agency('Active Support');
     const suspendedId = await agency('Suspended Support');
-    await h.platform.agencyLifecycle.suspend(
-      { operatorId, permissions: ['platform.agencies.suspend'] },
-      randomUUID(),
-      suspendedId,
-      1,
-    );
+    await h.platform.agencyLifecycle.suspend({ operatorId, permissions: ['platform.agencies.suspend'] }, randomUUID(), suspendedId, 1);
     const req = randomUUID();
     for (const agencyId of [activeId, suspendedId]) {
       const response = await start(agencyId, '  Customer requested assistance  ', req);
       expect(response.statusCode).toBe(201);
       const result = response.json().data;
-      expect(result).toMatchObject({
-        tenantId: agencyId,
-        operatorId,
-        justification: 'Customer requested assistance',
-        status: 'active',
-      });
+      expect(result).toMatchObject({ tenantId: agencyId, operatorId, justification: 'Customer requested assistance', status: 'active' });
       expect(Date.parse(result.expiresAt) - Date.parse(result.createdAt)).toBe(60 * 60_000);
-      expect(Object.keys(result).sort()).toEqual(
-        [
-          'createdAt',
-          'endedAt',
-          'expiresAt',
-          'id',
-          'justification',
-          'operatorId',
-          'status',
-          'tenantId',
-        ].sort(),
-      );
-      const [audit] = await h.context
-        .current()
-        .select()
-        .from(auditLogTable)
-        .where(eq(auditLogTable.entityId, result.id));
-      expect(audit).toMatchObject({
-        tenantId: agencyId,
-        actorId: operatorId,
-        action: 'platform.supportSession.started',
-        entityType: 'supportSession',
-        requestId: req,
-      });
+      expect(Object.keys(result).sort()).toEqual(['createdAt', 'endedAt', 'expiresAt', 'id', 'justification', 'operatorId', 'status', 'tenantId'].sort());
+      const [audit] = await h.context.current().select().from(auditLogTable).where(eq(auditLogTable.entityId, result.id));
+      expect(audit).toMatchObject({ tenantId: agencyId, actorId: operatorId, action: 'platform.supportSession.started', entityType: 'supportSession', requestId: req });
       expect(JSON.stringify(audit?.details)).not.toContain('Customer requested assistance');
       expect(JSON.stringify(result)).not.toMatch(/token|secret|credential/i);
     }
@@ -104,19 +51,8 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     for (const justification of ['', '   ', 'x'.repeat(1001)]) {
       expect((await start(target, justification)).statusCode).toBe(422);
     }
-    expect(
-      (
-        await h.post(
-          `/api/platform/v1/agencies/${randomUUID()}/support-sessions`,
-          { justification: 'ok', extra: 'no' },
-          { headers },
-        )
-      ).statusCode,
-    ).toBe(422);
-    expect(
-      (await h.post(`/api/platform/v1/agencies/${target}/support-sessions`, {}, { headers }))
-        .statusCode,
-    ).toBe(422);
+    expect((await h.post(`/api/platform/v1/agencies/${randomUUID()}/support-sessions`, { justification: 'ok', extra: 'no' }, { headers })).statusCode).toBe(422);
+    expect((await h.post(`/api/platform/v1/agencies/${target}/support-sessions`, {}, { headers })).statusCode).toBe(422);
     expect((await start(randomUUID())).statusCode).toBe(404);
   });
 
@@ -126,73 +62,21 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     const a = (await start(first)).json().data;
     const b = (await start(first)).json().data;
     const c = (await start(second)).json().data;
-    const page = await h.app.inject({
-      method: 'GET',
-      url: '/api/platform/v1/support-sessions?page=1&limit=2',
-      headers,
-    });
+    const page = await h.app.inject({ method: 'GET', url: '/api/platform/v1/support-sessions?page=1&limit=2', headers });
     expect(page.statusCode).toBe(200);
     expect(page.json().pagination).toMatchObject({ page: 1, pageSize: 2, totalItems: 3 });
-    expect(page.json().data.map((row: { id: string }) => row.id)).toEqual(
-      [a.id, b.id, c.id].sort().reverse().slice(0, 2),
-    );
-    const filtered = await h.app.inject({
-      method: 'GET',
-      url: `/api/platform/v1/support-sessions?agencyId=${first}&status=active`,
-      headers,
-    });
+    expect(page.json().data.map((row: { id: string }) => row.id)).toEqual([a.id, b.id, c.id].sort().reverse().slice(0, 2));
+    const filtered = await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions?agencyId=${first}&status=active`, headers });
     expect(filtered.json().pagination.totalItems).toBe(2);
-    expect(
-      (
-        await h.app.inject({
-          method: 'GET',
-          url: `/api/platform/v1/support-sessions/${a.id}`,
-          headers,
-        })
-      ).json().data,
-    ).toMatchObject({ id: a.id, tenantId: first });
-    expect(
-      (
-        await h.app.inject({
-          method: 'GET',
-          url: `/api/platform/v1/support-sessions/${randomUUID()}`,
-          headers,
-        })
-      ).statusCode,
-    ).toBe(404);
+    expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${a.id}`, headers })).json().data).toMatchObject({ id: a.id, tenantId: first });
+    expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${randomUUID()}`, headers })).statusCode).toBe(404);
     h.clock.advance(60 * 60_000);
-    expect(
-      (
-        await h.app.inject({
-          method: 'GET',
-          url: `/api/platform/v1/support-sessions/${a.id}`,
-          headers,
-        })
-      ).json().data.status,
-    ).toBe('expired');
-    const expired = await h.app.inject({
-      method: 'GET',
-      url: '/api/platform/v1/support-sessions?status=expired',
-      headers,
-    });
+    expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${a.id}`, headers })).json().data.status).toBe('expired');
+    const expired = await h.app.inject({ method: 'GET', url: '/api/platform/v1/support-sessions?status=expired', headers });
     expect(expired.json().pagination.totalItems).toBe(3);
-    const before = await h.context
-      .current()
-      .select()
-      .from(supportSessionsTable)
-      .where(eq(supportSessionsTable.id, a.id));
-    expect(
-      (
-        await h.post(`/api/platform/v1/support-sessions/${randomUUID()}/end`, undefined, {
-          headers,
-        })
-      ).statusCode,
-    ).toBe(404);
-    const after = await h.context
-      .current()
-      .select()
-      .from(supportSessionsTable)
-      .where(eq(supportSessionsTable.id, a.id));
+    const before = await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.id, a.id));
+    expect((await h.post(`/api/platform/v1/support-sessions/${randomUUID()}/end`, undefined, { headers })).statusCode).toBe(404);
+    const after = await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.id, a.id));
     expect(after[0]?.expiresAt).toEqual(before[0]?.expiresAt);
   });
 
@@ -200,33 +84,11 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     const target = await agency('End Support');
     const session = (await start(target)).json().data;
     const endRequestId = randomUUID();
-    const first = await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, {
-      headers: { ...headers, 'x-request-id': endRequestId },
-    });
+    const first = await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, { headers: { ...headers, 'x-request-id': endRequestId } });
     expect(first.statusCode).toBe(200);
-    const countBefore = await h.context
-      .current()
-      .select()
-      .from(auditLogTable)
-      .where(
-        and(
-          eq(auditLogTable.entityId, session.id),
-          eq(auditLogTable.action, 'platform.supportSession.ended'),
-        ),
-      );
-    await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, {
-      headers: { ...headers, 'x-request-id': randomUUID() },
-    });
-    const countAfter = await h.context
-      .current()
-      .select()
-      .from(auditLogTable)
-      .where(
-        and(
-          eq(auditLogTable.entityId, session.id),
-          eq(auditLogTable.action, 'platform.supportSession.ended'),
-        ),
-      );
+    const countBefore = await h.context.current().select().from(auditLogTable).where(and(eq(auditLogTable.entityId, session.id), eq(auditLogTable.action, 'platform.supportSession.ended')));
+    await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, { headers: { ...headers, 'x-request-id': randomUUID() } });
+    const countAfter = await h.context.current().select().from(auditLogTable).where(and(eq(auditLogTable.entityId, session.id), eq(auditLogTable.action, 'platform.supportSession.ended')));
     expect(countBefore).toHaveLength(1);
     expect(countAfter).toHaveLength(1);
     expect(countBefore[0]).toMatchObject({
@@ -237,29 +99,12 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
       entityId: session.id,
       requestId: endRequestId,
     });
-    const [stored] = await h.context
-      .current()
-      .select()
-      .from(supportSessionsTable)
-      .where(eq(supportSessionsTable.id, session.id));
+    const [stored] = await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.id, session.id));
     expect(stored).toMatchObject({ endedByOperatorId: operatorId, endRequestId });
-    const otherId = await h.identity.provisioning.createOperator({
-      email: 'other@session.test',
-      name: 'Other',
-      password: PASSWORD,
-    });
-    const otherLogin = await h.post('/api/platform/v1/auth/login', {
-      email: 'other@session.test',
-      password: PASSWORD,
-    });
+    const otherId = await h.identity.provisioning.createOperator({ email: 'other@session.test', name: 'Other', password: PASSWORD });
+    const otherLogin = await h.post('/api/platform/v1/auth/login', { email: 'other@session.test', password: PASSWORD });
     const other = { authorization: `Bearer ${otherLogin.json().data.accessToken as string}` };
-    expect(
-      (
-        await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, {
-          headers: other,
-        })
-      ).statusCode,
-    ).toBe(403);
+    expect((await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, { headers: other })).statusCode).toBe(403);
     expect(otherId).not.toBe(operatorId);
     expect(first.json().data.status).toBe('ended');
   });
@@ -272,25 +117,9 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     expect(two.statusCode).toBe(201);
     expect(one.json().data.id).not.toBe(two.json().data.id);
     const agencyUser = await h.agency('agency-token-support');
-    expect(
-      (
-        await h.app.inject({
-          method: 'GET',
-          url: '/api/platform/v1/support-sessions',
-          headers: agencyUser.headers,
-        })
-      ).statusCode,
-    ).toBe(401);
-    expect(
-      await h.context
-        .current()
-        .select()
-        .from(supportSessionsTable)
-        .where(eq(supportSessionsTable.tenantId, target)),
-    ).toHaveLength(2);
-    expect(
-      await h.context.current().select().from(agenciesTable).where(eq(agenciesTable.id, target)),
-    ).toHaveLength(1);
+    expect((await h.app.inject({ method: 'GET', url: '/api/platform/v1/support-sessions', headers: agencyUser.headers })).statusCode).toBe(401);
+    expect(await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.tenantId, target))).toHaveLength(2);
+    expect(await h.context.current().select().from(agenciesTable).where(eq(agenciesTable.id, target))).toHaveLength(1);
   });
 
   it('denies operators without the required platform permission', async () => {
@@ -377,39 +206,24 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
       { headers },
     );
     expect(endResponse.statusCode).toBe(200);
-    expect(
-      (await h.app.inject({ method: 'GET', url: '/api/v1/agency/settings', headers: endedHeaders }))
-        .statusCode,
-    ).toBe(401);
+    expect((await h.app.inject({ method: 'GET', url: '/api/v1/agency/settings', headers: endedHeaders })).statusCode).toBe(401);
 
     const expired = (await start(agencyUser.tenantId)).json().data;
     const expiredHeaders = { ...headers, 'x-support-session-id': expired.id as string };
     h.clock.set(new Date(expired.expiresAt as string));
-    expect(
-      (
-        await h.app.inject({
-          method: 'GET',
-          url: '/api/v1/agency/settings',
-          headers: expiredHeaders,
-        })
-      ).statusCode,
-    ).toBe(401);
+    expect((await h.app.inject({ method: 'GET', url: '/api/v1/agency/settings', headers: expiredHeaders })).statusCode).toBe(401);
   });
 
   it('keeps support reads inside the session tenant', async () => {
     const supportAgency = await h.agency('support-scope-one');
     const otherAgency = await h.agency('support-scope-two');
-    const created = await h.post(
-      '/api/v1/clients',
-      {
-        name: 'Other agency client',
-        preferredName: null,
-        dateOfBirth: null,
-        serviceNotes: null,
-        status: 'inquiry',
-      },
-      { headers: otherAgency.headers },
-    );
+    const created = await h.post('/api/v1/clients', {
+      name: 'Other agency client',
+      preferredName: null,
+      dateOfBirth: null,
+      serviceNotes: null,
+      status: 'inquiry',
+    }, { headers: otherAgency.headers });
     expect(created.statusCode).toBe(201);
 
     const session = (await start(supportAgency.tenantId)).json().data;
@@ -445,16 +259,8 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     const supportHeaders = { ...headers, 'x-support-session-id': session.id as string };
     const mutations = [
       { method: 'POST', url: '/api/v1/clients', payload: {} },
-      {
-        method: 'POST',
-        url: '/api/v1/auth/login',
-        payload: { email: 'nobody@example.test', password: 'irrelevant' },
-      },
-      {
-        method: 'POST',
-        url: `/api/platform/v1/agencies/${target.tenantId}/support-sessions`,
-        payload: { justification: 'nested support start' },
-      },
+      { method: 'POST', url: '/api/v1/auth/login', payload: { email: 'nobody@example.test', password: 'irrelevant' } },
+      { method: 'POST', url: `/api/platform/v1/agencies/${target.tenantId}/support-sessions`, payload: { justification: 'nested support start' } },
       { method: 'PUT', url: '/api/v1/agency/settings', payload: {} },
       { method: 'PATCH', url: `/api/v1/clients/${randomUUID()}`, payload: {} },
       { method: 'DELETE', url: `/api/v1/clients/${randomUUID()}/contacts/${randomUUID()}` },
@@ -473,33 +279,14 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
       'utf8',
     );
     expect(getTableName(supportSessionsTable)).toBe('support_sessions');
-    expect(
-      Object.values(getTableColumns(supportSessionsTable))
-        .map((column) => column.name)
-        .sort(),
-    ).toEqual(
-      [
-        'created_at',
-        'end_request_id',
-        'ended_at',
-        'ended_by_operator_id',
-        'expires_at',
-        'id',
-        'justification',
-        'operator_id',
-        'start_request_id',
-        'tenant_id',
-      ].sort(),
-    );
+    expect(Object.values(getTableColumns(supportSessionsTable)).map((column) => column.name).sort()).toEqual([
+      'created_at', 'end_request_id', 'ended_at', 'ended_by_operator_id', 'expires_at',
+      'id', 'justification', 'operator_id', 'start_request_id', 'tenant_id',
+    ].sort());
     for (const name of [
-      'support_sessions_operator_date_idx',
-      'support_sessions_tenant_date_idx',
-      'support_sessions_expiry_idx',
-      'support_sessions_operator_active_idx',
-      'expires_at > created_at',
-      'ended_at >= created_at',
-      "justification ~ '[^[:space:]]'",
-    ])
-      expect(migration).toContain(name);
+      'support_sessions_operator_date_idx', 'support_sessions_tenant_date_idx',
+      'support_sessions_expiry_idx', 'support_sessions_operator_active_idx',
+      'expires_at > created_at', 'ended_at >= created_at', "justification ~ '[^[:space:]]'",
+    ]) expect(migration).toContain(name);
   });
 });

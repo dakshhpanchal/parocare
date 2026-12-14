@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { csvDocument, csvEscape } from '../src/shared/csv/csv.js';
-import {
-  isVerifiedCompletedVisit,
-  MostFrequentCaregiverV1,
-} from '../src/modules/reporting/domain/continuity.js';
+import { isVerifiedCompletedVisit, MostFrequentCaregiverV1 } from '../src/modules/reporting/domain/continuity.js';
 
 describe('continuity v1', () => {
   it('uses the maximum caregiver count once and excludes cancelled and unassigned visits from the numerator', () => {
@@ -20,15 +17,13 @@ describe('continuity v1', () => {
 
     expect(result.methodology).toBe('most_frequent_caregiver');
     expect(result.version).toBe('v1');
-    expect(result.rows).toEqual([
-      {
-        clientId: 'client-a',
-        completedVisits: 4,
-        assignedCompletedVisits: 3,
-        maxCaregiverVisits: 2,
-        continuityRate: 50,
-      },
-    ]);
+    expect(result.rows).toEqual([{
+      clientId: 'client-a',
+      completedVisits: 4,
+      assignedCompletedVisits: 3,
+      maxCaregiverVisits: 2,
+      continuityRate: 50,
+    }]);
   });
 
   it('handles ties and omits clients with no completed visits', () => {
@@ -63,14 +58,10 @@ describe('CSV escaping', () => {
         verificationAction: null,
       };
       expect(isVerifiedCompletedVisit({ ...base, state: 'clean' })).toBe(true);
-      expect(
-        isVerifiedCompletedVisit({ ...base, state: 'reviewed', verificationAction: 'accepted' }),
-      ).toBe(true);
+      expect(isVerifiedCompletedVisit({ ...base, state: 'reviewed', verificationAction: 'accepted' })).toBe(true);
       expect(isVerifiedCompletedVisit({ ...base, state: 'pending' })).toBe(false);
       expect(isVerifiedCompletedVisit({ ...base, state: 'needsReview' })).toBe(false);
-      expect(
-        isVerifiedCompletedVisit({ ...base, state: 'reviewed', verificationAction: 'notWorked' }),
-      ).toBe(false);
+      expect(isVerifiedCompletedVisit({ ...base, state: 'reviewed', verificationAction: 'notWorked' })).toBe(false);
     });
 
     it('does not export through a silent 100-row cap', () => {
@@ -84,6 +75,8 @@ describe('CSV escaping', () => {
   });
 
   it('adds a UTF-8 BOM and CRLF row endings', () => {
-    expect(csvDocument(['Name', 'Count'], [['=x', 2]])).toBe("\uFEFFName,Count\r\n'=x,2\r\n");
+    expect(csvDocument(['Name', 'Count'], [['=x', 2]])).toBe(
+      '\uFEFFName,Count\r\n\'=x,2\r\n',
+    );
   });
 });

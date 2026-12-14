@@ -22,50 +22,36 @@ export class DrizzleSupportSessionRepository implements SupportSessionRepository
 
   async agencyExists(id: string): Promise<boolean> {
     return (
-      (
-        await this.database
-          .current()
-          .select({ id: agenciesTable.id })
-          .from(agenciesTable)
-          .where(eq(agenciesTable.id, id))
-          .limit(1)
-      ).length > 0
-    );
+      await this.database
+        .current()
+        .select({ id: agenciesTable.id })
+        .from(agenciesTable)
+        .where(eq(agenciesTable.id, id))
+        .limit(1)
+    ).length > 0;
   }
 
   async create(session: SupportSession): Promise<void> {
-    await this.database
-      .current()
-      .insert(sessions)
-      .values({
-        ...session,
-        createdAt: new Date(session.createdAt),
-        expiresAt: new Date(session.expiresAt),
-        endedAt: session.endedAt ? new Date(session.endedAt) : null,
-      });
+    await this.database.current().insert(sessions).values({
+      ...session,
+      createdAt: new Date(session.createdAt),
+      expiresAt: new Date(session.expiresAt),
+      endedAt: session.endedAt ? new Date(session.endedAt) : null,
+    });
   }
 
-  async list(
-    query: SupportSessionQuery,
-    now: Date,
-  ): Promise<{ items: SupportSession[]; totalItems: number }> {
+  async list(query: SupportSessionQuery, now: Date): Promise<{ items: SupportSession[]; totalItems: number }> {
     const filters: (SQL | undefined)[] = [
       query.agencyId ? eq(sessions.tenantId, query.agencyId) : undefined,
     ];
     // Add status predicates separately so status is evaluated against the injected clock.
     let statusFilter: SQL | undefined;
     if (query.status === 'ended') statusFilter = sql`${sessions.endedAt} is not null`;
-    if (query.status === 'active')
-      statusFilter = and(isNull(sessions.endedAt), gt(sessions.expiresAt, now));
-    if (query.status === 'expired')
-      statusFilter = and(isNull(sessions.endedAt), lte(sessions.expiresAt, now));
+    if (query.status === 'active') statusFilter = and(isNull(sessions.endedAt), gt(sessions.expiresAt, now));
+    if (query.status === 'expired') statusFilter = and(isNull(sessions.endedAt), lte(sessions.expiresAt, now));
     const where = and(...filters, statusFilter);
     const [rows, totals] = await Promise.all([
-      this.database
-        .current()
-        .select()
-        .from(sessions)
-        .where(where)
+      this.database.current().select().from(sessions).where(where)
         .orderBy(desc(sessions.createdAt), desc(sessions.id))
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
@@ -75,12 +61,7 @@ export class DrizzleSupportSessionRepository implements SupportSessionRepository
   }
 
   async findById(id: string, lock = false): Promise<SupportSession | null> {
-    const query = this.database
-      .current()
-      .select()
-      .from(sessions)
-      .where(eq(sessions.id, id))
-      .limit(1);
+    const query = this.database.current().select().from(sessions).where(eq(sessions.id, id)).limit(1);
     const rows = lock ? await query.for('update') : await query;
     const row = rows[0];
     return row ? map(row) : null;

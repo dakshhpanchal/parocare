@@ -19,6 +19,8 @@ export type AgencyDirectoryDetails = AgencyDirectoryEntry & {
 };
 
 export interface AgencyDirectoryRepository {
-  list(query: AgencyDirectoryQuery): Promise<{ items: AgencyDirectoryEntry[]; totalItems: number }>;
+  list(
+    query: AgencyDirectoryQuery,
+  ): Promise<{ items: AgencyDirectoryEntry[]; totalItems: number }>;
   findById(id: string): Promise<AgencyDirectoryDetails | null>;
 }

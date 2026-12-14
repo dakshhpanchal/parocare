@@ -37,7 +37,9 @@ export type WorkedContinuityVisit = {
   verificationAction: 'accepted' | 'corrected' | 'notWorked' | null;
 };
 
-export function isVerifiedCompletedVisit(visit: WorkedContinuityVisit): boolean {
+export function isVerifiedCompletedVisit(
+  visit: WorkedContinuityVisit,
+): boolean {
   return (
     visit.status === 'completed' &&
     (visit.state === 'clean' || visit.state === 'reviewed') &&
@@ -68,18 +70,14 @@ export class MostFrequentCaregiverV1 implements ContinuityMethodology {
         counts.set(visit.caregiverId, (counts.get(visit.caregiverId) ?? 0) + 1);
       }
       const maxCaregiverVisits = Math.max(0, ...counts.values());
-      return [
-        {
-          clientId,
-          completedVisits: visits.length,
-          assignedCompletedVisits,
-          maxCaregiverVisits,
-          continuityRate:
-            visits.length === 0
-              ? 0
-              : Math.round((maxCaregiverVisits / visits.length) * 10000) / 100,
-        },
-      ];
+      return [{
+        clientId,
+        completedVisits: visits.length,
+        assignedCompletedVisits,
+        maxCaregiverVisits,
+        continuityRate:
+          visits.length === 0 ? 0 : Math.round((maxCaregiverVisits / visits.length) * 10000) / 100,
+      }];
     });
 
     return { methodology: this.methodology, version: this.version, rows };

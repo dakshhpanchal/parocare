@@ -35,9 +35,7 @@ describe('agency support access state', () => {
     expect(getSupportSessionHeaders()).toEqual({ 'x-support-session-id': access.sessionId });
     expect(readStoredSupportAccess()).toEqual(access);
     expect(window.location.href).not.toContain(access.sessionId);
-    expect(window.sessionStorage.getItem('parocare.web.supportContext')).not.toContain(
-      'accessToken',
-    );
+    expect(window.sessionStorage.getItem('parocare.web.supportContext')).not.toContain('accessToken');
   });
 
   it('can reconnect after refresh without persisting an operator token', () => {

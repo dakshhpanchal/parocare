@@ -6,10 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 
-import {
-  SupportAccessProvider,
-  supportAccessExistsInSessionStorage,
-} from '@/features/support/support-access-provider';
+import { SupportAccessProvider, supportAccessExistsInSessionStorage } from '@/features/support/support-access-provider';
 import { auth, sessionStore } from '@/lib/session';
 
 /** A 4xx answer will not change on retry. */

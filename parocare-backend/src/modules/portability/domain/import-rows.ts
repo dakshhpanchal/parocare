@@ -96,14 +96,7 @@ function readerFor(cells: Map<string, string>, problems: string[]): Reader {
     list(column) {
       const value = raw(column);
       if (value === null) return [];
-      const items = [
-        ...new Set(
-          value
-            .split(/[;|]/)
-            .map((item) => item.trim())
-            .filter(Boolean),
-        ),
-      ];
+      const items = [...new Set(value.split(/[;|]/).map((item) => item.trim()).filter(Boolean))];
       if (items.some((item) => item.length > 100)) {
         problems.push(`${label(column)} has an entry longer than 100 characters`);
         return [];
@@ -339,7 +332,9 @@ export const clientMatch = {
   },
   probe(client: Named): string[] {
     const name = normalName(client.name);
-    return client.dateOfBirth ? [`${name}|${client.dateOfBirth}`, `${name}|none`] : [`${name}|any`];
+    return client.dateOfBirth
+      ? [`${name}|${client.dateOfBirth}`, `${name}|none`]
+      : [`${name}|any`];
   },
 };
 

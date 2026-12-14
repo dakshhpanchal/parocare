@@ -21,29 +21,35 @@ export function registerAgencyLifecycleRoutes(
     response: { 200: agencyLifecycleResponseSchema },
   };
 
-  routes.post('/api/platform/v1/agencies/:id/suspend', { schema: routeSchema }, async (request) =>
-    success(
-      request.id,
-      await lifecycle.suspend(
-        operatorFrom(request),
+  routes.post(
+    '/api/platform/v1/agencies/:id/suspend',
+    { schema: routeSchema },
+    async (request) =>
+      success(
         request.id,
-        request.params.id,
-        request.body.expectedVersion,
+        await lifecycle.suspend(
+          operatorFrom(request),
+          request.id,
+          request.params.id,
+          request.body.expectedVersion,
+        ),
+        'Agency suspended',
       ),
-      'Agency suspended',
-    ),
   );
 
-  routes.post('/api/platform/v1/agencies/:id/activate', { schema: routeSchema }, async (request) =>
-    success(
-      request.id,
-      await lifecycle.activate(
-        operatorFrom(request),
+  routes.post(
+    '/api/platform/v1/agencies/:id/activate',
+    { schema: routeSchema },
+    async (request) =>
+      success(
         request.id,
-        request.params.id,
-        request.body.expectedVersion,
+        await lifecycle.activate(
+          operatorFrom(request),
+          request.id,
+          request.params.id,
+          request.body.expectedVersion,
+        ),
+        'Agency activated',
       ),
-      'Agency activated',
-    ),
   );
 }

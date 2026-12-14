@@ -32,53 +32,47 @@ describe.each(engines)('sample data on $engine', ({ open, concurrent }) => {
   // The dates behave alike on both engines, so the server samples a few.
   const chosen = concurrent ? moments.filter((_, index) => index % 5 === 0) : moments;
 
-  it.each(chosen)(
-    'covers every situation on day %i at hour %i',
-    async (index, hour) => {
-      h = await createHarness(open);
-      h.clock.set(new Date(Date.UTC(2026, 10, 30 + index, hour)));
-      const result = await seedDemo(h.context, options());
-      const owner = await h.login('owner@demo.test');
-      const get = async (url: string, actor = owner) =>
-        (await h.app.inject({ method: 'GET', url: `/api/v1${url}`, headers: actor.headers })).json()
-          .data;
+  it.each(chosen)('covers every situation on day %i at hour %i', async (index, hour) => {
+    h = await createHarness(open);
+    h.clock.set(new Date(Date.UTC(2026, 10, 30 + index, hour)));
+    const result = await seedDemo(h.context, options());
+    const owner = await h.login('owner@demo.test');
+    const get = async (url: string, actor = owner) =>
+      (await h.app.inject({ method: 'GET', url: `/api/v1${url}`, headers: actor.headers })).json()
+        .data;
 
-      const queue = (await get('/coverage')).map((item: { status: string }) => item.status);
-      expect(new Set(queue)).toEqual(
-        new Set(['uncovered', 'offered', 'accepted', 'escalated', 'problem']),
-      );
-      const statuses = async (table: string) =>
-        Promise.all(
-          ['scheduled', 'completed', 'in_progress', 'cancelled'].map((status) =>
-            h.count(`${table} WHERE status = '${status}'`),
-          ),
-        );
-      for (const total of await statuses('visits')) {
-        expect(total).toBeGreaterThan(0);
-      }
-      expect(await h.count("visits WHERE override_reason = 'Renewal course booked'")).toBe(1);
-      expect(await h.count("time_off_requests WHERE status = 'pending'")).toBe(2);
-
-      const cara = await h.login('cara@demo.test');
-      const mine = await get('/me/schedule', cara);
-      const test = mine.visits.find(
-        (item: { service: string }) => item.service === 'Clock-in test',
-      );
-      expect(await get(`/me/visits/${test.id}`, cara)).toMatchObject({ canClockIn: true });
-
-      expect(result.logins).toHaveLength(9);
-      // The running API must find no mail to send.
-      expect(
-        await h.count(
-          "outbox_events WHERE processed_at IS NULL AND type = 'notifications.delivery.requested'",
+    const queue = (await get('/coverage')).map((item: { status: string }) => item.status);
+    expect(new Set(queue)).toEqual(
+      new Set(['uncovered', 'offered', 'accepted', 'escalated', 'problem']),
+    );
+    const statuses = async (table: string) =>
+      Promise.all(
+        ['scheduled', 'completed', 'in_progress', 'cancelled'].map((status) =>
+          h.count(`${table} WHERE status = '${status}'`),
         ),
-      ).toBe(0);
-      expect(await h.count("email_deliveries WHERE status <> 'cancelled'")).toBe(0);
-      await h.worker.drain();
-      expect(h.mailer.sent).toEqual([]);
-    },
-    60_000,
-  );
+      );
+    for (const total of await statuses('visits')) {
+      expect(total).toBeGreaterThan(0);
+    }
+    expect(await h.count("visits WHERE override_reason = 'Renewal course booked'")).toBe(1);
+    expect(await h.count("time_off_requests WHERE status = 'pending'")).toBe(2);
+
+    const cara = await h.login('cara@demo.test');
+    const mine = await get('/me/schedule', cara);
+    const test = mine.visits.find((item: { service: string }) => item.service === 'Clock-in test');
+    expect(await get(`/me/visits/${test.id}`, cara)).toMatchObject({ canClockIn: true });
+
+    expect(result.logins).toHaveLength(9);
+    // The running API must find no mail to send.
+    expect(
+      await h.count(
+        "outbox_events WHERE processed_at IS NULL AND type = 'notifications.delivery.requested'",
+      ),
+    ).toBe(0);
+    expect(await h.count("email_deliveries WHERE status <> 'cancelled'")).toBe(0);
+    await h.worker.drain();
+    expect(h.mailer.sent).toEqual([]);
+  }, 60_000);
 
   it('uses the people and clients already there, and leaves the rest alone', async () => {
     h = await createHarness(open);

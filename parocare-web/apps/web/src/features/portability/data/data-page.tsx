@@ -113,8 +113,7 @@ const ROW_TONES: Record<Row['status'], { label: string; tone: StatusTone }> = {
 
 function templateFile(kind: Kind): Blob {
   const { columns, example } = TEMPLATES[kind];
-  const quote = (value: string) =>
-    /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  const quote = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
   const lines = [columns.join(','), example.map(quote).join(',')];
   return new Blob([`${lines.join('\r\n')}\r\n`], { type: 'text/csv' });
 }
@@ -218,10 +217,7 @@ function ImportSection() {
             }}
           />
         </div>
-        <Button
-          variant="outline"
-          onClick={() => saveFile(templateFile(kind), `${kind}-template.csv`)}
-        >
+        <Button variant="outline" onClick={() => saveFile(templateFile(kind), `${kind}-template.csv`)}>
           Download template
         </Button>
       </div>

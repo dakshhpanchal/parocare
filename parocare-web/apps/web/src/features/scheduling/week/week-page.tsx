@@ -248,12 +248,11 @@ function Schedule() {
   return (
     <Loaded query={week}>
       {(data) => {
-        const day =
-          focus && focus >= data.weekStart && focus <= addDays(data.weekStart, 6)
-            ? focus
-            : data.today >= data.weekStart && data.today <= addDays(data.weekStart, 6)
-              ? data.today
-              : data.weekStart;
+        const day = focus && focus >= data.weekStart && focus <= addDays(data.weekStart, 6)
+          ? focus
+          : data.today >= data.weekStart && data.today <= addDays(data.weekStart, 6)
+            ? data.today
+            : data.weekStart;
         const days =
           span === 'week'
             ? Array.from({ length: 7 }, (_, index) => addDays(data.weekStart, index))

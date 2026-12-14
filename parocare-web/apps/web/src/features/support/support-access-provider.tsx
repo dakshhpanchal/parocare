@@ -4,15 +4,7 @@ import { ApiError, isTransientRequestFailure } from '@parocare/api';
 import { createAuthClient } from '@parocare/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 
 import { API_BASE_URL } from '@/lib/config';
 import { api } from '@/lib/api';
@@ -60,21 +52,12 @@ type AccessGrant = {
   requestId: string;
   accessToken: string;
   operator: Profile;
-  session: {
-    id: string;
-    tenantId: string;
-    operatorId: string;
-    expiresAt: string;
-    status: 'active';
-  };
+  session: { id: string; tenantId: string; operatorId: string; expiresAt: string; status: 'active' };
 };
 
 const supportPermissions = listSupportPermissions();
 
-const SupportAccessContext = createContext<SupportAccessState>({
-  status: 'inactive',
-  access: null,
-});
+const SupportAccessContext = createContext<SupportAccessState>({ status: 'inactive', access: null });
 const serverSupportAccessState = { status: 'inactive', access: null } as const;
 const getServerSupportAccessState = () => serverSupportAccessState;
 
@@ -126,9 +109,10 @@ async function restorePersistedSupport(
     finishSupport(queryClient, 'ended');
     return;
   }
-  sessionStore
-    .getState()
-    .setSession(token, profileForSupport(user, stored.tenantId, stored.agencyName));
+  sessionStore.getState().setSession(
+    token,
+    profileForSupport(user, stored.tenantId, stored.agencyName),
+  );
   const validation = await attemptSupportValidation(() =>
     api.get<{ name: string }>('/api/v1/agency/settings', {
       signal: AbortSignal.timeout(SUPPORT_REQUEST_TIMEOUT_MS),
@@ -149,84 +133,68 @@ async function restorePersistedSupport(
   }
   const access = { ...stored, operatorName: user.name, agencyName: settings.name };
   activateSupportAccess(access);
-  sessionStore
-    .getState()
-    .setSession(token, profileForSupport(user, stored.tenantId, settings.name));
+  sessionStore.getState().setSession(token, profileForSupport(user, stored.tenantId, settings.name));
   onReady();
 }
 
 export function SupportAccessProvider({ children }: { children: ReactNode }) {
-  const state = useSyncExternalStore(
-    subscribeSupportAccess,
-    getSupportAccessState,
-    getServerSupportAccessState,
-  );
+  const state = useSyncExternalStore(subscribeSupportAccess, getSupportAccessState, getServerSupportAccessState);
   const queryClient = useQueryClient();
   const router = useRouter();
 
-  const acceptGrant = useCallback(
-    async (grant: AccessGrant) => {
-      if (Date.parse(grant.session.expiresAt) <= Date.now()) {
-        finishSupport(queryClient, 'expired');
-        return;
-      }
-      if (
-        !grant.accessToken ||
-        grant.operator.id !== grant.session.operatorId ||
-        !grant.session.id ||
-        !grant.session.tenantId
-      ) {
-        finishSupport(queryClient, 'unavailable');
-        return;
-      }
+  const acceptGrant = useCallback(async (grant: AccessGrant) => {
+    if (Date.parse(grant.session.expiresAt) <= Date.now()) {
+      finishSupport(queryClient, 'expired');
+      return;
+    }
+    if (
+      !grant.accessToken ||
+      grant.operator.id !== grant.session.operatorId ||
+      !grant.session.id ||
+      !grant.session.tenantId
+    ) {
+      finishSupport(queryClient, 'unavailable');
+      return;
+    }
 
-      const pendingAccess = {
-        sessionId: grant.session.id,
-        tenantId: grant.session.tenantId,
-        operatorId: grant.session.operatorId,
-        operatorName: grant.operator.name,
-        agencyName: 'Agency',
-        expiresAt: grant.session.expiresAt,
-      };
-      persistSupportAccess(pendingAccess);
-      beginSupportReconnect(grant.session.id);
-      sessionStore
-        .getState()
-        .setSession(
-          grant.accessToken,
-          profileForSupport(grant.operator, grant.session.tenantId, 'Agency'),
-        );
-      queryClient.clear();
+    const pendingAccess = {
+      sessionId: grant.session.id,
+      tenantId: grant.session.tenantId,
+      operatorId: grant.session.operatorId,
+      operatorName: grant.operator.name,
+      agencyName: 'Agency',
+      expiresAt: grant.session.expiresAt,
+    };
+    persistSupportAccess(pendingAccess);
+    beginSupportReconnect(grant.session.id);
+    sessionStore.getState().setSession(
+      grant.accessToken,
+      profileForSupport(grant.operator, grant.session.tenantId, 'Agency'),
+    );
+    queryClient.clear();
 
-      const validation = await attemptSupportValidation(() =>
-        api.get<{ name: string }>('/api/v1/agency/settings', {
-          signal: AbortSignal.timeout(SUPPORT_REQUEST_TIMEOUT_MS),
-        }),
-      );
-      if (validation.kind === 'transient') {
-        pauseSupport(queryClient);
-        return;
-      }
-      if (validation.kind === 'rejected') {
-        finishSupport(
-          queryClient,
-          Date.parse(grant.session.expiresAt) <= Date.now() ? 'expired' : 'ended',
-        );
-        return;
-      }
-      const settings = validation.value;
-      const access = { ...pendingAccess, agencyName: settings.name };
-      activateSupportAccess(access);
-      sessionStore
-        .getState()
-        .setSession(
-          grant.accessToken,
-          profileForSupport(grant.operator, grant.session.tenantId, settings.name),
-        );
-      if (window.location.pathname === '/support-access') router.replace('/');
-    },
-    [queryClient, router],
-  );
+    const validation = await attemptSupportValidation(() =>
+      api.get<{ name: string }>('/api/v1/agency/settings', {
+        signal: AbortSignal.timeout(SUPPORT_REQUEST_TIMEOUT_MS),
+      }),
+    );
+    if (validation.kind === 'transient') {
+      pauseSupport(queryClient);
+      return;
+    }
+    if (validation.kind === 'rejected') {
+      finishSupport(queryClient, Date.parse(grant.session.expiresAt) <= Date.now() ? 'expired' : 'ended');
+      return;
+    }
+    const settings = validation.value;
+    const access = { ...pendingAccess, agencyName: settings.name };
+    activateSupportAccess(access);
+    sessionStore.getState().setSession(
+      grant.accessToken,
+      profileForSupport(grant.operator, grant.session.tenantId, settings.name),
+    );
+    if (window.location.pathname === '/support-access') router.replace('/');
+  }, [queryClient, router]);
 
   const requestFreshToken = useCallback(() => {
     const current = getSupportAccessState();
@@ -244,12 +212,10 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
           finishSupport(queryClient, 'ended');
           return false;
         }
-        sessionStore
-          .getState()
-          .setSession(
-            token,
-            profileForSupport(operator, current.access.tenantId, current.access.agencyName),
-          );
+        sessionStore.getState().setSession(
+          token,
+          profileForSupport(operator, current.access.tenantId, current.access.agencyName),
+        );
         return true;
       });
     }
@@ -267,22 +233,17 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
           resolve(false);
           return;
         }
-        sessionStore
-          .getState()
-          .setSession(
-            token,
-            profileForSupport(operator, current.access.tenantId, current.access.agencyName),
-          );
+        sessionStore.getState().setSession(
+          token,
+          profileForSupport(operator, current.access.tenantId, current.access.agencyName),
+        );
         resolve(true);
       });
-      opener.postMessage(
-        {
-          type: TOKEN_REQUEST,
-          requestId,
-          sessionId: current.access.sessionId,
-        },
-        ADMIN_ORIGIN,
-      );
+      opener.postMessage({
+        type: TOKEN_REQUEST,
+        requestId,
+        sessionId: current.access.sessionId,
+      }, ADMIN_ORIGIN);
     });
   }, [queryClient]);
 
@@ -290,30 +251,20 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function onMessage(event: MessageEvent<unknown>) {
-      if (event.origin !== ADMIN_ORIGIN || event.source !== window.opener || !isObject(event.data))
-        return;
+      if (event.origin !== ADMIN_ORIGIN || event.source !== window.opener || !isObject(event.data)) return;
       const data = event.data;
-      if (
-        data.type === ACCESS_GRANT &&
-        typeof data.requestId === 'string' &&
-        data.requestId === pendingAccessRequest
-      ) {
+      if (data.type === ACCESS_GRANT && typeof data.requestId === 'string' && data.requestId === pendingAccessRequest) {
         pendingAccessRequest = null;
         if (isValidGrant(data)) void acceptGrant(data);
         else finishSupport(queryClient, 'unavailable');
         return;
       }
-      if (
-        (data.type === TOKEN_GRANT || data.type === TOKEN_DENIED) &&
-        typeof data.requestId === 'string'
-      ) {
+      if ((data.type === TOKEN_GRANT || data.type === TOKEN_DENIED) && typeof data.requestId === 'string') {
         const resolve = pendingTokenRefreshes.get(data.requestId);
         if (!resolve) return;
         pendingTokenRefreshes.delete(data.requestId);
         resolve(
-          data.type === TOKEN_GRANT &&
-            typeof data.accessToken === 'string' &&
-            isProfile(data.operator)
+          data.type === TOKEN_GRANT && typeof data.accessToken === 'string' && isProfile(data.operator)
             ? [data.accessToken, data.operator]
             : [null, null],
         );
@@ -347,22 +298,18 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
     beginSupportReconnect(stored?.sessionId ?? null);
     if (!window.opener) {
       if (!stored) finishSupport(queryClient, 'unavailable');
-      else
-        void restorePersistedSupport(stored, queryClient, () => {
-          if (window.location.pathname === '/support-access') router.replace('/');
-        });
+      else void restorePersistedSupport(stored, queryClient, () => {
+        if (window.location.pathname === '/support-access') router.replace('/');
+      });
       return;
     }
     const requestId = crypto.randomUUID();
     pendingAccessRequest = requestId;
-    window.opener.postMessage(
-      {
-        type: ACCESS_REQUEST,
-        requestId,
-        ...(stored ? { sessionId: stored.sessionId } : {}),
-      },
-      ADMIN_ORIGIN,
-    );
+    window.opener.postMessage({
+      type: ACCESS_REQUEST,
+      requestId,
+      ...(stored ? { sessionId: stored.sessionId } : {}),
+    }, ADMIN_ORIGIN);
     const timeout = window.setTimeout(() => {
       if (pendingAccessRequest === requestId) {
         pendingAccessRequest = null;
@@ -400,12 +347,7 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
         updateSupportAgencyName(settings.name);
       } catch (error) {
         if (getSupportAccessState().status !== 'active' || isTransientRequestFailure(error)) return;
-        if (
-          error instanceof ApiError &&
-          error.status !== null &&
-          error.status >= 400 &&
-          error.status < 500
-        ) {
+        if (error instanceof ApiError && error.status !== null && error.status >= 400 && error.status < 500) {
           finishSupport(queryClient, Date.now() >= expiresAt ? 'expired' : 'ended');
         }
       } finally {
@@ -429,27 +371,16 @@ const pendingTokenRefreshes = new Map<
 >();
 
 function isProfile(value: unknown): value is Profile {
-  return (
-    isObject(value) &&
-    typeof value.id === 'string' &&
-    typeof value.email === 'string' &&
-    typeof value.name === 'string'
-  );
+  return isObject(value) && typeof value.id === 'string' && typeof value.email === 'string' &&
+    typeof value.name === 'string';
 }
 
 function isValidGrant(value: Record<string, unknown>): value is AccessGrant {
-  return (
-    value.type === ACCESS_GRANT &&
-    typeof value.accessToken === 'string' &&
-    typeof value.requestId === 'string' &&
-    isProfile(value.operator) &&
-    isObject(value.session) &&
-    typeof value.session.id === 'string' &&
-    typeof value.session.tenantId === 'string' &&
-    typeof value.session.operatorId === 'string' &&
-    typeof value.session.expiresAt === 'string' &&
-    value.session.status === 'active'
-  );
+  return value.type === ACCESS_GRANT && typeof value.accessToken === 'string' &&
+    typeof value.requestId === 'string' && isProfile(value.operator) && isObject(value.session) &&
+    typeof value.session.id === 'string' && typeof value.session.tenantId === 'string' &&
+    typeof value.session.operatorId === 'string' && typeof value.session.expiresAt === 'string' &&
+    value.session.status === 'active';
 }
 
 export function useSupportAccess(): SupportAccessState {

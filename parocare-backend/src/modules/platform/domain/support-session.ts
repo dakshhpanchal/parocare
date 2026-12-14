@@ -28,17 +28,9 @@ export type SupportSessionQuery = {
 export interface SupportSessionRepository {
   agencyExists(id: string): Promise<boolean>;
   create(session: SupportSession): Promise<void>;
-  list(
-    query: SupportSessionQuery,
-    now: Date,
-  ): Promise<{ items: SupportSession[]; totalItems: number }>;
+  list(query: SupportSessionQuery, now: Date): Promise<{ items: SupportSession[]; totalItems: number }>;
   findById(id: string, lock?: boolean): Promise<SupportSession | null>;
-  end(
-    id: string,
-    operatorId: string,
-    endedAt: Date,
-    requestId: string,
-  ): Promise<SupportSession | null>;
+  end(id: string, operatorId: string, endedAt: Date, requestId: string): Promise<SupportSession | null>;
 }
 
 export function supportSessionStatus(session: SupportSession, now: Date): SupportSessionStatus {

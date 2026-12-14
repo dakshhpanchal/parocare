@@ -2,15 +2,7 @@
 import { ApiError } from '@parocare/api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  activateSupportAccess,
-  beginSupportReconnect,
-  leaveSupportMode,
-  pauseSupportAccess,
-  persistSupportAccess,
-  readStoredSupportAccess,
-  readStoredSupportTerminal,
-} from './access-state';
+import { activateSupportAccess, beginSupportReconnect, leaveSupportMode, pauseSupportAccess, persistSupportAccess, readStoredSupportAccess, readStoredSupportTerminal } from './access-state';
 import { attemptSupportValidation } from './support-validation';
 
 const access = {
@@ -28,8 +20,7 @@ describe('support access validation', () => {
   it('keeps persisted context after a network failure and activates it after a later successful validation', async () => {
     persistSupportAccess(access);
     beginSupportReconnect(access.sessionId);
-    const validate = vi
-      .fn()
+    const validate = vi.fn()
       .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Could not reach the server'))
       .mockResolvedValueOnce({ name: access.agencyName });
 
@@ -56,14 +47,9 @@ describe('support access validation', () => {
     expect(validate).toHaveBeenCalledTimes(1);
   });
 
-  it.each([401, 403, 404, 422])(
-    'rejects definitive HTTP %i validation failures',
-    async (status) => {
-      const validate = vi
-        .fn()
-        .mockRejectedValue(new ApiError('SESSION_INVALID', 'Rejected', null, status));
+  it.each([401, 403, 404, 422])('rejects definitive HTTP %i validation failures', async (status) => {
+    const validate = vi.fn().mockRejectedValue(new ApiError('SESSION_INVALID', 'Rejected', null, status));
 
-      await expect(attemptSupportValidation(validate)).resolves.toEqual({ kind: 'rejected' });
-    },
-  );
+    await expect(attemptSupportValidation(validate)).resolves.toEqual({ kind: 'rejected' });
+  });
 });
