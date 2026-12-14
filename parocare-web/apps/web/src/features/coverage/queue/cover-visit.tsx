@@ -102,7 +102,7 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
       {person.concerns.length > 0 ? (
         <ul className="text-muted-foreground">
           {person.concerns.map((concern) => (
-            <li key={concern.code}>{concern.message}</li>
+            <li key={`${concern.code}${concern.message}`}>{concern.message}</li>
           ))}
         </ul>
       ) : null}
