@@ -147,9 +147,22 @@ export function VisitDrawer({
       {visit.problems.length > 0 ? (
         <ul aria-label="Problems" className="rounded-md border border-border-strong bg-muted p-3">
           {visit.problems.map((problem) => (
-            <li key={problem.code}>{problem.message}</li>
+            <li key={`${problem.code}${problem.message}`}>{problem.message}</li>
           ))}
         </ul>
+      ) : null}
+      {visit.warnings.length > 0 ? (
+        <section
+          aria-label="Travel warnings"
+          className="rounded-md border border-warning bg-muted p-3"
+        >
+          <h3 className="font-medium">Check travel</h3>
+          <ul className="list-disc pl-5">
+            {visit.warnings.map((warning) => (
+              <li key={`${warning.code}${warning.message}`}>{warning.message}</li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       <Details
         items={[

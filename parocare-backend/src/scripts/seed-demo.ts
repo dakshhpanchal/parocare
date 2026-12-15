@@ -265,9 +265,9 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   }
 
   // --- areas: nearby neighbourhoods, and the usual drive between them
-  const west = await areas.add(office, 'West Side');
-  const downtown = await areas.add(office, 'Downtown');
-  const east = await areas.add(office, 'East Side');
+  const west = await areas.add(office, 'West Side', ['V6K', 'V6J', 'V6R']);
+  const downtown = await areas.add(office, 'Downtown', ['V6B', 'V6E', 'V6G', 'V6Z']);
+  const east = await areas.add(office, 'East Side', ['V5L', 'V5N', 'V5T']);
   for (const [from, to, minutes] of [
     [west, downtown, 15],
     [downtown, east, 15],
@@ -456,6 +456,23 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       reason,
       version: (await clients.get(office, id)).version,
     });
+  const HEALTH: Record<string, { allergies: string; medicalNotes: string; carePlan: string }> = {
+    'Margaret Chen': {
+      allergies: 'Penicillin',
+      medicalNotes: 'Type 2 diabetes; mild arthritis in both hands.',
+      carePlan: 'Help with washing and dressing. Check blood sugar before breakfast and note it.',
+    },
+    'Doris Campbell': {
+      allergies: 'Peanuts',
+      medicalNotes: 'Early-stage dementia. Gets anxious in the late afternoon.',
+      carePlan: 'Introduce yourself each visit. Keep the routine: tea, short walk, lunch.',
+    },
+    'Robert Singh': {
+      allergies: 'None known',
+      medicalNotes: 'Limited mobility after a stroke; uses a patient lift.',
+      carePlan: 'Two-hourly turns overnight. Use the ceiling lift for every transfer.',
+    },
+  };
   const addClient = async (
     name: string,
     street: string,
@@ -476,6 +493,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       preferredName: null,
       dateOfBirth: `19${40 + index}-03-12`,
       serviceNotes: null,
+      ...(HEALTH[name] ?? {}),
       status,
     });
     const place = await addPlace(

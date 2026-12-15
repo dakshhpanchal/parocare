@@ -16,6 +16,9 @@ export const clientsTable = pgTable('clients', {
   preferredName: varchar('preferred_name', { length: 200 }),
   dateOfBirth: date('date_of_birth', { mode: 'string' }),
   serviceNotes: text('service_notes'),
+  allergies: text('allergies'),
+  medicalNotes: text('medical_notes'),
+  carePlan: text('care_plan'),
   status: status('status').notNull(),
   ...auditColumns(),
 });

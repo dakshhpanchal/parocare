@@ -95,6 +95,8 @@ export async function createHarness(
   open: () => Promise<Database> = pglite,
   overrides: Partial<AppDependencies> = {},
   logger: Logger = new NoopLogger(),
+  /** Email sign-in codes instead of showing them, as in production. */
+  options: { emailLoginCodes?: boolean } = {},
 ) {
   const database = await open();
   for (const file of await listMigrationFiles(migrationsDirectory())) {
@@ -141,6 +143,7 @@ export async function createHarness(
     logger,
     audit,
     webAppUrl: ORIGIN,
+    showLoginCode: !options.emailLoginCodes,
   });
   const platform = createPlatformModule({
     database: context,
@@ -196,8 +199,17 @@ export async function createHarness(
   const post = (url: string, payload?: object, extra: Partial<InjectOptions> = {}) =>
     app.inject({ method: 'POST', url, ...(payload ? { payload } : {}), ...extra });
 
-  const login = async (email: string, password = PASSWORD) =>
-    signedIn(await post('/api/v1/auth/login', { email, password }));
+  /** Owners and Admins also enter the code shown in demo mode. */
+  const login = async (email: string, password = PASSWORD) => {
+    const response = await post('/api/v1/auth/login', { email, password });
+    const step = response.statusCode === 200 ? response.json().data : null;
+    if (step?.codeRequired && step.demoCode) {
+      return signedIn(
+        await post('/api/v1/auth/login/code', { challenge: step.challenge, code: step.demoCode }),
+      );
+    }
+    return signedIn(response);
+  };
 
   return {
     app,

@@ -102,7 +102,7 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
       {person.concerns.length > 0 ? (
         <ul className="text-muted-foreground">
           {person.concerns.map((concern) => (
-            <li key={concern.code}>{concern.message}</li>
+            <li key={`${concern.code}${concern.message}`}>{concern.message}</li>
           ))}
         </ul>
       ) : null}
@@ -218,7 +218,7 @@ function Offers({ visitId }: { visitId: string }) {
   return (
     <section aria-labelledby="offers" className="flex flex-col gap-2">
       <h2 id="offers" className="text-lg font-semibold">
-        Offers
+        Offer history
       </h2>
       {write.error ? <Alert>{write.error.message}</Alert> : null}
       <ul className="divide-y rounded-lg border bg-card">
@@ -231,6 +231,12 @@ function Offers({ visitId }: { visitId: string }) {
               </StatusBadge>
               <span className="text-muted-foreground">
                 {offer.closedReason ?? `Answer by ${offer.deadlineText}`}
+              </span>
+              <span className="w-full text-xs text-muted-foreground">
+                Sent {offer.sentText}
+                {offer.respondedText
+                  ? ` · ${offer.status === 'declined' ? 'Declined' : 'Answered'} ${offer.respondedText}`
+                  : ''}
               </span>
             </div>
             <div className="flex gap-2">

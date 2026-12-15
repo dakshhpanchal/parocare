@@ -125,3 +125,27 @@ test('works at phone width without sideways scrolling', async ({ page }) => {
   );
   expect(overflow).toBe(0);
 });
+
+test('an Owner confirms sign-in with a 6-digit code', async ({ page }) => {
+  const { email } = createAgency();
+
+  await page.goto(`${WEB}/login`);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  const code = (await page
+    .getByText(/Demo mode: your code is/)
+    .locator('strong')
+    .textContent())!;
+  const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+  await page.getByLabel('Sign-in code').fill(wrong);
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'tries left' })).toBeVisible();
+
+  await page.getByLabel('Sign-in code').fill(code);
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+});

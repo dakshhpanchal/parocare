@@ -8,6 +8,7 @@ import { authorize, type Kind, type Records } from '../../../shared/application/
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import { addDays, daysBetween, weekStart } from '../../../shared/eligibility/dates.js';
 import type { Eligibility } from '../../../shared/eligibility/policy.js';
+import { missingPairs, type MissingPair } from '../../../shared/eligibility/travel.js';
 import {
   ConcurrentModificationError,
   ConflictError,
@@ -39,6 +40,8 @@ export type VisitView = Visit & {
   /** The client's priority: EP0 is never missed. */
   priority: 'EP0' | 'EP1';
   problems: Problem[];
+  /** Things to check that never block, such as a tight drive from the visit before. */
+  warnings: Problem[];
 };
 
 export type CreateVisit = VisitTerms & {
@@ -529,6 +532,34 @@ export class SchedulingService implements FutureVisits {
     return this.view(changed);
   }
 
+  /** Area pairs without a drive time that the next four weeks' visits use. */
+  async missingTravel(
+    actor: ActorContext,
+  ): Promise<Array<MissingPair & { firstAreaName: string; secondAreaName: string }>> {
+    authorize(actor, P.agency.settings.read);
+    const { date: today } = await this.clock.now(actor.tenantId);
+    const visits = await this.editor.kind.store.list(actor.tenantId, {
+      where: { status: 'scheduled' },
+      between: { field: 'date', from: today, to: addDays(today, 28) },
+    });
+    if (visits.length === 0) {
+      return [];
+    }
+    const { travel } = await this.boardFor(visits);
+    const legs = visits.map((visit) => ({
+      visitId: visit.id,
+      caregiverId: visit.caregiverId,
+      date: visit.date,
+      startMinute: visit.startMinute,
+      locationId: visit.locationId,
+    }));
+    return missingPairs(legs, travel).map((pair) => ({
+      ...pair,
+      firstAreaName: travel.areaName(pair.firstAreaId) ?? '',
+      secondAreaName: travel.areaName(pair.secondAreaId) ?? '',
+    }));
+  }
+
   async needingCover(tenantId: string): Promise<VisitView[]> {
     const { date: today } = await this.clock.now(tenantId);
     const visits = await this.editor.kind.store.list(tenantId, {
@@ -606,6 +637,7 @@ export class SchedulingService implements FutureVisits {
         address: place?.address ?? '',
         // A day gone by is history, not a problem to solve.
         problems: board && visit.date >= today ? board.problems(visit) : [],
+        warnings: board && visit.date >= today ? board.warnings(visit) : [],
       };
     });
   }

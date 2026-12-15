@@ -319,6 +319,67 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     ).toMatch(/Choose the caregiver gender/);
   });
 
+  it('shows tight and unknown drives on the schedule as warnings and lists missing drive times', async () => {
+    const w = await setup();
+    h.clock.set(new Date('2026-01-01T17:00:00Z'));
+    const asha = w.people.Asha!.id;
+    // West until 10:00, then East at 10:05: the drive takes 30 minutes.
+    await w.visit(w.margaret, '2026-01-14', 540, 600, asha);
+    const tight = await w.visit(w.james, '2026-01-14', 605, 665, asha);
+    // Then North, with no drive time recorded from the East.
+    const north = await ok(w.owner, 'POST', '/agency/areas', { name: 'North' });
+    const cabin = await ok(w.owner, 'POST', `/clients/${w.james.id}/locations`, {
+      label: 'Cabin',
+      addressLine1: '9 Pine',
+      addressLine2: null,
+      city: 'North Vancouver',
+      province: 'BC',
+      postalCode: 'V7L 1A1',
+      accessNotes: null,
+      isPrimary: false,
+      areaId: north.id,
+    });
+    const unknown = await w.visit(
+      { id: w.james.id, locationId: cabin.id },
+      '2026-01-14',
+      780,
+      840,
+      asha,
+    );
+
+    const week = await ok(w.owner, 'GET', '/schedule/week?date=2026-01-14');
+    const shown = (id: string) => week.visits.find((item: { id: string }) => item.id === id);
+    const codes = (items: Array<{ code: string }>) => items.map((item) => item.code);
+    // The drive on to North is unknown too.
+    expect(codes(shown(tight.id).warnings)).toEqual(['travelTight', 'travelUnknown']);
+    expect(shown(tight.id).problems).toEqual([]);
+    expect(codes(shown(unknown.id).warnings)).toEqual(['travelUnknown']);
+    // Warnings don't send a visit to Coverage.
+    const queue = await ok(w.owner, 'GET', '/coverage');
+    expect(queue.some((item: { visit: { id: string } }) => item.visit.id === tight.id)).toBe(false);
+
+    const { pairs } = await ok(w.owner, 'GET', '/agency/travel/missing');
+    expect(pairs).toEqual([
+      expect.objectContaining({ firstAreaName: expect.any(String), uses: 1 }),
+    ]);
+    expect([pairs[0].firstAreaName, pairs[0].secondAreaName].sort()).toEqual(['East', 'North']);
+    expect(await code(w.people.Asha!.actor as SignedIn, 'GET', '/agency/travel/missing')).toBe(
+      'FORBIDDEN',
+    );
+
+    // Once the time is set the pair is no longer missing, and the warning goes.
+    await ok(w.owner, 'PUT', '/agency/travel', {
+      fromAreaId: w.east.id,
+      toAreaId: north.id,
+      minutes: 20,
+    });
+    expect((await ok(w.owner, 'GET', '/agency/travel/missing')).pairs).toEqual([]);
+    const after = await ok(w.owner, 'GET', '/schedule/week?date=2026-01-14');
+    expect(after.visits.find((item: { id: string }) => item.id === unknown.id).warnings).toEqual(
+      [],
+    );
+  });
+
   it('puts EP0 first, shows areas and travel, and moves an EP1 visit only with the family’s agreement', async () => {
     const w = await setup();
     h.clock.set(new Date('2026-01-01T17:00:00Z'));

@@ -8,6 +8,7 @@ import {
   demoRequestsTable,
 } from './platform.tables.js';
 import {
+  loginCodesTable,
   oneTimeTokensTable,
   operatorsTable,
   sessionsTable,
@@ -63,6 +64,7 @@ export const schema = {
   userRoles: userRolesTable,
   userPermissions: userPermissionsTable,
   oneTimeTokens: oneTimeTokensTable,
+  loginCodes: loginCodesTable,
   sessions: sessionsTable,
   operators: operatorsTable,
   notifications: notificationsTable,

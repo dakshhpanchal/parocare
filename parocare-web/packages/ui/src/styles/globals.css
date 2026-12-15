@@ -36,8 +36,19 @@
 }
 
 @layer base {
+  /* The design is light only. Without this, a dark-mode browser draws native controls such as
+     dropdown lists dark while their text stays dark. */
+  :root {
+    color-scheme: light;
+  }
+
   * {
     @apply border-border;
+  }
+
+  select,
+  option {
+    @apply bg-card text-foreground;
   }
 
   body {

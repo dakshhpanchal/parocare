@@ -354,7 +354,7 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
           <p className="font-medium">{blocked ? 'Assignment blocked' : 'Check before saving'}</p>
           <ul className="flex flex-col gap-1">
             {check.findings.map((finding) => (
-              <li key={finding.code}>
+              <li key={`${finding.code}${finding.message}`}>
                 <strong>{finding.severity === 'block' ? 'Blocked' : 'Warning'}:</strong>{' '}
                 {finding.message}
               </li>

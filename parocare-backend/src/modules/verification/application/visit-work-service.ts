@@ -30,6 +30,10 @@ export type OwnVisitDetail = OwnVisit & {
   instructions: string | null;
   /** How to get in. Shown only until the visit is done. */
   accessNotes: string | null;
+  /** The client's health details. Shown only until the visit is done. */
+  allergies: string | null;
+  medicalNotes: string | null;
+  carePlan: string | null;
   clock: ClockView[];
   notes: Array<{ id: string; body: string; at: string }>;
   canClockIn: boolean;
@@ -227,10 +231,14 @@ export class VisitWorkService {
     const [place] = current
       ? await this.clients.locations(actor.tenantId, [visit.locationId])
       : [undefined];
+    const [client] = current ? await this.clients.facts(actor.tenantId, [visit.clientId]) : [];
     return {
       ...(brief as OwnVisit),
       instructions: visit.instructions,
       accessNotes: place?.accessNotes ?? null,
+      allergies: client?.health.allergies ?? null,
+      medicalNotes: client?.health.medicalNotes ?? null,
+      carePlan: client?.health.carePlan ?? null,
       clock: await Promise.all(
         events.map(async (event) => ({
           type: event.type,

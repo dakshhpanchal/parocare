@@ -76,12 +76,22 @@ function Detail({ id }: { id: string }) {
                 ) : null}
               </div>
             ) : null}
+            {data.allergies ? (
+              <p
+                role="note"
+                className="rounded-md border border-destructive bg-muted p-3 font-medium"
+              >
+                Allergies: {data.allergies}
+              </p>
+            ) : null}
             <Details
               items={[
                 ['Address', data.address],
                 ['Getting in', data.accessNotes],
                 ['Service', data.service],
                 ['Instructions', data.instructions],
+                ['Care plan', data.carePlan],
+                ['Medical notes', data.medicalNotes],
               ]}
             />
             <section aria-labelledby="notes" className="flex flex-col gap-2">

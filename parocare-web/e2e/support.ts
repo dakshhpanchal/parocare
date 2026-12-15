@@ -42,15 +42,7 @@ export function createPlatformOperator(): { email: string } {
   const email = uniqueEmail('platform-operator');
   execFileSync(
     'npx',
-    [
-      'tsx',
-      'src/scripts/provision.ts',
-      'operator',
-      '--email',
-      email,
-      '--name',
-      'Support Operator',
-    ],
+    ['tsx', 'src/scripts/provision.ts', 'operator', '--email', email, '--name', 'Support Operator'],
     { cwd: backend, env: { ...process.env, OPERATOR_PASSWORD: PASSWORD } },
   );
   return { email };
@@ -105,4 +97,20 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  // Owners and Admins get a code step; the test API runs in demo mode, so the code is shown.
+  const demo = page.getByText(/Demo mode: your code is/);
+  const done = await Promise.race([
+    demo.waitFor().then(() => 'code' as const),
+    page.waitForURL((url) => !url.pathname.startsWith('/login')).then(() => 'in' as const),
+    page
+      .getByRole('alert')
+      .filter({ hasText: /incorrect|disabled|suspended/i })
+      .waitFor()
+      .then(() => 'refused' as const),
+  ]);
+  if (done === 'code') {
+    const code = (await demo.locator('strong').textContent())?.trim() ?? '';
+    await page.getByLabel('Sign-in code').fill(code);
+    await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  }
 }

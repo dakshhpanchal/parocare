@@ -2,7 +2,13 @@ import { authorize, type Kind, type Records } from '../../../shared/application/
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
-import { MAX_TRAVEL_MINUTES, orderedPair, type Area, type AreaTravel } from '../domain/area.js';
+import {
+  MAX_TRAVEL_MINUTES,
+  normalizePrefixes,
+  orderedPair,
+  type Area,
+  type AreaTravel,
+} from '../domain/area.js';
 
 export type AreaList = { areas: Area[]; travel: AreaTravel[] };
 
@@ -23,21 +29,32 @@ export class AreaService {
     };
   }
 
-  add(actor: ActorContext, name: string): Promise<Area> {
+  add(actor: ActorContext, name: string, postalPrefixes: readonly string[] = []): Promise<Area> {
     authorize(actor, P.agency.settings.update);
+    const prefixes = normalizePrefixes(postalPrefixes);
     return this.records.run(async () => {
-      await this.assertNameFree(actor.tenantId, name, null);
-      return this.records.create(this.areas, actor, { name: name.trim() });
+      await this.assertFree(actor.tenantId, name, prefixes, null);
+      return this.records.create(this.areas, actor, {
+        name: name.trim(),
+        postalPrefixes: prefixes,
+      });
     });
   }
 
-  rename(actor: ActorContext, id: string, input: { name: string; version: number }) {
+  /** Renames the area and, when given, replaces its postal prefixes. */
+  update(
+    actor: ActorContext,
+    id: string,
+    input: { name: string; postalPrefixes?: readonly string[] | undefined; version: number },
+  ) {
     authorize(actor, P.agency.settings.update);
+    const prefixes = input.postalPrefixes ? normalizePrefixes(input.postalPrefixes) : null;
     return this.records.run(async () => {
-      await this.records.require(this.areas, actor.tenantId, id);
-      await this.assertNameFree(actor.tenantId, input.name, id);
+      const current = await this.records.require(this.areas, actor.tenantId, id);
+      await this.assertFree(actor.tenantId, input.name, prefixes ?? current.postalPrefixes, id);
       return this.records.change(this.areas, actor, id, input.version, {
         name: input.name.trim(),
+        ...(prefixes ? { postalPrefixes: prefixes } : {}),
       });
     });
   }
@@ -99,18 +116,29 @@ export class AreaService {
     ];
   }
 
-  /** Holds the agency, so two people can't create the same name at once. */
-  private async assertNameFree(tenantId: string, name: string, exceptId: string | null) {
+  /** Holds the agency, so two people can't take the same name or prefix at once. */
+  private async assertFree(
+    tenantId: string,
+    name: string,
+    prefixes: readonly string[],
+    exceptId: string | null,
+  ) {
     await this.lockAgency(tenantId);
     const wanted = name.trim().toLowerCase();
     if (!wanted) {
       throw new ValidationError('Give the area a name.');
     }
-    const taken = (await this.areas.store.list(tenantId)).some(
-      (area) => area.id !== exceptId && area.name.toLowerCase() === wanted,
-    );
-    if (taken) {
+    const others = (await this.areas.store.list(tenantId)).filter((area) => area.id !== exceptId);
+    if (others.some((area) => area.name.toLowerCase() === wanted)) {
       throw new ValidationError('There’s already an area with that name.');
+    }
+    for (const prefix of prefixes) {
+      const holder = others.find((area) => area.postalPrefixes.includes(prefix));
+      if (holder) {
+        throw new ValidationError(
+          `${prefix} is already in ${holder.name}. A prefix belongs to one area.`,
+        );
+      }
     }
   }
 }

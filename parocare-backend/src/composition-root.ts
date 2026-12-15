@@ -72,6 +72,7 @@ export function createRuntime(env: Env, database: DatabaseClient) {
     logger,
     audit,
     webAppUrl,
+    showLoginCode: env.LOGIN_CODE_DEMO === 'true',
   });
   const platform = createPlatformModule({
     database: context,

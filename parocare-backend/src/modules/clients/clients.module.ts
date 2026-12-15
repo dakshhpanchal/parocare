@@ -7,7 +7,7 @@ import type {
   FutureVisits,
 } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
-import { ClientService, type AreaCheck } from './application/client-service.js';
+import { ClientService, type AreaCheck, type AreaForPostal } from './application/client-service.js';
 import type { Client, Contact, Location, Requirements, StatusChange } from './domain/client.js';
 import {
   clientContactsTable,
@@ -24,6 +24,7 @@ export function createClientsModule(deps: {
   visits: FutureVisits;
   today: AgencyToday;
   areas: AreaCheck;
+  areaForPostal?: AreaForPostal;
 }) {
   const { database } = deps;
   const stores = {
@@ -51,6 +52,11 @@ export function createClientsModule(deps: {
         return {
           id: client.id,
           name: client.name,
+          health: {
+            allergies: client.allergies,
+            medicalNotes: client.medicalNotes,
+            carePlan: client.carePlan,
+          },
           active: client.status === 'active',
           statusLabel: client.status.replace('_', ' '),
           requiredCredentialTypeIds: need?.requiredCredentialTypeIds ?? [],
@@ -98,6 +104,7 @@ export function createClientsModule(deps: {
       deps.visits,
       deps.today,
       deps.areas,
+      deps.areaForPostal,
     ),
   };
 }

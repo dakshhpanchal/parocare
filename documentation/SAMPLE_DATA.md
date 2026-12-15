@@ -41,7 +41,7 @@ Two weeks of worked visits, this week published, and weekly visits planned 12 we
 | Mia Novak | No engagement and no credentials |
 | Tom Baker | Inactive |
 
-Areas: West Side, Downtown and East Side. Both sides are 15 minutes from Downtown and 30 minutes from each other. Margaret Chen and Doris Campbell are EP0; Margaret prefers a female caregiver; James Wong has pets, and Asha Patel is allergic to them.
+Areas: West Side (V6K, V6J, V6R), Downtown (V6B, V6E, V6G, V6Z) and East Side (V5L, V5N, V5T). Both sides are 15 minutes from Downtown and 30 minutes from each other. Margaret Chen and Doris Campbell are EP0; Margaret prefers a female caregiver and, like Doris Campbell and Robert Singh, has allergies, medical notes and a care plan; James Wong has pets, and Asha Patel is allergic to them.
 
 Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Helen Brooks (hospitalized), Ruth Alvarez (discharged), and the rest active.
 
@@ -67,4 +67,8 @@ Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Hel
 | 16 | Office | Coverage | EP0 visits listed first; suggestions show areas and drive time |
 | 17 | Office | An open EP1 visit in Coverage, Move to another day | Moved, with the family's agreement noted |
 | 18 | Office | Settings, Areas | Add an area and set drive times |
-| 19 | Any caregiver | Type `/schedule` or `/clients` in the address bar | No access |
+| 19 | Owner | Sign in | Asked for a 6-digit code (shown on screen when `LOGIN_CODE_DEMO=true`) |
+| 20 | Lead | My availability | Set weekly hours; the office sees them at once |
+| 21 | Office | A new address with postal code `V6K 1A1` and no area | West Side filled in |
+| 22 | Office | Schedule, a visit right after another across town | "Check travel" warning |
+| 23 | Any caregiver | Type `/schedule` or `/clients` in the address bar | No access |

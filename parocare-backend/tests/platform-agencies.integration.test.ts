@@ -519,14 +519,8 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     })).statusCode).toBe(401);
 
     expect((await lifecycleRequest('activate', owner.tenantId, 2)).statusCode).toBe(200);
-    const freshLogin = await h.post('/api/v1/auth/login', {
-      email: 'owner@lifecycle-auth.test',
-      password: PASSWORD,
-    });
-    expect(freshLogin.statusCode).toBe(200);
-    const freshHeaders = {
-      authorization: `Bearer ${freshLogin.json().data.accessToken as string}`,
-    };
+    const fresh = await h.login('owner@lifecycle-auth.test');
+    const freshHeaders = fresh.headers;
     expect((await h.app.inject({
       method: 'GET',
       url: '/api/v1/identity/accounts',

@@ -31,7 +31,7 @@ Operators can start and end persisted support sessions. A session lasts 60 minut
 
 ## Matching, areas and priority (A1–A4) — 14–15 December 2026
 
-Added on top of the team's 13 December work (upstream `main` 2098ccc). Upstream PR #6 (fork `main` → `vedantsinggh/parocare` main) is open and awaiting review. Rules and examples are in [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority).
+Added on top of the team's 13 December work (upstream `main` 2098ccc). Merged as upstream PR #6 (`e049c94`). Rules and examples are in [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority).
 
 - **Matching attributes (A1).** Clients: pets, someone smokes, caregiver gender preference (preferred or "only this gender"). Caregivers: gender, pet allergy, smoke-free only. Only the strict gender rule blocks; the rest are warnings in suggestions.
 - **Areas and travel (A2).** New `areas` module (`/api/v1/agency/areas`, `/api/v1/agency/travel`), Settings → Areas, and a normal-travel setting (15 min). Addresses and caregivers get areas. Suggestions show areas and estimated drive. Travel between same-day visits is paid on timesheets; minutes above normal are billed only when the visit is marked "client was told". Shared logic: `shared/eligibility/travel.ts`.
@@ -42,6 +42,16 @@ Added on top of the team's 13 December work (upstream `main` 2098ccc). Upstream 
 - **Open.** Founder to confirm whether some skills need a licence. Pets and smoking can't yet be strict rules (offered as a small follow-up). Production domain and Oracle region are still undecided.
 
 When running browser tests on a copy with other ports, also set `NEXT_PUBLIC_AGENCY_APP_URL` and `NEXT_PUBLIC_ADMIN_APP_URL` to the copy's ports; otherwise the support-session test opens the real apps.
+
+## Demo additions — 15 December 2026
+
+On branch `feat/location-helpers`:
+
+- **Two-step sign-in.** Owners and Admins enter a 6-digit code emailed at sign-in (10 minutes, 5 tries, resend). Codes are written at send time and stored only as hashes. `LOGIN_CODE_DEMO=true` shows the code on screen instead of emailing it; keep it `false` anywhere real. Migration `0013_login_codes.sql`.
+- **Client health details.** Allergies, medical notes and care plan on the client profile; the assigned caregiver sees them on a current visit, allergies highlighted. Migration `0014_client_health.sql`.
+- **My availability.** Caregivers set their own weekly availability (`selfService.availability.update`).
+- **Offer history.** Coverage shows every offer with when it was sent and answered.
+- **Location helpers.** Postal prefixes on areas fill address areas; addresses without an area are flagged; Settings lists missing drive times; the schedule shows "Check travel" warnings. Migration `0015_area_postal_prefixes.sql`. Rules in [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority).
 
 ## Local development
 

@@ -116,10 +116,13 @@ describe.each(engines)('identity on $engine', ({ open, concurrent }) => {
 
   it('keeps the refresh token in a restricted cookie', async () => {
     await h.agency('cookie');
-    const response = await h.post('/api/v1/auth/login', {
+    const step = await h.post('/api/v1/auth/login', {
       email: 'owner@cookie.test',
       password: PASSWORD,
     });
+    expect(step.cookies).toHaveLength(0);
+    const { challenge, demoCode } = step.json().data;
+    const response = await h.post('/api/v1/auth/login/code', { challenge, code: demoCode });
 
     expect(response.cookies[0]).toMatchObject({
       name: 'parocare_refresh',

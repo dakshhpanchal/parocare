@@ -15,8 +15,16 @@ function keyed<T>(rows: readonly T[]) {
   return rows.map((row) => ({ ...row, key: crypto.randomUUID() }));
 }
 
-function Editor({ path, saved }: { path: string; saved: Availability }) {
-  const canUpdate = useCan(Permission.caregivers.availability.update);
+function Editor({
+  path,
+  saved,
+  permission,
+}: {
+  path: string;
+  saved: Availability;
+  permission: string;
+}) {
+  const canUpdate = useCan(permission);
   const write = useWrite();
   const initial = toRows(saved);
   const [weekly, setWeekly] = useState(() => keyed(initial.weekly));
@@ -182,7 +190,32 @@ export function AvailabilityTab({ caregiverId }: { caregiverId: string }) {
   const availability = useRecord<Availability>(path);
   return (
     <Loaded query={availability}>
-      {(saved) => <Editor key={saved.version} path={path} saved={saved} />}
+      {(saved) => (
+        <Editor
+          key={saved.version}
+          path={path}
+          saved={saved}
+          permission={Permission.caregivers.availability.update}
+        />
+      )}
+    </Loaded>
+  );
+}
+
+/** The caregiver's own availability, in the caregiver app. */
+export function OwnAvailability() {
+  const path = '/me/availability';
+  const availability = useRecord<Availability>(path);
+  return (
+    <Loaded query={availability}>
+      {(saved) => (
+        <Editor
+          key={saved.version}
+          path={path}
+          saved={saved}
+          permission={Permission.selfService.availability.update}
+        />
+      )}
     </Loaded>
   );
 }

@@ -38,7 +38,7 @@ Role editing (§3.1) is not part of Phase 1 (reconfirmed 13 Dec 2026). Open prod
 
 ### Matching, areas and priority (2026-12-15)
 
-Founder items A1–A4, implemented with automated tests and open as upstream PR #6: matching attributes (pets, smoking, gender preference), areas with drive times, paid travel between same-day visits and billed extra travel when the client was told, a missing skill now blocks, and EP0/EP1 priority with EP1 moves after the family agrees. Details in [HANDOVER.md](./HANDOVER.md) and [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority). Pending: founder confirmation on skill licences.
+Founder items A1–A4, implemented with automated tests and merged as upstream PR #6: matching attributes (pets, smoking, gender preference), areas with drive times, paid travel between same-day visits and billed extra travel when the client was told, a missing skill now blocks, and EP0/EP1 priority with EP1 moves after the family agrees. Details in [HANDOVER.md](./HANDOVER.md) and [DECISIONS.md](./DECISIONS.md#matching-travel-and-priority). Pending: founder confirmation on skill licences.
 
 ### Deployment (2026-12-13)
 

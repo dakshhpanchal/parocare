@@ -76,7 +76,7 @@ afterEach(() => {
 describe('admin operator authentication', () => {
   it('signs in through the platform auth client and navigates to agencies', async () => {
     const user = userEvent.setup();
-    vi.spyOn(authClient, 'signIn').mockResolvedValue();
+    vi.spyOn(authClient, 'signIn').mockResolvedValue(null);
     const store = createSessionStore();
     store.getState().clearSession();
     render(<SessionProvider store={store}><LoginForm /></SessionProvider>);

@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgTable,
   primaryKey,
   uniqueIndex,
@@ -66,6 +67,21 @@ export const userPermissionsTable = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.permission] })],
 );
+
+/** A sign-in waiting for its emailed code. Only hashes are stored. */
+export const loginCodesTable = pgTable('login_codes', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => usersTable.id, { onDelete: 'cascade' }),
+  challengeHash: varchar('challenge_hash', { length: 64 }).notNull().unique(),
+  codeHash: varchar('code_hash', { length: 64 }),
+  attempts: integer('attempts').notNull().default(0),
+  createdAt: instant('created_at').notNull(),
+  expiresAt: instant('expires_at').notNull(),
+  usedAt: instant('used_at'),
+});
 
 export const oneTimeTokensTable = pgTable('one_time_tokens', {
   id: uuid('id').primaryKey(),

@@ -62,6 +62,42 @@ type Leg = {
  */
 export function incomingTravel(visits: readonly Leg[], travel: Travel): Map<string, number | null> {
   const result = new Map<string, number | null>();
+  for (const [before, visit] of consecutive(visits)) {
+    result.set(
+      visit.visitId,
+      travel.between(travel.areaOf(before.locationId), travel.areaOf(visit.locationId)),
+    );
+  }
+  return result;
+}
+
+export type MissingPair = { firstAreaId: string; secondAreaId: string; uses: number };
+
+/**
+ * Pairs of areas with no recorded drive that a caregiver's back-to-back visits use, most used
+ * first. The smaller id is first, as in stored travel.
+ */
+export function missingPairs(visits: readonly Leg[], travel: Travel): MissingPair[] {
+  const counts = new Map<string, MissingPair>();
+  for (const [before, visit] of consecutive(visits)) {
+    const from = travel.areaOf(before.locationId);
+    const to = travel.areaOf(visit.locationId);
+    if (!from || !to || from === to || travel.between(from, to) !== null) {
+      continue;
+    }
+    const [firstAreaId, secondAreaId] = from < to ? [from, to] : [to, from];
+    const key = `${firstAreaId}|${secondAreaId}`;
+    const found = counts.get(key) ?? { firstAreaId, secondAreaId, uses: 0 };
+    found.uses += 1;
+    counts.set(key, found);
+  }
+  const name = (pair: MissingPair) =>
+    `${travel.areaName(pair.firstAreaId)} ${travel.areaName(pair.secondAreaId)}`;
+  return [...counts.values()].sort((a, b) => b.uses - a.uses || name(a).localeCompare(name(b)));
+}
+
+/** Each assigned visit with the same caregiver's visit just before it that day. */
+function consecutive(visits: readonly Leg[]): Array<[Leg, Leg]> {
   const days = new Map<string, Leg[]>();
   for (const visit of visits) {
     if (!visit.caregiverId) {
@@ -70,19 +106,17 @@ export function incomingTravel(visits: readonly Leg[], travel: Travel): Map<stri
     const day = `${visit.caregiverId}|${visit.date}`;
     days.set(day, [...(days.get(day) ?? []), visit]);
   }
+  const pairs: Array<[Leg, Leg]> = [];
   for (const day of days.values()) {
     day.sort((a, b) => a.startMinute - b.startMinute);
     for (const [index, visit] of day.entries()) {
       const before = day[index - 1];
       if (before) {
-        result.set(
-          visit.visitId,
-          travel.between(travel.areaOf(before.locationId), travel.areaOf(visit.locationId)),
-        );
+        pairs.push([before, visit]);
       }
     }
   }
-  return result;
+  return pairs;
 }
 
 /** Minutes above normal travel, which the client pays when told beforehand. */

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { extraTravel, incomingTravel, travelFrom } from '../src/shared/eligibility/travel.js';
+import {
+  extraTravel,
+  incomingTravel,
+  missingPairs,
+  travelFrom,
+} from '../src/shared/eligibility/travel.js';
 
 const travel = travelFrom({
   normalMinutes: 15,
@@ -55,5 +60,18 @@ describe('travel', () => {
     expect(extraTravel(40, travel)).toBe(25);
     expect(extraTravel(10, travel)).toBe(0);
     expect(extraTravel(null, travel)).toBe(0);
+  });
+
+  it('lists area pairs with no drive time that back-to-back visits use', () => {
+    const legs = [
+      leg('1', 'home-west', 540),
+      leg('2', 'home-north', 660),
+      leg('3', 'home-west', 780),
+      leg('4', 'home-west', 540, 'ben'),
+      leg('5', 'home-east', 660, 'ben'),
+      leg('6', 'no-area', 780, 'ben'),
+      { ...leg('7', 'home-north', 900), caregiverId: null },
+    ];
+    expect(missingPairs(legs, travel)).toEqual([{ firstAreaId: 'a', secondAreaId: 'c', uses: 2 }]);
   });
 });

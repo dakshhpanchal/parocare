@@ -56,7 +56,13 @@ export type Suggestion = {
   travelFrom: 'previousVisit' | 'area' | null;
 };
 
-export type OfferView = Offer & { caregiverName: string; deadlineText: string };
+export type OfferView = Offer & {
+  caregiverName: string;
+  deadlineText: string;
+  /** When it was sent and, if so, answered, in the agency's time. */
+  sentText: string;
+  respondedText: string | null;
+};
 
 export type OwnOffer = {
   id: string;
@@ -305,6 +311,10 @@ export class CoverageService {
         status: effectiveStatus(offer, this.records.now()),
         caregiverName: people.find((person) => person.id === offer.caregiverId)?.name ?? '',
         deadlineText: await this.clock.text(actor.tenantId, offer.deadlineAt),
+        sentText: await this.clock.text(actor.tenantId, offer.createdAt),
+        respondedText: offer.respondedAt
+          ? await this.clock.text(actor.tenantId, offer.respondedAt)
+          : null,
       })),
     );
   }

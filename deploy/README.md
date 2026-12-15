@@ -104,6 +104,20 @@ docker compose exec -e OPERATOR_PASSWORD='a-long-password' api \
 Then sign in at `https://admin.BASE_DOMAIN`, create the pilot agency and invite its owner
 from **Agencies › Create agency**. The owner receives an activation email.
 
+### A demo server instead
+
+To show Parocare with sample data, on a server with **no real agencies**:
+
+```bash
+bash deploy/scripts/seed-demo.sh 'a-shared-demo-password'
+```
+
+It creates "Pacific Home Care" with staff, caregivers, clients and three months of visits,
+and an admin portal login `ops@pacific.example.com`, all with that password. The sample
+addresses can't receive email, so also set `LOGIN_CODE_DEMO=true` in `deploy/.env` and run
+`docker compose up -d api`: owners and admins then see their sign-in code on screen. Turn it
+off, and start from a fresh database, before any real agency data goes in.
+
 ## 5. Backups
 
 Add a daily backup to the server's crontab (`crontab -e`):

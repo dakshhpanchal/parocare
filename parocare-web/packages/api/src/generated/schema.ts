@@ -119,6 +119,135 @@ export interface paths {
                                     roles: ("owner" | "admin" | "scheduler" | "caregiver")[];
                                     permissions: string[];
                                 };
+                            } | {
+                                /** @enum {boolean} */
+                                codeRequired: true;
+                                challenge: string;
+                                sentTo: string;
+                                demoCode: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        challenge: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                accessToken: string;
+                                profile: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: email */
+                                    email: string;
+                                    name: string;
+                                    /** Format: uuid */
+                                    tenantId: string;
+                                    agencyName: string;
+                                    roles: ("owner" | "admin" | "scheduler" | "caregiver")[];
+                                    permissions: string[];
+                                };
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/code/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        challenge: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** @enum {boolean} */
+                                codeRequired: true;
+                                challenge: string;
+                                sentTo: string;
+                                demoCode: string | null;
                             };
                             message: string;
                             meta: {
@@ -4414,6 +4543,7 @@ export interface paths {
                                     id: string;
                                     version: number;
                                     name: string;
+                                    postalPrefixes: string[];
                                 }[];
                                 travel: {
                                     /** Format: uuid */
@@ -4449,6 +4579,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        postalPrefixes?: string[];
                     };
                 };
             };
@@ -4467,6 +4598,7 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 name: string;
+                                postalPrefixes: string[];
                             };
                             message: string;
                             meta: {
@@ -4542,6 +4674,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        postalPrefixes?: string[];
                         version: number;
                     };
                 };
@@ -4561,6 +4694,7 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 name: string;
+                                postalPrefixes: string[];
                             };
                             message: string;
                             meta: {
@@ -4680,6 +4814,9 @@ export interface paths {
                                 preferredName: string | null;
                                 dateOfBirth: string | null;
                                 serviceNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                                 primaryContact: string | null;
                                 locationCount: number;
                             }[];
@@ -4715,6 +4852,9 @@ export interface paths {
                         /** Format: date */
                         dateOfBirth: string | null;
                         serviceNotes: string | null;
+                        allergies?: string | null;
+                        medicalNotes?: string | null;
+                        carePlan?: string | null;
                         /** @enum {string} */
                         status: "inquiry" | "active";
                     };
@@ -4740,6 +4880,9 @@ export interface paths {
                                 preferredName: string | null;
                                 dateOfBirth: string | null;
                                 serviceNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                             };
                             message: string;
                             meta: {
@@ -4795,6 +4938,9 @@ export interface paths {
                                 preferredName: string | null;
                                 dateOfBirth: string | null;
                                 serviceNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                             };
                             message: string;
                             meta: {
@@ -4829,6 +4975,9 @@ export interface paths {
                         /** Format: date */
                         dateOfBirth: string | null;
                         serviceNotes: string | null;
+                        allergies?: string | null;
+                        medicalNotes?: string | null;
+                        carePlan?: string | null;
                         version: number;
                     };
                 };
@@ -4853,6 +5002,9 @@ export interface paths {
                                 preferredName: string | null;
                                 dateOfBirth: string | null;
                                 serviceNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                             };
                             message: string;
                             meta: {
@@ -4968,6 +5120,9 @@ export interface paths {
                                 preferredName: string | null;
                                 dateOfBirth: string | null;
                                 serviceNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                             };
                             message: string;
                             meta: {
@@ -7183,6 +7338,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agency/travel/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                pairs: {
+                                    /** Format: uuid */
+                                    firstAreaId: string;
+                                    /** Format: uuid */
+                                    secondAreaId: string;
+                                    firstAreaName: string;
+                                    secondAreaName: string;
+                                    uses: number;
+                                }[];
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedule/week": {
         parameters: {
             query?: never;
@@ -7245,6 +7455,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -7382,6 +7596,10 @@ export interface paths {
                                 extraTravelAgreed: boolean;
                                 moveNote: string | null;
                                 problems: {
+                                    code: string;
+                                    message: string;
+                                }[];
+                                warnings: {
                                     code: string;
                                     message: string;
                                 }[];
@@ -7567,6 +7785,10 @@ export interface paths {
                                     code: string;
                                     message: string;
                                 }[];
+                                warnings: {
+                                    code: string;
+                                    message: string;
+                                }[];
                             };
                             message: string;
                             meta: {
@@ -7720,6 +7942,10 @@ export interface paths {
                                     code: string;
                                     message: string;
                                 }[];
+                                warnings: {
+                                    code: string;
+                                    message: string;
+                                }[];
                             };
                             message: string;
                             meta: {
@@ -7804,6 +8030,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -7900,6 +8130,10 @@ export interface paths {
                                 extraTravelAgreed: boolean;
                                 moveNote: string | null;
                                 problems: {
+                                    code: string;
+                                    message: string;
+                                }[];
+                                warnings: {
                                     code: string;
                                     message: string;
                                 }[];
@@ -8155,6 +8389,10 @@ export interface paths {
                                         code: string;
                                         message: string;
                                     }[];
+                                    warnings: {
+                                        code: string;
+                                        message: string;
+                                    }[];
                                 };
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -8312,6 +8550,10 @@ export interface paths {
                                     code: string;
                                     message: string;
                                 }[];
+                                warnings: {
+                                    code: string;
+                                    message: string;
+                                }[];
                             };
                             message: string;
                             meta: {
@@ -8390,6 +8632,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -8537,6 +8783,8 @@ export interface paths {
                                 status: "pending" | "accepted" | "declined" | "expired" | "confirmed" | "withdrawn";
                                 message: string | null;
                                 deadlineText: string;
+                                sentText: string;
+                                respondedText: string | null;
                                 closedReason: string | null;
                             }[];
                             message: string;
@@ -8755,6 +9003,10 @@ export interface paths {
                                         code: string;
                                         message: string;
                                     }[];
+                                    warnings: {
+                                        code: string;
+                                        message: string;
+                                    }[];
                                 };
                                 outcome: {
                                     /** @enum {string} */
@@ -8851,6 +9103,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -8986,6 +9242,10 @@ export interface paths {
                                     extraTravelAgreed: boolean;
                                     moveNote: string | null;
                                     problems: {
+                                        code: string;
+                                        message: string;
+                                    }[];
+                                    warnings: {
                                         code: string;
                                         message: string;
                                     }[];
@@ -9136,6 +9396,9 @@ export interface paths {
                                 address: string;
                                 instructions: string | null;
                                 accessNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                                 clock: {
                                     /** @enum {string} */
                                     type: "in" | "out";
@@ -9211,6 +9474,9 @@ export interface paths {
                                 address: string;
                                 instructions: string | null;
                                 accessNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                                 clock: {
                                     /** @enum {string} */
                                     type: "in" | "out";
@@ -9284,6 +9550,9 @@ export interface paths {
                                 address: string;
                                 instructions: string | null;
                                 accessNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                                 clock: {
                                     /** @enum {string} */
                                     type: "in" | "out";
@@ -9363,6 +9632,9 @@ export interface paths {
                                 address: string;
                                 instructions: string | null;
                                 accessNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
                                 clock: {
                                     /** @enum {string} */
                                     type: "in" | "out";
@@ -9545,6 +9817,124 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                version: number;
+                                weekly: {
+                                    weekday: number;
+                                    startMinute: number;
+                                    endMinute: number;
+                                }[];
+                                exceptions: {
+                                    date: string;
+                                    available: boolean;
+                                    startMinute: number;
+                                    endMinute: number;
+                                }[];
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        weekly: {
+                            weekday: number;
+                            startMinute: number;
+                            endMinute: number;
+                        }[];
+                        exceptions: {
+                            /** Format: date */
+                            date: string;
+                            available: boolean;
+                            startMinute: number;
+                            endMinute: number;
+                        }[];
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                version: number;
+                                weekly: {
+                                    weekday: number;
+                                    startMinute: number;
+                                    endMinute: number;
+                                }[];
+                                exceptions: {
+                                    date: string;
+                                    available: boolean;
+                                    startMinute: number;
+                                    endMinute: number;
+                                }[];
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;

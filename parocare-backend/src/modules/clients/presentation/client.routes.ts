@@ -26,6 +26,9 @@ const clientBody = {
   preferredName: optionalText(200),
   dateOfBirth: calendarDate.nullable(),
   serviceNotes: optionalText(5000),
+  allergies: optionalText(2000).optional(),
+  medicalNotes: optionalText(5000).optional(),
+  carePlan: optionalText(10000).optional(),
 };
 const contactBody = {
   name: requiredText(200),
@@ -70,6 +73,9 @@ const client = z.object({
   preferredName: z.string().nullable(),
   dateOfBirth: z.string().nullable(),
   serviceNotes: z.string().nullable(),
+  allergies: z.string().nullable(),
+  medicalNotes: z.string().nullable(),
+  carePlan: z.string().nullable(),
 });
 const summary = client.extend({
   primaryContact: z.string().nullable(),

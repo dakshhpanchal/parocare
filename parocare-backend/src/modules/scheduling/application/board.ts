@@ -20,6 +20,8 @@ export type Candidate = Pick<Visit, 'clientId' | 'date' | 'startMinute' | 'endMi
 
 export type Problem = { code: string; message: string };
 
+const TRAVEL_WARNINGS: readonly string[] = ['travelTight', 'travelUnknown'];
+
 export function engagementOn(
   caregiver: CaregiverFacts,
   date: string,
@@ -138,6 +140,16 @@ export class Board {
         })),
       },
     });
+  }
+
+  /** Travel to check on an upcoming assigned visit. Never blocks. */
+  warnings(visit: Visit): Problem[] {
+    if (visit.status !== 'scheduled' || !visit.caregiverId) {
+      return [];
+    }
+    return this.check(visit, visit.caregiverId)
+      .findings.filter((finding) => TRAVEL_WARNINGS.includes(finding.code))
+      .map(({ code, message }) => ({ code, message }));
   }
 
   /** Reasons an upcoming visit needs a person to look at it. */
