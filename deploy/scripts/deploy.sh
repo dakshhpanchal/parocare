@@ -27,7 +27,11 @@ if [ "${BUILD_LOCALLY:-0}" = 1 ]; then
 else
   # Built by GitHub Actions (.github/workflows/images.yml) for this server's architecture.
   echo "== Pulling images (tag ${IMAGE_TAG:-latest})"
-  docker compose pull api web admin site
+  if ! docker compose pull api web admin site; then
+    echo 'Pulling failed. If the images are private, sign in once on this server:' >&2
+    echo '  docker login ghcr.io -u <github-user>   (password: a token with read:packages)' >&2
+    exit 1
+  fi
 fi
 docker compose up -d --no-build --remove-orphans
 docker image prune -f >/dev/null

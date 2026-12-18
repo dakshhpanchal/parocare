@@ -26,6 +26,7 @@
 | Demo requests are stored, listed in the admin portal, and emailed to `DEMO_REQUEST_NOTIFY_EMAIL` when set | Approved 13 Dec 2026 |
 | Pilot email through Gmail / Google Workspace SMTP | Approved 13 Dec 2026 |
 | Hosting on the founder's existing Oracle Cloud VPS, with Docker Compose | Approved 13 Dec 2026 |
+| This fork (`dakshhpanchal/parocare`) deploys to an Azure VM instead, same Docker Compose setup, images built on the fork | Chosen 18 Dec 2026 |
 | The repository stays public | Approved 13 Dec 2026 |
 | Owners and Admins confirm sign-in with a 6-digit emailed code (10 minutes, 5 tries); Schedulers and caregivers don't | Chosen 15 Dec 2026 for the demo; founder to confirm |
 | Caregivers may set their own weekly availability | Chosen 15 Dec 2026 (founder requirements §6.1) |
@@ -121,7 +122,7 @@ Answered on 13 December 2026; see **Decided** above. Still open:
 
 1. A domain name for production. Until one is chosen, the deployment uses `sslip.io` names built from the server's IP address.
 2. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) apply to Parocare.
-3. The Oracle region of the existing VPS. A Canadian region keeps data in Canada, which simplifies the BC privacy (PIPA) review.
+3. The region of the server (Oracle VPS, or the Azure VM for this fork). A Canadian region keeps data in Canada, which simplifies the BC privacy (PIPA) review.
 
 ## Reporting definitions
 

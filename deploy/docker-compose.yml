@@ -35,7 +35,7 @@ services:
     # No published port: only the API reaches the database.
 
   api:
-    image: ghcr.io/vedantsinggh/parocare-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-dakshhpanchal}/parocare-api:${IMAGE_TAG:-latest}
     build: ../parocare-backend
     restart: unless-stopped
     depends_on:
@@ -69,7 +69,7 @@ services:
     logging: *logging
 
   web:
-    image: ghcr.io/vedantsinggh/parocare-web:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-dakshhpanchal}/parocare-web:${IMAGE_TAG:-latest}
     build:
       <<: *web-build
       args:
@@ -79,7 +79,7 @@ services:
     logging: *logging
 
   admin:
-    image: ghcr.io/vedantsinggh/parocare-admin:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-dakshhpanchal}/parocare-admin:${IMAGE_TAG:-latest}
     build:
       <<: *web-build
       args:
@@ -89,7 +89,7 @@ services:
     logging: *logging
 
   site:
-    image: ghcr.io/vedantsinggh/parocare-site:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-dakshhpanchal}/parocare-site:${IMAGE_TAG:-latest}
     build:
       <<: *web-build
       args:

@@ -42,7 +42,7 @@ Founder items A1–A4, implemented with automated tests and merged as upstream P
 
 ### Deployment (2026-12-13)
 
-[`deploy/`](../deploy/README.md) runs the whole product on one Oracle Cloud VPS with Docker Compose and Caddy (automatic HTTPS; `sslip.io` names until a domain is chosen), runs migrations on API start, and includes backup and restore-check scripts. The full stack was built and smoke-tested locally, including a backup and restore check. It has not yet been deployed to the VPS.
+[`deploy/`](../deploy/README.md) runs the whole product on one server with Docker Compose (an Azure VM for this fork since 18 Dec 2026; originally an Oracle Cloud VPS) and Caddy (automatic HTTPS; `sslip.io` names until a domain is chosen), runs migrations on API start, and includes backup and restore-check scripts. The full stack was built and smoke-tested locally, including a backup and restore check. It has not yet been deployed to the VPS.
 
 ## Working defaults (change if the team answers otherwise)
 - **Docs:** `HANDOVER_DOC.md` mentions FastAPI, leads, branches, Aadhaar/PAN, and `DESIGN_SYSTEM.md` uses document/loan examples. Take only their stack, testing, PII and visual rules. Backend stays Fastify + Postgres.

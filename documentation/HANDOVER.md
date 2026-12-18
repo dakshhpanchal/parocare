@@ -39,9 +39,10 @@ Added on top of the team's 13 December work (upstream `main` 2098ccc). Merged as
 - **Priority (A4).** EP0/EP1 on client requirements. EP0 first in Coverage and never moved; open EP1 visits can be moved with a note of what the family agreed (`POST /api/v1/coverage/visits/:id/move`).
 - **Database.** Migration `0012_matching_areas_priority.sql`; runs on API start.
 - **Verified.** 506 backend tests on PGlite and PostgreSQL; 28/28 Playwright tests (new `e2e/matching.spec.ts`); production images build; the API image migrates an empty database and starts cleanly. One bug found and fixed in review: records in a removed area couldn't be saved.
-- **Open.** Founder to confirm whether some skills need a licence. Pets and smoking can't yet be strict rules (offered as a small follow-up). Production domain and Oracle region are still undecided.
+- **Open.** Founder to confirm whether some skills need a licence. Pets and smoking can't yet be strict rules (offered as a small follow-up). Production domain and server region are still undecided.
 
-- **CI.** The Images workflow now runs only on `vedantsinggh/parocare`; on forks it is skipped (forks have no `BASE_DOMAIN`). Before that guard, one fork run published a public `ghcr.io/dakshhpanchal/parocare-api` package; it was deleted on 15 December.
+- **CI.** The Images workflow builds and publishes only where the repository variable `BASE_DOMAIN` is set; elsewhere it is skipped. On 15 December an unconfigured fork run published a public `ghcr.io/dakshhpanchal/parocare-api` package; it was deleted.
+- **Azure (this fork, 18 December).** `dakshhpanchal/parocare` deploys to an Azure VM: images come from `ghcr.io/dakshhpanchal` (set `IMAGE_OWNER` in `deploy/.env` to change), and [deploy/README.md](../deploy/README.md) has the Azure steps (network security group, private images, Azure Blob for backup copies).
 
 When running browser tests on a copy with other ports, also set `NEXT_PUBLIC_AGENCY_APP_URL` and `NEXT_PUBLIC_ADMIN_APP_URL` to the copy's ports; otherwise the support-session test opens the real apps.
 

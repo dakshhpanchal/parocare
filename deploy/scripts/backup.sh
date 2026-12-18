@@ -14,5 +14,6 @@ mv "$file.partial" "$file"
 chmod 600 "$file"
 find backups -name 'paro_care-*.dump' -mtime +"${keep_days:-14}" -delete
 echo "$(date -u +%FT%TZ) backup written: $file ($(du -h "$file" | cut -f1))"
-# Keep a copy off this server too, for example in Oracle Object Storage:
-#   oci os object put --bucket-name parocare-backups --file "$file"
+# Keep a copy off this server too, for example in Azure Blob Storage:
+#   az storage blob upload --account-name <account> --container-name parocare-backups \
+#     --file "$file" --name "$(basename "$file")" --auth-mode login

@@ -1,11 +1,12 @@
 name: Images
 
 # Builds the production images on GitHub's machines, for Intel and Arm servers, and publishes
-# them to GitHub Container Registry. The server only pulls them: building there is too slow
-# on small Oracle shapes.
+# them to this repository owner's GitHub Container Registry. The Azure VM only pulls them:
+# building there is slow and needs more memory.
 #
 # The web apps compile their addresses in, so set the repository variable BASE_DOMAIN
 # (Settings > Secrets and variables > Actions > Variables) to the same value as deploy/.env.
+# Until it is set, nothing is built or published.
 
 on:
   push:
@@ -29,8 +30,8 @@ env:
 
 jobs:
   build:
-    # Images are published from the main repository only; forks lack BASE_DOMAIN.
-    if: github.repository == 'vedantsinggh/parocare'
+    # Nothing is published until BASE_DOMAIN says which server the images are for.
+    if: vars.BASE_DOMAIN != ''
     strategy:
       fail-fast: false
       matrix:
@@ -39,12 +40,6 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check BASE_DOMAIN
-        if: matrix.service != 'api' && vars.BASE_DOMAIN == ''
-        run: |
-          echo "::error::Set the repository variable BASE_DOMAIN (for example 80-225-232-221.sslip.io)"
-          exit 1
 
       - uses: docker/setup-buildx-action@v3
 

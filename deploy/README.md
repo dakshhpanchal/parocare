@@ -1,4 +1,4 @@
-# Deploying Parocare on an Oracle Cloud VPS
+# Deploying Parocare on an Azure VM
 
 Everything runs on one server with Docker Compose:
 
@@ -11,41 +11,44 @@ Everything runs on one server with Docker Compose:
 | `postgres` | not exposed | Database, in the `postgres` volume |
 | `caddy` | ports 80 and 443 | HTTPS with automatic Let's Encrypt certificates |
 
-The images build for both Arm (Ampere A1) and x86 shapes. Plan for at least 2 GB of memory;
-the setup script adds 4 GB of swap so the web builds finish on small shapes.
+Use an Ubuntu 24.04 LTS VM with at least 4 GB of memory, for example `Standard_B2s`
+(x86) or `Standard_B2ps_v2` (Arm); the images are built for both. The setup script also adds
+4 GB of swap.
 
 ## Before you start
 
-- **A public IP address** on the instance (reserved, so it does not change).
+- **A static public IP address** on the VM, so it does not change. (Standard-SKU public IPs
+  are static; check under the VM › Networking.)
 - **An address name.** Without a domain, use `sslip.io`: for IP `152.67.12.34`, set
   `BASE_DOMAIN=152-67-12-34.sslip.io`. Its subdomains resolve to that IP, so Let's Encrypt
   can issue real certificates. When you buy a domain, point `@`, `app`, `admin` and `api`
   A records at the IP, change `BASE_DOMAIN`, and redeploy.
 - **Gmail app password** for the sending account: Google Account › Security ›
-  2-Step Verification › App passwords. Oracle blocks outbound port 25, but Gmail's 465 works.
-- **Region.** A Canadian region (Toronto or Montreal) keeps agency data in Canada, which
-  simplifies the BC privacy (PIPA) review. If your VPS is elsewhere, raise it before
-  real agency data goes in.
+  2-Step Verification › App passwords. Azure blocks outbound port 25, but Gmail's 465 works.
+- **Region.** A Canadian region (Canada Central in Toronto, or Canada East in Quebec City)
+  keeps agency data in Canada, which simplifies the BC privacy (PIPA) review. If your VM is
+  elsewhere, raise it before real agency data goes in.
 
 ## 1. Prepare the server (once)
 
-In the Oracle Cloud console, open the instance's subnet › Security List › Add Ingress
-Rules: source `0.0.0.0/0`, TCP ports `80` and `443`, and UDP port `443`.
+In the Azure portal, open the VM › Networking › Network settings › Create port rule ›
+Inbound port rule. Add: source `Any`, TCP ports `80,443`, allow; and a second rule for UDP
+port `443` (HTTP/3). Keep SSH (22) limited to your own IP if you can.
 
 Then, over SSH:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone https://github.com/vedantsinggh/parocare.git
+git clone https://github.com/dakshhpanchal/parocare.git
 cd parocare
 git checkout main            # or the branch you are deploying
 bash deploy/scripts/setup-server.sh
 newgrp docker                # or log out and back in
 ```
 
-The setup script installs Docker, opens ports 80 and 443 in the server's own firewall
-(Oracle's Ubuntu images reject them by default), adds swap, and turns on automatic
-security updates.
+The setup script installs Docker, adds swap, and turns on automatic security updates.
+Azure's Ubuntu images have no host firewall rules to change; the network security group
+above is the only firewall.
 
 ## 2. Configure
 
@@ -60,15 +63,22 @@ Never commit `deploy/.env`; the repository is public. It is ignored by git.
 
 ## 3. Deploy
 
-The images are built by GitHub Actions (`.github/workflows/images.yml`) for Intel and Arm
-servers and published to GitHub Container Registry, so the server only downloads them.
-Building on a small Oracle shape takes far too long.
+The images are built by GitHub Actions (`.github/workflows/images.yml`) on
+`dakshhpanchal/parocare` for Intel and Arm servers, and published to that account's GitHub
+Container Registry, so the VM only downloads them.
 
-1. In GitHub: Settings › Secrets and variables › Actions › **Variables**, set `BASE_DOMAIN`
-   to the same value as in `deploy/.env`. The web apps compile their addresses in, so
-   changing it later means a new image build (push, or run the workflow by hand).
-2. Wait for the **Images** workflow (Actions tab) to finish.
-3. On the server:
+1. In GitHub, on `dakshhpanchal/parocare`: Settings › Secrets and variables › Actions ›
+   **Variables**, set `BASE_DOMAIN` to the same value as in `deploy/.env`. Nothing is built
+   until it is set. The web apps compile their addresses in, so changing it later means a new
+   image build (push, or run the workflow by hand).
+2. Run the **Images** workflow (Actions tab › Images › Run workflow) and wait for it.
+3. **Make the images private** the first time: on your GitHub profile › Packages, open each
+   of `parocare-api`, `parocare-web`, `parocare-admin` and `parocare-site` › Package settings
+   › Change visibility › Private.
+4. Let the VM pull them, once: create a classic personal access token with only
+   `read:packages` (GitHub › Settings › Developer settings), then on the VM run
+   `docker login ghcr.io -u dakshhpanchal` and paste the token as the password.
+5. On the server:
 
 ```bash
 bash deploy/scripts/deploy.sh
@@ -123,12 +133,12 @@ off, and start from a fresh database, before any real agency data goes in.
 Add a daily backup to the server's crontab (`crontab -e`):
 
 ```
-15 3 * * * bash /home/ubuntu/parocare/deploy/scripts/backup.sh >> /home/ubuntu/parocare-backup.log 2>&1
+15 3 * * * bash $HOME/parocare/deploy/scripts/backup.sh >> $HOME/parocare-backup.log 2>&1
 ```
 
 Dumps are written to `deploy/backups` and kept for `BACKUP_KEEP_DAYS` days. A disk failure
-takes them with it, so also copy them off the server, for example to Oracle Object Storage
-(see the comment at the end of `backup.sh`).
+takes them with it, so also copy them off the server, for example to Azure Blob Storage in
+the same region (see the comment at the end of `backup.sh`).
 
 **Restore drill** — do this after the first backup and then monthly. It restores into a
 scratch database, compares row counts with the live database, and changes nothing live:
@@ -167,5 +177,5 @@ Never run `docker compose down -v`: it deletes the database volume.
 ## Not yet covered
 
 - Error monitoring (GlitchTip or similar) and uptime alerts.
-- Off-server backup copies (Object Storage upload is a manual step today).
+- Off-server backup copies (Azure Blob upload is a manual step today).
 - A separate DEV environment; this guide sets up one production stack.
