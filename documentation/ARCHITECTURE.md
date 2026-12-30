@@ -31,7 +31,7 @@ route → application service → repository interface
 | Concern | Design |
 |---|---|
 | Transactions | `UnitOfWork.run` makes repositories, audit and outbox join one transaction. A nested run is a savepoint |
-| Audit | `audit_log`; database triggers reject update, delete and truncate. Identifiers only |
+| Audit | `audit_log`; database triggers reject update, delete and truncate. Identifiers, counts and an agency's own configuration (area names, prefixes, drive times, settings), never personal data |
 | Events | Written to `outbox_events` with the change. A worker claims them with `SKIP LOCKED`, retries with backoff and marks permanent failures. At least once, so handlers must tolerate repeats. Mail is sent with no transaction open and a 30-second limit: its event is hidden for two minutes meanwhile, and the result counts only if nobody cancelled the delivery or took it over |
 | Idempotency | Optional `Idempotency-Key` header on writes. Key and work commit together; a repeat replays the response; reuse for a different request is rejected |
 | Concurrency | Integer `version` on records; stale updates return 409 |
@@ -56,7 +56,7 @@ Deployment constraint: the apps and API must be on the same site, or the cookie 
 
 ### Roles
 
-Defined in `modules/identity/domain/roles.ts`. Effective permissions combine all assigned roles with permitted extras. Credential overrides, timesheet approval and linking a caregiver account require Owner or Admin membership. The API excludes those actions from extras, including old stored grants. There are no deny lists.
+Defined in `modules/identity/domain/roles.ts`. Effective permissions combine all assigned roles with permitted extras. Credential overrides, no longer requiring a credential of every caregiver, timesheet approval and linking a caregiver account require Owner or Admin membership. The API excludes those actions from extras, including old stored grants. There are no deny lists.
 
 | Role | Holds |
 |---|---|
@@ -116,7 +116,9 @@ Agency app pages: `/login`, `/accept-invite`, `/forgot-password`, `/reset-passwo
 |---|---|
 | Time | Visits hold the agency's wall clock: a date and minutes after midnight, past 1440 for overnight. Zone rules come from the bundled `moment-timezone` data in `shared/time/zoned.ts`. Never use Node's `Intl` for this: its data still has BC returning to standard time after November 2026. Keep that package current. The API sends clock times as ready-made text |
 | Double booking | Three layers: the caregiver row is locked, the eligibility policy checks overlaps, and an exclusion constraint (`btree_gist`) refuses it in the database. The migration role must be allowed to create that extension |
-| Lock order | Client, series, visit, caregiver, offer |
+| Lock order | Agency, client, area, address, series, visit, caregiver, offer. Saving an address or a caregiver holds its area (`hold`, shared), so an area cannot be removed while something is being placed in it |
+| Travel pay | Follows today's areas and drive times while a period is open. Submitting stores the drives (`timesheet_periods.travel_by_visit`, null minutes for an unknown one) and what normal travel was, approval copies the totals, and reopening goes back to today's. New invoice drafts use the same stored values (`submittedTravel`). An approved period is billable for travel only when `travel_check` is `matched` or `verified` |
+| Before each API start | `migrate-cli.ts` applies pending migrations, then runs `settle_timesheet_travel()` (migration 0020) in one transaction. It handles pay periods an older version submitted or approved, also after a rollback, and never replaces stored travel. The API does not start when it fails |
 | Writing visits | Only `VisitEditor` changes a visit, so rules, notices and offer withdrawal always apply |
 | Assignment | `SchedulingService` commits; `CoverageService` proposes. Only an accepted offer, rechecked at confirmation, assigns a contractor |
 | Timers | Offer deadlines and series top-ups are outbox events with a future time |

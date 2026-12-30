@@ -55,7 +55,12 @@ export class SettingsService {
         entityId: actor.tenantId,
         requestId: actor.requestId,
         occurredAt: now,
-        details: { changed },
+        // The address mail is answered from may be a person's, so only that it changed is kept.
+        details: {
+          changed,
+          before: pick(current, changed),
+          after: pick(next, changed),
+        },
       });
       return this.require(actor.tenantId);
     });
@@ -74,4 +79,10 @@ export class SettingsService {
     }
     return settings;
   }
+}
+
+function pick(values: SettingsValues, keys: ReadonlyArray<keyof SettingsValues>) {
+  return Object.fromEntries(
+    keys.filter((key) => key !== 'opsEmail').map((key) => [key, values[key]]),
+  );
 }

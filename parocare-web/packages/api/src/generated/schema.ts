@@ -3375,6 +3375,7 @@ export interface paths {
                                 actualMinutes: number;
                                 needsReview: number;
                                 pending: number;
+                                travelToReview: boolean;
                             }[];
                             message: string;
                             meta: {
@@ -3449,6 +3450,30 @@ export interface paths {
                                     payRateCents: number | null;
                                     payCents: number | null;
                                 }[];
+                                unknownDrives: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    /** Format: uuid */
+                                    caregiverId: string;
+                                    name: string;
+                                    date: string;
+                                    startMinute: number;
+                                }[];
+                                travelReview: {
+                                    waiting: boolean;
+                                    normalMinutes: number | null;
+                                    drives: {
+                                        /** Format: uuid */
+                                        visitId: string;
+                                        /** Format: uuid */
+                                        caregiverId: string;
+                                        name: string;
+                                        date: string;
+                                        startMinute: number;
+                                        estimateMinutes: number | null;
+                                        verifiedMinutes: number | null;
+                                    }[];
+                                } | null;
                             };
                             message: string;
                             meta: {
@@ -3602,6 +3627,67 @@ export interface paths {
                         /** Format: date */
                         endsOn: string;
                         version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: Record<string, never>;
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timesheets/verify-travel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        startsOn: string;
+                        /** Format: date */
+                        endsOn: string;
+                        version: number;
+                        normalMinutes: number;
+                        drives: {
+                            /** Format: uuid */
+                            visitId: string;
+                            minutes: number;
+                        }[];
                     };
                 };
             };
@@ -3963,6 +4049,11 @@ export interface paths {
                                     visitId: string;
                                     date: string;
                                     reason: string;
+                                }[];
+                                heldTravel: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    date: string;
                                 }[];
                             };
                             message: string;
@@ -4824,7 +4915,9 @@ export interface paths {
         post?: never;
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    confirmed: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -4902,6 +4995,61 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/agency/areas/{id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                name: string;
+                                addresses: number;
+                                caregivers: number;
+                                driveTimes: number;
+                                upcomingVisits: number;
+                                unsettledVisits: number;
+                                token: string;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/agency/travel": {
@@ -5772,6 +5920,7 @@ export interface paths {
                          * @default null
                          */
                         areaId?: string | null;
+                        keepArea?: boolean;
                         version: number;
                     };
                 };

@@ -195,6 +195,40 @@ expect a short interruption. New migrations apply when the new API starts. If it
 a review, or if this is the first update to Step 2, follow [UPGRADE_STEP_2.md](UPGRADE_STEP_2.md),
 which also covers removing personal details from old logs and stored errors.
 
+### Travel in older pay periods
+
+Before every start of the API, the migrate command also compares the travel in pay periods that an
+older version approved with what was paid (migration `0020`), and prints the counts:
+
+```bash
+docker compose logs api | grep 'Pay period travel'
+```
+
+Periods that don't match are flagged. No extra travel is billed for them until an owner or admin
+enters it under Timesheets. If the comparison fails, nothing is settled and the API does not start.
+
+To see the counts before upgrading, rehearse on a copy, from `deploy/`. Pulling does not affect the
+version that is running, but don't restart anything until you deploy:
+
+```bash
+docker compose pull api
+bash scripts/restore.sh backups/<file>.dump --check
+```
+
+**Going back to a version from before `0019`.** Leave the new columns and functions in place; the
+old version ignores them. It bills travel from today's settings, so while it runs don't make
+invoice drafts for pay periods that are submitted or approved. Then update with `deploy.sh` as
+usual: the comparison runs again before the new API starts, and flags every period the old version
+paid differently from what is stored. To run it by hand first, with the old API stopped and the new
+image pulled:
+
+```bash
+docker compose stop api
+docker compose run --rm --no-deps -T api node dist/database/migrate-cli.js
+```
+
+### Going back before operator sign-in codes
+
 If you ever go back to a version from before operator sign-in codes (migration `0017`), operators
 can sign in with a password alone again, and those sessions would outlive the next update. Before
 updating again, stop that version and end them, from `deploy/`:

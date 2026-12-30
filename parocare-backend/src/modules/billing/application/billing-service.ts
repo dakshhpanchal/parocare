@@ -1,4 +1,8 @@
-import type { AuthorizeSensitive, TravelLookup } from '../../../shared/application/ports.js';
+import type {
+  AuthorizeSensitive,
+  SubmittedTravelLookup,
+  TravelLookup,
+} from '../../../shared/application/ports.js';
 import { extraTravel, incomingTravel } from '../../../shared/eligibility/travel.js';
 import type { ClientLookup } from '../../../shared/application/ports.js';
 import {
@@ -25,6 +29,9 @@ export type AgreementInput = Omit<NewRecord<Agreement>, 'clientId'>;
 
 export type Excluded = { visitId: string; date: string; reason: string };
 
+/** A visit billed without its extra travel, because the pay period's travel has to be checked. */
+export type HeldTravel = { visitId: string; date: string };
+
 /** Number allocation needs the agency held still. */
 export type LockAgency = (tenantId: string) => Promise<void>;
 
@@ -41,6 +48,7 @@ export class BillingService {
     private readonly records: Records,
     private readonly clock: AgencyClock,
     private readonly travel: TravelLookup,
+    private readonly submittedTravel: SubmittedTravelLookup,
     private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
 
@@ -106,7 +114,8 @@ export class BillingService {
 
   /**
    * Drafts an invoice from settled visits under the agreement. Visits still under review, or
-   * already on another draft, are left out and listed. Nothing is charged.
+   * already on another draft, are left out and listed. Extra travel that has to be verified first
+   * is not billed, and those visits are listed too. Nothing is charged.
    */
   createDraft(actor: ActorContext, input: { clientId: string; startsOn: string; endsOn: string }) {
     authorize(actor, P.billing.drafts.create);
@@ -140,6 +149,23 @@ export class BillingService {
         ),
         travel,
       );
+      // Once a pay period is submitted, the client is billed the drives the caregiver is paid.
+      const kept = await this.submittedTravel(actor.tenantId, startsOn, endsOn);
+      const heldTravel: HeldTravel[] = [];
+      const extraInto = ({ visitId, date }: { visitId: string; date: string }) => {
+        const period = kept.find((span) => span.startsOn <= date && date <= span.endsOn);
+        if (!period) {
+          return extraTravel(legs.get(visitId) ?? null, travel);
+        }
+        if (period.travel) {
+          return extraTravel(period.travel.legs.get(visitId) ?? null, period.travel);
+        }
+        // The first visit of a day has no drive, so nothing is held back for it.
+        if (legs.has(visitId)) {
+          heldTravel.push({ visitId, date });
+        }
+        return 0;
+      };
       const worked = everyone.filter((visit) => visit.clientId === clientId);
       const billed = new Set(
         (
@@ -172,9 +198,7 @@ export class BillingService {
             skip('Marked as not worked');
             continue;
           }
-          const extra = visit.extraTravelAgreed
-            ? extraTravel(legs.get(visit.visitId) ?? null, travel)
-            : 0;
+          const extra = visit.extraTravelAgreed ? extraInto(visit) : 0;
           lines.push({
             visitId: visit.visitId,
             date: visit.date,
@@ -232,7 +256,7 @@ export class BillingService {
             );
           });
       }
-      return { draft: await this.one(actor.tenantId, draft), excluded };
+      return { draft: await this.one(actor.tenantId, draft), excluded, heldTravel };
     });
   }
 

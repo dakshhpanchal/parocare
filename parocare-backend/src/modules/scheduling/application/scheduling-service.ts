@@ -591,6 +591,13 @@ export class SchedulingService implements FutureVisits {
     return views.filter((visit) => !visit.caregiverId || visit.problems.length > 0);
   }
 
+  /** Every visit planned or made at these addresses. */
+  async atLocations(tenantId: string, locationIds: readonly string[]): Promise<Visit[]> {
+    return locationIds.length === 0
+      ? []
+      : this.editor.kind.store.list(tenantId, { where: { locationId: [...locationIds] } });
+  }
+
   /** A caregiver's own visits: only those published, and only theirs. */
   ownVisits(tenantId: string, caregiverId: string, from: string, to: string): Promise<Visit[]> {
     return this.editor.kind.store

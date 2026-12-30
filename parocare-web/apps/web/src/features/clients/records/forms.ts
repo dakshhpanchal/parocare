@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
+import { areaOptions, type Area, type AreaList } from '../../agency/areas/model';
 import type { Field } from '../../records/form-dialog';
 import { blankToNull, optional, optionalDate, optionalEmail, required } from '../../records/values';
 import type { Client, Contact, Location } from './model';
+import { normalizePostalCode, postalCodeProblem, postalPrefix } from './postal-code';
 
 export const profileShape = {
   name: required('a name'),
@@ -108,7 +110,7 @@ export function contactBody(values: ContactValues) {
   };
 }
 
-export const locationSchema = z.object({
+const locationShape = z.object({
   label: required('a label', 100),
   addressLine1: required('the street address'),
   addressLine2: optional(),
@@ -118,29 +120,110 @@ export const locationSchema = z.object({
   accessNotes: optional(2000),
   isPrimary: z.boolean(),
   areaId: z.string(),
+  keepArea: z.boolean(),
 });
-export type LocationValues = z.infer<typeof locationSchema>;
+export type LocationValues = z.infer<typeof locationShape>;
 
-/** Location fields; `areas` are the agency's areas as select options. */
-export const locationFields = (
-  areas: ReadonlyArray<{ value: string; label: string }>,
-): readonly Field[] => [
-  { name: 'label', label: 'Label', hint: 'For example Home' },
-  { name: 'addressLine1', label: 'Street address' },
-  { name: 'addressLine2', label: 'Unit or suite' },
-  { name: 'city', label: 'City' },
-  { name: 'province', label: 'Province' },
-  { name: 'postalCode', label: 'Postal code' },
-  {
-    name: 'areaId',
-    label: 'Area',
-    type: 'select',
-    options: areas,
-    hint: 'Used to suggest caregivers nearby and estimate travel',
-  },
-  { name: 'accessNotes', label: 'Access instructions', type: 'textarea' },
-  { name: 'isPrimary', label: 'Primary location', type: 'checkbox' },
-];
+function areaOf(areas: AreaList | undefined, postalCode: string): Area | undefined {
+  const prefix = postalPrefix(postalCode);
+  return prefix ? areas?.areas.find((area) => area.postalPrefixes.includes(prefix)) : undefined;
+}
+
+function movedFrom(saved: Location, postalCode: string): boolean {
+  const usual = (code: string) => normalizePostalCode(code) ?? code.trim();
+  return usual(saved.postalCode) !== usual(postalCode);
+}
+
+/**
+ * Whether a new postal code has left the saved area behind, so that someone has to choose. The
+ * API asks the same question, and never replaces the saved area by itself.
+ */
+function areaLeftBehind(
+  values: LocationValues,
+  areas: AreaList | undefined,
+  saved: Location | undefined,
+): { saved: Area; now: Area | undefined } | null {
+  const area = areas?.areas.find((item) => item.id === saved?.areaId);
+  if (!saved || !area || values.areaId !== area.id) return null;
+  if (!normalizePostalCode(values.postalCode) || !movedFrom(saved, values.postalCode)) return null;
+  const now = areaOf(areas, values.postalCode);
+  const fits = now ? now.id === area.id : areaOf(areas, saved.postalCode)?.id !== area.id;
+  return fits ? null : { saved: area, now };
+}
+
+export function locationSchema(areas: AreaList | undefined, saved?: Location) {
+  return locationShape.superRefine((values, context) => {
+    // An address saved before codes were checked can be edited without changing its code.
+    const unchanged = values.postalCode === saved?.postalCode && values.province === saved.province;
+    const problem = unchanged ? null : postalCodeProblem(values.postalCode, values.province);
+    if (problem) {
+      context.addIssue({ code: 'custom', path: ['postalCode'], message: problem });
+      return;
+    }
+    if (!values.keepArea && areaLeftBehind(values, areas, saved)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['areaId'],
+        message: 'Choose the area for the new postal code, or tick the box to keep this one.',
+      });
+    }
+  });
+}
+
+/** Says where the area comes from: the postal code, or a person's choice. */
+function areaHint(values: LocationValues, areas: AreaList | undefined, saved?: Location): string {
+  const prefix = postalPrefix(values.postalCode);
+  const suggested = areaOf(areas, values.postalCode);
+  if (values.areaId && prefix) {
+    if (suggested?.id === values.areaId) {
+      return `Matches the postal code: ${prefix} is in ${suggested.name}.`;
+    }
+    return suggested
+      ? `Chosen by hand: ${prefix} is in ${suggested.name}.`
+      : `Chosen by hand: no area lists ${prefix}.`;
+  }
+  if (!values.areaId && prefix && (!saved || movedFrom(saved, values.postalCode))) {
+    return suggested
+      ? `Will be ${suggested.name}, from the postal code ${prefix}, unless you choose another.`
+      : `No area lists ${prefix}. Choose one, or travel stays unknown.`;
+  }
+  return 'Used to suggest caregivers nearby and estimate travel. Left empty, a new postal code fills it.';
+}
+
+export const locationFields =
+  (areas: AreaList | undefined, saved?: Location) =>
+  (values: LocationValues): readonly Field[] => {
+    const left = areaLeftBehind(values, areas, saved);
+    return [
+      { name: 'label', label: 'Label', hint: 'For example Home' },
+      { name: 'addressLine1', label: 'Street address' },
+      { name: 'addressLine2', label: 'Unit or suite' },
+      { name: 'city', label: 'City' },
+      { name: 'province', label: 'Province' },
+      { name: 'postalCode', label: 'Postal code', hint: 'For example V6K 1A1' },
+      {
+        name: 'areaId',
+        label: 'Area',
+        type: 'select',
+        options: areaOptions(areas),
+        hint: areaHint(values, areas, saved),
+      },
+      ...(left
+        ? [
+            {
+              name: 'keepArea',
+              label: `Keep ${left.saved.name}`,
+              type: 'checkbox',
+              hint: left.now
+                ? `The new postal code is in ${left.now.name}. Choose it above, or keep ${left.saved.name}.`
+                : `The new postal code isn’t in ${left.saved.name}. Choose another area above, or keep it.`,
+            } as const,
+          ]
+        : []),
+      { name: 'accessNotes', label: 'Access instructions', type: 'textarea' },
+      { name: 'isPrimary', label: 'Primary location', type: 'checkbox' },
+    ];
+  };
 
 export function locationValues(location?: Location): LocationValues {
   return {
@@ -153,10 +236,11 @@ export function locationValues(location?: Location): LocationValues {
     accessNotes: location?.accessNotes ?? '',
     isPrimary: location?.isPrimary ?? false,
     areaId: location?.areaId ?? '',
+    keepArea: false,
   };
 }
 
-export function locationBody(values: LocationValues) {
+export function locationBody({ keepArea: _, ...values }: LocationValues) {
   return {
     ...values,
     addressLine2: blankToNull(values.addressLine2),

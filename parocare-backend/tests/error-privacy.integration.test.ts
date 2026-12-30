@@ -289,7 +289,7 @@ describe.each(engines)('privacy of failures on $engine', ({ open }) => {
         addressLine2: null,
         city: 'Vancouver',
         province: 'BC',
-        postalCode: 'V6H',
+        postalCode: 'V6H 1C1',
         accessNotes: null,
         isPrimary: true,
       })

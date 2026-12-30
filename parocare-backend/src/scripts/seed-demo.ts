@@ -116,6 +116,12 @@ const WEEKDAYS = [1, 2, 3, 4, 5].map((weekday) => ({
 /** Caregivers recorded as male; everyone else is female in the sample. */
 const MEN = new Set(['Noah Kim', 'Daniel Reyes', 'Omar Haddad', 'Sam Okafor', 'Tom Baker']);
 
+type SampleAddress = { line: string; city: string; postalCode: string };
+
+function vancouver(line: string, postalCode: string): SampleAddress {
+  return { line, city: 'Vancouver', postalCode };
+}
+
 const NOTES = [
   'Arrived on time, routine completed.',
   'Ate well at lunch. In good spirits.',
@@ -283,13 +289,17 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   }
 
   // --- areas: nearby neighbourhoods, and the usual drive between them
-  const west = await areas.add(office, 'West Side', ['V6K', 'V6J', 'V6R']);
+  const west = await areas.add(office, 'West Side', ['V6H', 'V6J', 'V6K', 'V6R']);
   const downtown = await areas.add(office, 'Downtown', ['V6B', 'V6E', 'V6G', 'V6Z']);
-  const east = await areas.add(office, 'East Side', ['V5L', 'V5N', 'V5T']);
+  const east = await areas.add(office, 'East Side', ['V5L', 'V5N', 'V5T', 'V5V']);
+  const newWest = await areas.add(office, 'New Westminster', ['V3L', 'V3M']);
   for (const [from, to, minutes] of [
     [west, downtown, 15],
     [downtown, east, 15],
     [west, east, 30],
+    [west, newWest, 45],
+    [downtown, newWest, 40],
+    [east, newWest, 30],
   ] as const) {
     await areas.setTravel(office, { fromAreaId: from.id, toAreaId: to.id, minutes });
   }
@@ -452,21 +462,21 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   const clientIds = new Map<string, { id: string; locationId: string }>();
   const addPlace = (
     clientId: string,
-    line: string,
+    { line, city, postalCode }: SampleAddress,
     label: string,
     isPrimary: boolean,
-    areaId: string | null = null,
   ) =>
     clients.addLocation(office, clientId, {
       label,
       addressLine1: line,
       addressLine2: null,
-      city: 'Vancouver',
+      city,
       province: 'BC',
-      postalCode: 'V6H 1C1',
+      postalCode,
       accessNotes: 'Ring the bell and wait.',
       isPrimary,
-      areaId,
+      // From the postal code, as when someone adds an address without choosing an area.
+      areaId: null,
     });
   const changeStatus = async (id: string, status: ClientStatus, reason: string) =>
     clients.changeStatus(office, id, {
@@ -493,7 +503,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   };
   const addClient = async (
     name: string,
-    street: string,
+    address: SampleAddress,
     service: string,
     need: {
       skills?: string[];
@@ -514,13 +524,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       ...(HEALTH[name] ?? {}),
       status,
     });
-    const place = await addPlace(
-      added.id,
-      street,
-      'Home',
-      true,
-      [west.id, downtown.id, east.id][index % 3],
-    );
+    const place = await addPlace(added.id, address, 'Home', true);
     await clients.addContact(office, added.id, {
       name: `${name.split(' ')[1] ?? name} family`,
       relationship: 'Family',
@@ -549,29 +553,39 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   };
   const client = (name: string) => clientIds.get(name) as { id: string; locationId: string };
 
-  await addClient('Margaret Chen', '1412 Oak Street', 'Personal care', {
+  await addClient('Margaret Chen', vancouver('1412 Oak Street', 'V6H 1C1'), 'Personal care', {
     skills: ['Personal care'],
     priority: 'EP0',
     prefers: 'female',
   });
-  await addClient('James Wong', '2250 Commercial Drive', 'Meal preparation', {
+  await addClient('James Wong', vancouver('2250 Commercial Drive', 'V5N 4B6'), 'Meal preparation', {
     exclude: ['Omar Haddad'],
     pets: true,
   });
-  await addClient('Helen Brooks', '845 Burrard Street', 'Personal care');
-  await addClient('Elena Rossi', '3301 Main Street', 'Companionship');
-  await addClient('Robert Singh', '1780 Davie Street', 'Overnight care', { skills: ['Lifting'] });
-  await addClient('Doris Campbell', '4105 Dunbar Street', 'Dementia care', {
+  await addClient('Helen Brooks', vancouver('845 Burrard Street', 'V6Z 2K6'), 'Personal care');
+  await addClient('Elena Rossi', vancouver('3301 Main Street', 'V5V 3M9'), 'Companionship');
+  await addClient('Robert Singh', vancouver('1780 Davie Street', 'V6G 1W2'), 'Overnight care', {
+    skills: ['Lifting'],
+  });
+  const sixth = { line: '420 Sixth Street', city: 'New Westminster', postalCode: 'V3L 3B2' };
+  await addClient('Doris Campbell', sixth, 'Dementia care', {
     skills: ['Dementia care'],
     credentials: ['CPR'],
     priority: 'EP0',
   });
-  await addClient('Frank Miller', '620 Cambie Street', 'Companionship');
-  await addClient('Yuki Tanaka', '2975 Granville Street', 'Personal care');
-  await addClient('Walter Price', '515 Alder Crossing', 'To be assessed', {}, 'inquiry');
-  await addClient('Ruth Alvarez', '1160 Nelson Street', 'Personal care');
-  await addClient('Nadia Petrova', '990 Beach Avenue', 'Companionship');
-  await addPlace(client('Margaret Chen').id, '3350 Fraser Street', 'Daughter’s house', false);
+  await addClient('Frank Miller', vancouver('620 Cambie Street', 'V6B 2P1'), 'Companionship');
+  await addClient('Yuki Tanaka', vancouver('2975 Granville Street', 'V6H 3J6'), 'Personal care');
+  // No area covers Burnaby, so this address has none until someone chooses.
+  const kingsway = { line: '4700 Kingsway', city: 'Burnaby', postalCode: 'V5H 4M1' };
+  await addClient('Walter Price', kingsway, 'To be assessed', {}, 'inquiry');
+  await addClient('Ruth Alvarez', vancouver('1160 Nelson Street', 'V6E 1J3'), 'Personal care');
+  await addClient('Nadia Petrova', vancouver('990 Beach Avenue', 'V6Z 2N9'), 'Companionship');
+  await addPlace(
+    client('Margaret Chen').id,
+    vancouver('3350 Fraser Street', 'V5V 4C4'),
+    'Daughter’s house',
+    false,
+  );
   await changeStatus(client('Ruth Alvarez').id, 'discharged', 'Moved to a care home');
   await changeStatus(client('Nadia Petrova').id, 'on_hold', 'Away for a month');
 
@@ -669,7 +683,9 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       continue;
     }
     const [known] = await clients.locations(office, existing.id);
-    const place = known ?? (await addPlace(existing.id, '700 Sample Street', 'Sample home', true));
+    const place =
+      known ??
+      (await addPlace(existing.id, vancouver('700 Sample Street', 'V6B 1A1'), 'Sample home', true));
     const target = { id: existing.id, locationId: place.id };
     await addVisit(target, day(2), 480, 570, 'Visit to assign');
     await addVisit(target, day(9), 480, 570, 'Visit to assign');

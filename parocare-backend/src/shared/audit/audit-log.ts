@@ -12,7 +12,10 @@ export type AuditEntry = {
   entityId: string;
   requestId: string;
   occurredAt: Date;
-  /** Identifiers and changed field names only. Never secrets or personal data. */
+  /**
+   * Identifiers, changed field names, counts, and an agency's own configuration such as area
+   * names and drive times. Never secrets or personal data.
+   */
   details?: Record<string, unknown>;
 };
 

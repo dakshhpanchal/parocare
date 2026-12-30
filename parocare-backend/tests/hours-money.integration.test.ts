@@ -54,7 +54,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       addressLine2: null,
       city: 'Vancouver',
       province: 'BC',
-      postalCode: 'V6H',
+      postalCode: 'V6H 1C1',
       accessNotes: null,
       isPrimary: true,
     });
@@ -347,7 +347,11 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
 
     it('keeps employee and contractor lines separate when a caregiver switches engagement mid-period', async () => {
       const w = await setup();
-      const [employeeEng] = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}/engagements`);
+      const [employeeEng] = await ok(
+        w.owner,
+        'GET',
+        `/caregivers/${w.people.Asha!.id}/engagements`,
+      );
       await ok(w.owner, 'PATCH', `/caregivers/${w.people.Asha!.id}/engagements/${employeeEng.id}`, {
         type: 'employee',
         startsOn: '2025-12-01',
@@ -782,6 +786,11 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       ['POST', '/timesheets/submit', PERIOD],
       ['POST', '/timesheets/approve', { ...PERIOD, version: 1 }],
       ['POST', '/timesheets/reopen', { ...PERIOD, version: 1 }],
+      [
+        'POST',
+        '/timesheets/verify-travel',
+        { ...PERIOD, version: 1, normalMinutes: 15, drives: [] },
+      ],
       ['GET', '/billing/agreements'],
       ['GET', '/billing/drafts'],
       ['GET', '/incidents'],

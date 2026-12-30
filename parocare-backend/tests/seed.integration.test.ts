@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { serviceAreasTable } from '../src/modules/areas/infrastructure/tables.js';
+import {
+  clientLocationsTable,
+  clientsTable,
+} from '../src/modules/clients/infrastructure/tables.js';
+import { postalCodeProblem } from '../src/shared/addresses/postal-code.js';
 import { seedDemo, type SeedOptions } from '../src/scripts/seed-demo.js';
 import { FakeHasher } from './fakes.js';
 import { createHarness, engines, PASSWORD, type Harness } from './harness.js';
@@ -73,6 +79,37 @@ describe.each(engines)('sample data on $engine', ({ open, concurrent }) => {
     await h.worker.drain();
     expect(h.mailer.sent).toEqual([]);
   }, 60_000);
+
+  it('gives each address a postal code of its own and the area that lists it', async () => {
+    h = await createHarness(open);
+    await seedDemo(h.context, options());
+    const areas = await h.context.current().select().from(serviceAreasTable);
+    const places = await h.context.current().select().from(clientLocationsTable);
+    const clients = await h.context.current().select().from(clientsTable);
+    expect(places).toHaveLength(12);
+    expect(new Set(places.map((place) => place.postalCode)).size).toBe(12);
+    for (const place of places) {
+      expect(postalCodeProblem(place.postalCode, place.province)).toBeNull();
+      const listed = areas.find((area) =>
+        area.postalPrefixes.includes(place.postalCode.slice(0, 3)),
+      );
+      expect(place.areaId, place.postalCode).toBe(listed?.id ?? null);
+    }
+    const shown = (name: string) =>
+      places
+        .filter((place) => place.clientId === clients.find((item) => item.name === name)?.id)
+        .map((place) => [
+          place.label,
+          place.city,
+          areas.find((area) => area.id === place.areaId)?.name ?? null,
+        ]);
+    expect(shown('Doris Campbell')).toEqual([['Home', 'New Westminster', 'New Westminster']]);
+    expect(shown('Walter Price')).toEqual([['Home', 'Burnaby', null]]);
+    expect(shown('Margaret Chen').sort()).toEqual([
+      ['Daughter’s house', 'Vancouver', 'East Side'],
+      ['Home', 'Vancouver', 'West Side'],
+    ]);
+  });
 
   it('uses the people and clients already there, and leaves the rest alone', async () => {
     h = await createHarness(open);

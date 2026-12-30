@@ -38,9 +38,14 @@ function Periods() {
             {
               header: 'Status',
               cell: (period) => (
-                <StatusBadge tone={STATUSES[period.status].tone}>
-                  {STATUSES[period.status].label}
-                </StatusBadge>
+                <span className="inline-flex flex-wrap gap-1">
+                  <StatusBadge tone={STATUSES[period.status].tone}>
+                    {STATUSES[period.status].label}
+                  </StatusBadge>
+                  {period.travelToReview ? (
+                    <StatusBadge tone="warning">Check travel</StatusBadge>
+                  ) : null}
+                </span>
               ),
             },
           ]}

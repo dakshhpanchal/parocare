@@ -1,4 +1,8 @@
-import type { AuthorizeSensitive, TravelLookup } from '../../../shared/application/ports.js';
+import type {
+  AuthorizeSensitive,
+  SubmittedTravel,
+  TravelLookup,
+} from '../../../shared/application/ports.js';
 import { incomingTravel } from '../../../shared/eligibility/travel.js';
 import { authorize, type Kind, type Records } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
@@ -11,9 +15,11 @@ import type { ActorContext } from '../../../shared/http/actor.js';
 import { centsFor } from '../../../shared/money.js';
 import type { AgencyClock } from '../../../shared/time/agency-clock.js';
 import type { ReviewService, WorkedVisit } from '../../verification/application/review-service.js';
+import type { PaidTravelLookup } from '../domain/paid-travel.js';
 import {
   periodOf,
   recentPeriods,
+  travelInDoubt,
   type Line,
   type Period,
   type PeriodKind,
@@ -53,6 +59,24 @@ export type Row = {
   payCents: number | null;
 };
 
+/** A drive between two visits that nobody can estimate, so it is paid as no travel. */
+export type UnknownDrive = {
+  /** The visit driven to. */
+  visitId: string;
+  caregiverId: string;
+  name: string;
+  date: string;
+  startMinute: number;
+};
+
+export type VerifiedTravel = {
+  normalMinutes: number;
+  drives: ReadonlyArray<{ visitId: string; minutes: number }>;
+};
+
+/** What a period is worked out from: its visits, and the minutes driven into each. */
+type Work = { worked: WorkedVisit[]; legs: Map<string, number | null> };
+
 export type PeriodView = Span & {
   id: string | null;
   status: 'open' | 'submitted' | 'approved';
@@ -61,9 +85,32 @@ export type PeriodView = Span & {
   actualMinutes: number;
   needsReview: number;
   pending: number;
+  /** Approved, with travel that has to be checked before extra travel can be billed. */
+  travelToReview: boolean;
 };
 
 const SHOWN = 8;
+
+/** Worked, and not waiting for anyone's decision. */
+function counts(visit: WorkedVisit): boolean {
+  return (visit.state === 'clean' || visit.state === 'reviewed') && (visit.actualMinutes ?? 0) > 0;
+}
+
+function unknownDrives({ worked, legs }: Work, rows: readonly Row[]): UnknownDrive[] {
+  return worked
+    .filter(
+      (visit): visit is WorkedVisit & { caregiverId: string } =>
+        visit.caregiverId !== null && counts(visit) && legs.get(visit.visitId) === null,
+    )
+    .map(({ visitId, caregiverId, date, startMinute }) => ({
+      visitId,
+      caregiverId,
+      name: rows.find((row) => row.caregiverId === caregiverId)?.name ?? '',
+      date,
+      startMinute,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute);
+}
 
 export class TimesheetService {
   constructor(
@@ -75,6 +122,7 @@ export class TimesheetService {
     private readonly records: Records,
     private readonly clock: AgencyClock,
     private readonly travel: TravelLookup,
+    private readonly paidTravel: PaidTravelLookup,
     private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
 
@@ -83,9 +131,16 @@ export class TimesheetService {
     const { kind, anchor } = await this.settings(actor.tenantId);
     const { date: today } = await this.clock.now(actor.tenantId);
     const spans = recentPeriods(today, kind, anchor, SHOWN);
-    const stored = await this.periods.store.list(actor.tenantId, {
-      between: { field: 'startsOn', from: spans.at(-1)?.startsOn as string },
-    });
+    const oldest = spans.at(-1)?.startsOn as string;
+    const stored = [
+      ...(await this.periods.store.list(actor.tenantId, {
+        between: { field: 'startsOn', from: oldest },
+      })),
+      // However old, a period waiting for its travel to be checked stays in sight.
+      ...(
+        await this.periods.store.list(actor.tenantId, { where: { travelCheck: 'review' } })
+      ).filter((period) => period.startsOn < oldest),
+    ];
     // A stored period wins over the computed one it overlaps, if the setting changed since.
     const shown: Array<Span & { stored?: Period }> = [
       ...stored.map((period) => ({
@@ -102,7 +157,10 @@ export class TimesheetService {
     ].sort((a, b) => b.startsOn.localeCompare(a.startsOn));
     return Promise.all(
       shown.map(async (span) => {
-        const rows = await this.rows(actor.tenantId, span);
+        const rows = await this.rows(
+          actor.tenantId,
+          await this.work(actor.tenantId, span, span.stored),
+        );
         return {
           startsOn: span.startsOn,
           endsOn: span.endsOn,
@@ -113,19 +171,24 @@ export class TimesheetService {
           actualMinutes: rows.reduce((total, row) => total + row.actualMinutes, 0),
           needsReview: rows.reduce((total, row) => total + row.needsReview, 0),
           pending: rows.reduce((total, row) => total + row.pending, 0),
+          travelToReview: span.stored ? travelInDoubt(span.stored) : false,
         };
       }),
     );
   }
 
-  /** A period's rows: frozen once approved, otherwise as the evidence stands now. */
+  /**
+   * A period's rows: frozen once approved, otherwise as the evidence stands now. A submitted
+   * period keeps the travel it was submitted with.
+   */
   async detail(actor: ActorContext, span: Span) {
     authorize(actor, P.timesheets.periods.read);
     const stored = await this.find(actor.tenantId, span);
-    const rows =
-      stored?.status === 'approved'
-        ? await this.frozen(actor.tenantId, stored)
-        : await this.rows(actor.tenantId, span);
+    const work =
+      stored?.status === 'approved' ? null : await this.work(actor.tenantId, span, stored);
+    const rows = work
+      ? await this.rows(actor.tenantId, work)
+      : await this.frozen(actor.tenantId, stored as Period);
     const mayPay = actor.permissions.includes(P.timesheets.payables.read);
     return {
       ...span,
@@ -139,12 +202,125 @@ export class TimesheetService {
         ? await this.clock.text(actor.tenantId, stored.approvedAt)
         : null,
       rows: rows.map((row) => (mayPay ? row : { ...row, payRateCents: null, payCents: null })),
+      unknownDrives: work ? unknownDrives(work, rows) : [],
+      travelReview: stored ? await this.travelReview(actor.tenantId, stored, rows) : null,
     };
+  }
+
+  /** What a person needs to enter, or to correct, the travel of a period that did not match. */
+  private async travelReview(tenantId: string, period: Period, rows: readonly Row[]) {
+    const waiting = travelInDoubt(period);
+    if (!waiting && period.travelCheck !== 'verified') {
+      return null;
+    }
+    const visits = await this.reviews.worked(tenantId, period.startsOn, period.endsOn);
+    const drives = (await this.paidTravel.drives(period.id)).flatMap(({ visitId, minutes }) => {
+      const visit = visits.find((item) => item.visitId === visitId);
+      return visit?.caregiverId
+        ? [
+            {
+              visitId,
+              caregiverId: visit.caregiverId,
+              name: rows.find((row) => row.caregiverId === visit.caregiverId)?.name ?? '',
+              date: visit.date,
+              startMinute: visit.startMinute,
+              estimateMinutes: minutes,
+              verifiedMinutes: waiting ? null : (period.travelByVisit?.[visitId] ?? null),
+            },
+          ]
+        : [];
+    });
+    return {
+      waiting,
+      normalMinutes: waiting ? null : period.normalTravelMinutes,
+      drives: drives.sort(
+        (a, b) =>
+          a.name.localeCompare(b.name) ||
+          a.date.localeCompare(b.date) ||
+          a.startMinute - b.startMinute,
+      ),
+    };
+  }
+
+  /**
+   * Records the travel an approved period was paid for, when the upgrade could not tell. Pay stays
+   * as it was, so the drives must add up to the travel paid to each caregiver. What was stored
+   * before is kept in the audit entry.
+   */
+  verifyTravel(
+    actor: ActorContext,
+    span: Span,
+    version: number,
+    input: VerifiedTravel,
+  ): Promise<Period> {
+    return this.records.run(async () => {
+      await this.authorizeSensitive(actor, P.timesheets.periods.approve);
+      const period = await this.lock(actor.tenantId, span);
+      if (
+        !(travelInDoubt(period) || period.travelCheck === 'verified') ||
+        period.version !== version
+      ) {
+        throw new ConflictError(
+          'CONFLICT',
+          'The travel in this pay period doesn’t need checking. Someone may have just changed it, so reload the page.',
+        );
+      }
+      const expected = await this.paidTravel.drives(period.id);
+      const entered = new Map(input.drives.map((drive) => [drive.visitId, drive.minutes]));
+      if (
+        entered.size !== input.drives.length ||
+        entered.size !== expected.length ||
+        expected.some((drive) => !entered.has(drive.visitId))
+      ) {
+        throw new ValidationError('Enter the minutes for every drive in this pay period.');
+      }
+      const values = {
+        travelByVisit: Object.fromEntries(entered),
+        normalTravelMinutes: input.normalMinutes,
+        travelCheck: 'verified' as const,
+      };
+      const picked = ({
+        travelByVisit,
+        normalTravelMinutes,
+        travelCheck,
+      }: typeof values | Period) => ({
+        travelByVisit,
+        normalTravelMinutes,
+        travelCheck,
+      });
+      const verified = await this.records.change(
+        this.periods,
+        actor,
+        period.id,
+        version,
+        values,
+        (before, after) => ({
+          action: 'travelVerified',
+          identifiers: { before: picked(before), after: picked(after) },
+        }),
+      );
+      const wrong = (await this.paidTravel.compare(period.id)).filter(
+        (item) => item.paidMinutes !== item.calculatedMinutes,
+      );
+      if (wrong.length > 0) {
+        const rates = await this.rates(actor.tenantId);
+        const text = wrong.map(({ caregiverId, engagement, paidMinutes, calculatedMinutes }) => {
+          const name = rates.find((rate) => rate.caregiverId === caregiverId)?.name ?? 'Unknown';
+          return `${name} (${engagement}) was paid ${paidMinutes} min, but the drives add up to ${calculatedMinutes} min`;
+        });
+        throw new ValidationError(
+          `The drives have to add up to the travel that was paid. ${text.join('; ')}.`,
+        );
+      }
+      return verified;
+    });
   }
 
   submit(actor: ActorContext, span: Span): Promise<Period> {
     authorize(actor, P.timesheets.periods.submit);
     return this.records.run(async () => {
+      // Holds the agency, so areas and drive times cannot change while the drives are recorded.
+      await this.authorizeSensitive(actor, P.timesheets.periods.submit);
       await this.assertPeriod(actor.tenantId, span);
       const { date: today } = await this.clock.now(actor.tenantId);
       if (span.endsOn >= today) {
@@ -156,6 +332,9 @@ export class TimesheetService {
         throw new ConflictError('ALREADY_SUBMITTED', 'This pay period has already been submitted.');
       }
       await this.assertNothingToReview(actor.tenantId, span);
+      const worked = await this.reviews.worked(actor.tenantId, span.startsOn, span.endsOn);
+      const travel = await this.travel(actor.tenantId);
+      const legs = incomingTravel(worked.filter(counts), travel);
       return this.records.create(this.periods, actor, {
         ...span,
         status: 'submitted',
@@ -163,6 +342,9 @@ export class TimesheetService {
         submittedBy: actor.actorId,
         approvedAt: null,
         approvedBy: null,
+        travelByVisit: Object.fromEntries(legs),
+        normalTravelMinutes: travel.normalMinutes,
+        travelCheck: null,
       });
     });
   }
@@ -182,7 +364,10 @@ export class TimesheetService {
     });
   }
 
-  /** Approves and freezes what is owed. Nothing worked in it can change afterwards. */
+  /**
+   * Approves and freezes what is owed. Nothing worked in it can change afterwards. The travel paid
+   * is kept with it, also when an older version submitted the period without any.
+   */
   approve(actor: ActorContext, span: Span, version: number): Promise<Period> {
     return this.records.run(async () => {
       await this.authorizeSensitive(actor, P.timesheets.periods.approve);
@@ -194,7 +379,8 @@ export class TimesheetService {
         );
       }
       await this.assertNothingToReview(actor.tenantId, span);
-      for (const row of await this.rows(actor.tenantId, span)) {
+      const work = await this.work(actor.tenantId, span, period);
+      for (const row of await this.rows(actor.tenantId, work)) {
         const engagement =
           row.engagement ?? (row.contractorPayableMinutes > 0 ? 'contractor' : 'employee');
         const payable =
@@ -222,7 +408,15 @@ export class TimesheetService {
         actor,
         period.id,
         period.version,
-        { status: 'approved', approvedAt: this.records.now(), approvedBy: actor.actorId },
+        {
+          status: 'approved',
+          approvedAt: this.records.now(),
+          approvedBy: actor.actorId,
+          travelByVisit: period.travelByVisit ?? Object.fromEntries(work.legs),
+          normalTravelMinutes:
+            period.normalTravelMinutes ?? (await this.travel(actor.tenantId)).normalMinutes,
+          travelCheck: 'matched',
+        },
         'approved',
       );
     });
@@ -236,12 +430,82 @@ export class TimesheetService {
     return found.some((period) => period.endsOn >= date);
   }
 
-  private async rows(tenantId: string, span: Span): Promise<Row[]> {
+  /**
+   * The travel kept with submitted and approved periods, so that invoices bill the same drives. No
+   * travel means none may be billed yet: it is in doubt, or was never stored.
+   */
+  async submittedTravel(tenantId: string, from: string, to: string): Promise<SubmittedTravel[]> {
+    const stored = await this.periods.store.list(tenantId, {
+      between: { field: 'startsOn', to },
+    });
+    return stored
+      .filter((period) => period.endsOn >= from)
+      .map((period) => {
+        const { startsOn, endsOn, travelByVisit, normalTravelMinutes: normalMinutes } = period;
+        return {
+          startsOn,
+          endsOn,
+          travel:
+            travelByVisit && normalMinutes !== null && !travelInDoubt(period)
+              ? { legs: new Map(Object.entries(travelByVisit)), normalMinutes }
+              : null,
+        };
+      });
+  }
+
+  /** Periods whose travel pay no longer follows areas and drive times. */
+  private async keptTravel(tenantId: string): Promise<Span[]> {
+    const stored = await this.periods.store.list(tenantId);
+    return stored.filter((period) => period.status === 'approved' || period.travelByVisit);
+  }
+
+  /**
+   * Visits on these dates whose travel pay still follows areas and drive times, and whose drive
+   * starts or ends at one of these addresses. A visit waiting for a decision may yet be paid, so
+   * it counts; one that hasn't begun does not, and nor does a drive nobody could estimate anyway.
+   */
+  async openDrives(
+    tenantId: string,
+    locationIds: ReadonlySet<string>,
+    dates: readonly string[],
+  ): Promise<string[]> {
+    const kept = await this.keptTravel(tenantId);
+    const open = new Set(
+      dates.filter((date) => !kept.some((span) => date >= span.startsOn && date <= span.endsOn)),
+    );
+    const [from, to] = [[...open].sort()[0], [...open].sort().at(-1)];
+    if (!from || !to) {
+      return [];
+    }
+    const paid = (await this.reviews.worked(tenantId, from, to)).filter(
+      (visit) =>
+        open.has(visit.date) &&
+        (visit.state === 'pending'
+          ? visit.status !== 'scheduled'
+          : visit.state === 'needsReview' || counts(visit)),
+    );
+    const travel = await this.travel(tenantId);
+    const elsewhere = {
+      ...travel,
+      areaOf: (id: string) => (locationIds.has(id) ? null : travel.areaOf(id)),
+    };
+    const without = incomingTravel(paid, elsewhere);
+    return [...incomingTravel(paid, travel)]
+      .filter(([visitId, minutes]) => minutes !== null && without.get(visitId) === null)
+      .map(([visitId]) => visitId);
+  }
+
+  /** A submitted period keeps the drives it was submitted with; otherwise they are today's. */
+  private async work(tenantId: string, span: Span, stored?: Period | null): Promise<Work> {
     const worked = await this.reviews.worked(tenantId, span.startsOn, span.endsOn);
+    const legs = stored?.travelByVisit
+      ? new Map(Object.entries(stored.travelByVisit))
+      : incomingTravel(worked.filter(counts), await this.travel(tenantId));
+    return { worked, legs };
+  }
+
+  private async rows(tenantId: string, { worked, legs }: Work): Promise<Row[]> {
     const rates = await this.rates(tenantId);
-    const counts = (visit: WorkedVisit) =>
-      (visit.state === 'clean' || visit.state === 'reviewed') && (visit.actualMinutes ?? 0) > 0;
-    const legs = incomingTravel(worked.filter(counts), await this.travel(tenantId));
     const rows = new Map<string, Row>();
     for (const visit of worked.filter(
       (item): item is WorkedVisit & { caregiverId: string } => item.caregiverId !== null,

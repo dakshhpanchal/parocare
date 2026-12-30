@@ -35,6 +35,7 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
     path: string,
     payload?: object,
     method: Method = 'POST',
+    role: 'scheduler' | 'caregiver' = 'scheduler',
   ) {
     const admin = await h.join(owner, `${crypto.randomUUID()}@office.test`, ['admin']);
     const actor = { ...(await h.identity.auth.authenticate(owner.token)), requestId: 'demotion' };
@@ -44,7 +45,7 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
       const snapshot = await authenticate(token);
       await h.identity.accounts.setGrants(actor, admin.id, {
         version,
-        roles: ['scheduler'],
+        roles: [role],
         extraPermissions: [],
       });
       return snapshot;
@@ -69,6 +70,13 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
     expect((await post(owner, path, body)).statusCode).toBe(200);
   });
 
+  it('rechecks authority to submit a period', async () => {
+    const owner = await h.agency('period-submit');
+    const period = { startsOn: '2026-01-05', endsOn: '2026-01-18' };
+    await asDemotedAdmin(owner, '/timesheets/submit', period, 'POST', 'caregiver');
+    expect((await post(owner, '/timesheets/submit', period)).statusCode).toBe(200);
+  });
+
   const create = async (owner: SignedIn, path: string, body: object) => {
     const response = await post(owner, path, body);
     expect(response.statusCode, path + ': ' + response.body).toBeLessThan(300);
@@ -90,7 +98,7 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
       addressLine2: null,
       city: 'Vancouver',
       province: 'BC',
-      postalCode: 'V6H',
+      postalCode: 'V6H 1C1',
       accessNotes: null,
       isPrimary: true,
     });
@@ -147,13 +155,26 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
     await asDemotedAdmin(owner, '/agency/areas', { name: 'East' });
     await asDemotedAdmin(owner, `/agency/areas/${north}`, { name: 'Up', version: 1 }, 'PATCH');
     await asDemotedAdmin(owner, '/agency/travel', travel, 'PUT');
-    await asDemotedAdmin(owner, `/agency/areas/${south}`, undefined, 'DELETE');
+    const impact = await h.app.inject({
+      url: `/api/v1/agency/areas/${south}/impact`,
+      headers: owner.headers,
+    });
+    const remove = `/agency/areas/${south}?confirmed=${impact.json().data.token}`;
+    await asDemotedAdmin(owner, remove, undefined, 'DELETE');
     const kept = await h.app.inject({ url: '/api/v1/agency/areas', headers: owner.headers });
     expect(kept.json().data.areas.map((area: { name: string }) => area.name)).toEqual([
       'North',
       'South',
     ]);
     expect(kept.json().data.travel).toEqual([]);
+  });
+
+  it('rechecks authority to stop requiring a credential of everyone', async () => {
+    const owner = await h.agency('mandatory-race');
+    const id = await create(owner, '/credential-types', { name: 'First aid', mandatory: true });
+    const optional = { name: 'First aid', mandatory: false, version: 1 };
+    await asDemotedAdmin(owner, `/credential-types/${id}`, optional, 'PATCH');
+    expect((await send(owner, 'PATCH', `/credential-types/${id}`, optional)).statusCode).toBe(200);
   });
 
   it('rechecks authority to add or change a billing agreement', async () => {

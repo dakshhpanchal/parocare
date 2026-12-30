@@ -11,7 +11,7 @@ import {
   TextField,
 } from '@parocare/ui';
 import { useState, type ReactNode } from 'react';
-import { Controller, useForm, type FieldValues } from 'react-hook-form';
+import { Controller, useForm, useWatch, type FieldValues } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 
@@ -29,7 +29,8 @@ type FormDialogProps<Values extends FieldValues> = {
   title: string;
   description?: string;
   trigger: ReactNode;
-  fields: readonly Field[];
+  /** The fields, or how to work them out from what is typed so far. */
+  fields: readonly Field[] | ((values: Values) => readonly Field[]);
   schema: z.ZodType<Values, Values>;
   initial: Values;
   /** Turns the form's values into the request. */
@@ -64,6 +65,8 @@ function Form<Values extends FieldValues>({
     resolver: zodResolver(schema as z.ZodType<FieldValues, FieldValues>),
     defaultValues: (draft?.read() as Values | undefined) ?? initial,
   });
+  const typed = useWatch({ control: form.control });
+  const shown = typeof fields === 'function' ? fields(typed as Values) : fields;
   const errorFor = (name: string) => form.formState.errors[name]?.message as string | undefined;
 
   return (
@@ -94,7 +97,7 @@ function Form<Values extends FieldValues>({
     >
       {notice}
       {save.error ? <Alert>{save.error.message}</Alert> : null}
-      {fields.map((field) => {
+      {shown.map((field) => {
         const { name, label, hint } = field;
         if (field.type === 'select') {
           return (
@@ -102,6 +105,8 @@ function Form<Values extends FieldValues>({
               key={name}
               label={label}
               options={field.options}
+              hint={hint}
+              error={errorFor(name)}
               {...form.register(name)}
             />
           );

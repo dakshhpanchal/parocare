@@ -1,3 +1,4 @@
+import { normalizePostalCode, postalCodeProblem } from '../../../shared/addresses/postal-code.js';
 import {
   authorize,
   type Kind,
@@ -11,7 +12,12 @@ import type {
   FutureVisits,
 } from '../../../shared/application/ports.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
-import { NotFoundError, ValidationError } from '../../../shared/errors/domain-error.js';
+import {
+  ConcurrentModificationError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { RecordMeta, RecordStore } from '../../../shared/persistence/record-store.js';
 import {
@@ -35,7 +41,10 @@ export type ClientStores = {
 /** Which of the given ids are live areas of the agency. */
 export type AreaCheck = (tenantId: string, ids: readonly string[]) => Promise<string[]>;
 /** The area a postal code falls in, from the agency's postal prefixes. */
-export type AreaForPostal = (tenantId: string, postalCode: string) => Promise<string | null>;
+export type AreaForPostal = (
+  tenantId: string,
+  postalCode: string,
+) => Promise<{ id: string; name: string } | null>;
 
 export type ClientInput = Pick<
   Client,
@@ -284,11 +293,17 @@ export class ClientService {
   addLocation(actor: ActorContext, clientId: string, input: LocationInput): Promise<Location> {
     authorize(actor, P.clients.locations.create);
     return this.underClient(actor, clientId, async () => {
+      const postalCode = checkedPostalCode(input, null);
       const areaId =
         (await this.liveArea(actor.tenantId, input.areaId, null)) ??
-        (await this.areaForPostal(actor.tenantId, input.postalCode));
+        (await this.areaByPostalCode(actor.tenantId, postalCode));
       await this.demoteOthers(this.location, actor, clientId, input.isPrimary);
-      return this.records.create(this.location, actor, { ...input, areaId, clientId });
+      return this.records.create(
+        this.location,
+        actor,
+        { ...input, postalCode, areaId, clientId },
+        { areaId },
+      );
     });
   }
 
@@ -296,22 +311,67 @@ export class ClientService {
     actor: ActorContext,
     clientId: string,
     id: string,
-    input: LocationInput & { version: number },
+    input: LocationInput & {
+      version: number;
+      /** The person was told the postal code points elsewhere, and keeps the saved area. */
+      keepArea?: boolean | undefined;
+    },
   ): Promise<Location> {
     authorize(actor, P.clients.locations.update);
-    const { version, ...patch } = input;
+    const { version, keepArea, ...patch } = input;
     return this.underClient(actor, clientId, async () => {
       const current = await this.child(this.location, actor, clientId, id);
+      if (current.version !== version) {
+        throw new ConcurrentModificationError(this.location.label, id);
+      }
+      const postalCode = checkedPostalCode(patch, current);
+      const moved = postalCode !== (normalizePostalCode(current.postalCode) ?? current.postalCode);
       const chosen = await this.liveArea(actor.tenantId, patch.areaId, current.areaId);
+      if (moved && chosen && chosen === current.areaId && !keepArea) {
+        await this.assertAreaStillFits(actor.tenantId, chosen, current.postalCode, postalCode);
+      }
       // Filled from the postal code only when none is chosen and the postal code changed.
       const areaId =
-        chosen ??
-        (patch.postalCode !== current.postalCode
-          ? await this.areaForPostal(actor.tenantId, patch.postalCode)
-          : null);
+        chosen ?? (moved ? await this.areaByPostalCode(actor.tenantId, postalCode) : null);
       await this.demoteOthers(this.location, actor, clientId, patch.isPrimary, id);
-      return this.records.change(this.location, actor, id, version, { ...patch, areaId });
+      return this.records.change(
+        this.location,
+        actor,
+        id,
+        version,
+        { ...patch, postalCode, areaId },
+        (before, after) => ({
+          action: 'updated',
+          identifiers:
+            before.areaId === after.areaId
+              ? {}
+              : { previousAreaId: before.areaId, areaId: after.areaId },
+        }),
+      );
     });
+  }
+
+  /** Addresses in an area, with their clients. */
+  async placesIn(
+    tenantId: string,
+    areaId: string,
+  ): Promise<Array<{ id: string; clientId: string }>> {
+    const found = await this.location.store.list(tenantId, { where: { areaId } });
+    return found.map(({ id, clientId }) => ({ id, clientId }));
+  }
+
+  /** Part of removing an area, which checks authority and holds these clients first. */
+  async leaveArea(actor: ActorContext, areaId: string): Promise<void> {
+    for (const place of await this.location.store.list(actor.tenantId, { where: { areaId } })) {
+      await this.records.change(
+        this.location,
+        actor,
+        place.id,
+        place.version,
+        { areaId: null },
+        () => ({ action: 'areaRemoved', identifiers: { previousAreaId: areaId, areaId: null } }),
+      );
+    }
   }
 
   async requirements(actor: ActorContext, clientId: string): Promise<Requirements | null> {
@@ -340,6 +400,40 @@ export class ClientService {
       }
       return this.records.change(this.requirement, actor, current.id, version, values);
     });
+  }
+
+  /** The area of a postal code, held so that it cannot be removed meanwhile. */
+  private async areaByPostalCode(tenantId: string, postalCode: string): Promise<string | null> {
+    const area = await this.areaForPostal(tenantId, postalCode);
+    return area ? this.liveArea(tenantId, area.id, area.id) : null;
+  }
+
+  /**
+   * A saved area is never replaced silently, but a new postal code that points somewhere else
+   * needs a person to choose. An area picked for a code outside its prefixes stays.
+   */
+  private async assertAreaStillFits(
+    tenantId: string,
+    areaId: string,
+    before: string,
+    after: string,
+  ): Promise<void> {
+    const now = await this.areaForPostal(tenantId, after);
+    if (now?.id === areaId) {
+      return;
+    }
+    if (now) {
+      throw new ConflictError(
+        'AREA_CHOICE_NEEDED',
+        `${after} is in ${now.name}, not the area saved for this address. Choose which to use.`,
+      );
+    }
+    if ((await this.areaForPostal(tenantId, before))?.id === areaId) {
+      throw new ConflictError(
+        'AREA_CHOICE_NEEDED',
+        `${after} isn’t in the area saved for this address. Keep the area or choose another.`,
+      );
+    }
   }
 
   /** The area to save: one removed since it was saved becomes none; others are refused. */
@@ -422,4 +516,21 @@ export class ClientService {
       } as Partial<NewRecord<T>>);
     }
   }
+}
+
+/**
+ * The postal code to save, written the usual way. An address saved before codes were checked can
+ * still be edited as long as its postal code and province stay as they were.
+ */
+function checkedPostalCode(
+  input: Pick<Location, 'postalCode' | 'province'>,
+  saved: Pick<Location, 'postalCode' | 'province'> | null,
+): string {
+  const unchanged =
+    saved?.postalCode === input.postalCode.trim() && saved.province === input.province.trim();
+  const problem = unchanged ? null : postalCodeProblem(input.postalCode, input.province);
+  if (problem) {
+    throw new ValidationError(problem);
+  }
+  return normalizePostalCode(input.postalCode) ?? input.postalCode;
 }

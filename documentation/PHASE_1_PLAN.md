@@ -51,7 +51,7 @@ Founder items A1–A4, implemented with automated tests and merged as upstream P
 - **Caregiver scope:** own data only, through `/api/v1/me/...` routes that derive the caregiver from the token.
 - **Login:** email globally unique (one agency per email). Short-lived access token in memory; rotating refresh token in an httpOnly cookie. Update `AGENTS.md` for this.
 - **Engagements:** employee and contractor are separate records.
-- **Open configs** (rates, offer deadline, geofence, approvers): nullable settings with no invented default; the action asks or blocks when unset. The mockup's "4 hours" is not seeded.
+- **Open configs** (rates, offer deadline, approvers): nullable settings with no invented default; the action asks or blocks when unset. Geofencing is not one of them: no setting exists, and building it needs a separate approved decision. The mockup's "4 hours" is not seeded.
 - **Delivery:** one person or small team, sequential vertical slices (migration → API → screens → tests). Deploy to a Canadian AWS region (my suggestion, not in the docs).
 
 ## Subphases

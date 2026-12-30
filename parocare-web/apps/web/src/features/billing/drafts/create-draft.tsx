@@ -39,6 +39,13 @@ function Form({ close, lastDay }: { close: () => void; lastDay: string }) {
       toast.success(
         `${draftNumber(created.draft)} drafted${left ? `; ${left} visit${left === 1 ? '' : 's'} left out` : ''}`,
       );
+      const held = [...new Set(created.heldTravel.map((visit) => visit.date))];
+      if (held.length > 0) {
+        toast.warning(
+          `Extra travel was not billed on ${held.map(dayLabel).join(', ')}. An owner or admin has to check the travel in that pay period under Timesheets. Then void this draft and make it again.`,
+          { duration: 20_000 },
+        );
+      }
       close();
       router.push(`/billing/drafts/${created.draft.id}`);
     } catch {

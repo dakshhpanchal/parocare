@@ -189,4 +189,27 @@ test('a postal prefix fills the area of a new address, and addresses without one
   }
   await expect(page.getByRole('cell', { name: 'Kitsilano', exact: true })).toBeVisible();
   await expect(page.getByText('No area: travel unknown')).toBeVisible();
+
+  // A new postal code outside the saved area waits for a choice.
+  await page.getByRole('button', { name: 'Edit Home' }).click();
+  const edit = dialog(page, 'Edit location');
+  await edit.getByLabel('Postal code').fill('V5L 2B2');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit.getByText('Choose the area for the new postal code')).toBeVisible();
+  await edit.getByLabel('Keep Kitsilano').check();
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.getByRole('cell', { name: 'Kitsilano', exact: true })).toBeVisible();
+
+  // Removing the area says what it touches, then leaves nothing in it.
+  await nav(page, 'Settings').click();
+  await page.getByRole('button', { name: 'Remove Kitsilano' }).click();
+  const removal = dialog(page, 'Remove Kitsilano?');
+  await expect(removal.getByText('Addresses that will have no area: 1')).toBeVisible();
+  await removal.getByRole('button', { name: 'Remove area' }).click();
+  await expect(page.getByText('Area removed')).toBeVisible();
+  await nav(page, 'Clients').click();
+  await page.getByRole('link', { name: 'Doris Campbell' }).click();
+  await page.getByRole('tab', { name: 'Locations' }).click();
+  await expect(page.getByText('No area: travel unknown')).toHaveCount(2);
 });

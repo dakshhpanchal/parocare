@@ -29,6 +29,24 @@ export async function listMigrationFiles(directory: string): Promise<MigrationFi
     }));
 }
 
+export type TravelSettlement = { kept: number; matched: number; flagged: number; waiting: number };
+
+/**
+ * What has to happen before every start of the API: pending migrations, then a comparison of the
+ * travel in pay periods an older version left behind with what was paid (see migration 0020). An
+ * older version may have run since the last time, so the comparison is not a migration. It is one
+ * transaction: when it fails, nothing is settled and the API must not start.
+ */
+export async function upgradeDatabase(
+  client: MigrationClient,
+  directory: string,
+  now: Date,
+): Promise<{ applied: readonly string[]; travel: TravelSettlement }> {
+  const applied = await applyMigrations(client, directory, now);
+  const [travel] = await client.begin((tx) => tx.unsafe('select * from settle_timesheet_travel()'));
+  return { applied, travel: travel as unknown as TravelSettlement };
+}
+
 export async function applyMigrations(
   client: MigrationClient,
   directory: string,

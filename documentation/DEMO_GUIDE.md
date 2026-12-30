@@ -84,7 +84,7 @@ When you don't know: "Good question. I'll confirm with the founder and come back
 
 - Lead with a problem the agency has today, such as a call-off at 7 a.m., and show how Parocare finds cover.
 - Say what is deliberately not in Phase 1 before they ask: SMS, payroll, payments, a report builder, GPS tracking.
-- Sample addresses all share the postal code V6H 1C1; their areas were set by hand. Use a new address for the postal-prefix step.
+- Sample addresses get their areas from their postal codes, except Walter Price's in Burnaby, which has no area on purpose. An agency seeded before this change still has the old addresses.
 - Some sample visits use their status as the service name, such as "Offer accepted". It's sample data.
 - The code in demo mode changes each sign-in. If the page sits for over 10 minutes, sign in again: "Send a new code" does not extend the time.
 - If something errors, move on and come back to it; don't debug on stage. Keep the API terminal visible to you, not the audience.

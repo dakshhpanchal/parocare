@@ -57,6 +57,25 @@ export interface CaregiverLookup {
 /** Areas and travel times of one agency, read once per use. */
 export type TravelLookup = (tenantId: string) => Promise<Travel>;
 
+/** The travel a pay period was submitted with. Later changes to areas or settings leave it alone. */
+export type SubmittedTravel = {
+  startsOn: string;
+  endsOn: string;
+  /** Null while what was paid is in doubt: nothing may be billed for travel until it is verified. */
+  travel: {
+    /** Minutes driven into each visit; null when nobody could estimate them. */
+    legs: ReadonlyMap<string, number | null>;
+    /** Normal travel at the time. */
+    normalMinutes: number;
+  } | null;
+};
+/** Submitted and approved periods that overlap these dates. */
+export type SubmittedTravelLookup = (
+  tenantId: string,
+  from: string,
+  to: string,
+) => Promise<SubmittedTravel[]>;
+
 export type ClientFacts = {
   id: string;
   name: string;

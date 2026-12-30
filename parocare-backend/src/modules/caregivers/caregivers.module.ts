@@ -1,6 +1,11 @@
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
-import type { AgencyToday, CaregiverLookup, FutureVisits } from '../../shared/application/ports.js';
+import type {
+  AgencyToday,
+  AuthorizeSensitive,
+  CaregiverLookup,
+  FutureVisits,
+} from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
 import type { Notifier } from '../../shared/notifications/ports.js';
 import type { Filter, RecordMeta, RecordStore } from '../../shared/persistence/record-store.js';
@@ -51,7 +56,11 @@ export function createCaregiversModule(deps: {
   authorizeLink: AuthorizeLink;
   invite: InviteCaregiver;
   notifier: Notifier;
+  /** Those of the given areas that are live, held until the unit of work ends. */
   areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>;
+  /** Every live area of the agency. */
+  liveAreas: (tenantId: string) => Promise<ReadonlyArray<{ id: string }>>;
+  authorizeSensitive: AuthorizeSensitive;
 }) {
   const { database } = deps;
   const stores = {
@@ -83,6 +92,8 @@ export function createCaregiversModule(deps: {
           where: { status: 'approved', ...(only ? { caregiverId: [...only] } : {}) },
         }),
       );
+      // One removed before removal cleaned up after itself is not a usual area.
+      const live = new Set((await deps.liveAreas(tenantId)).map((area) => area.id));
       return people.map((person) => {
         const hours = availability.get(person.id)?.[0];
         return {
@@ -95,7 +106,7 @@ export function createCaregiversModule(deps: {
           gender: person.gender,
           petAllergy: person.petAllergy,
           smokeFreeOnly: person.smokeFreeOnly,
-          areaIds: person.areaIds,
+          areaIds: person.areaIds.filter((id) => live.has(id)),
           preferredWeeklyMinutes: person.preferredWeeklyMinutes,
           engagements: engagements.get(person.id) ?? [],
           credentials: (credentials.get(person.id) ?? []).map((item) => ({
@@ -144,6 +155,7 @@ export function createCaregiversModule(deps: {
       deps.invite,
       deps.notifier,
       deps.areas,
+      deps.authorizeSensitive,
     ),
     lookup,
   };

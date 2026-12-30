@@ -50,7 +50,7 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
       addressLine2: null,
       city: 'Vancouver',
       province: 'BC',
-      postalCode: 'V6H',
+      postalCode: 'V6H 1C1',
       accessNotes: null,
       isPrimary: true,
     });

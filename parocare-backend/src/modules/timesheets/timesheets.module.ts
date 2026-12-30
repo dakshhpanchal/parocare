@@ -10,6 +10,7 @@ import {
   type PeriodSettings,
 } from './application/timesheet-service.js';
 import type { Line, Period } from './domain/period.js';
+import { DrizzlePaidTravel } from './infrastructure/paid-travel.js';
 import { timesheetLinesTable, timesheetPeriodsTable } from './infrastructure/tables.js';
 
 export function createTimesheetsModule(deps: {
@@ -44,6 +45,7 @@ export function createTimesheetsModule(deps: {
       deps.records,
       deps.clock,
       deps.travel,
+      new DrizzlePaidTravel(deps.database),
       deps.authorizeSensitive,
     ),
   };

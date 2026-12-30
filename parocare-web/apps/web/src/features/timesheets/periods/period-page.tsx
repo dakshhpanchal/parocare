@@ -6,25 +6,49 @@ import {
   Button,
   DataTable,
   Details,
+  Dialog,
   EmptyState,
   NoAccessState,
   PageHeader,
   StatusBadge,
 } from '@parocare/ui';
 import Link from 'next/link';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { hoursText } from '../../records/clock-text';
+import { hoursText, timeText } from '../../records/clock-text';
 import { moneyText } from '../../records/money';
 import { Loaded } from '../../records/query-state';
 import { formatDate } from '../../records/values';
 import { STATUSES, type PeriodDetail } from './model';
+import { TravelReview } from './travel-review';
 
 type Row = PeriodDetail['rows'][number];
 
+const LISTED = 5;
+
+/** The drives nobody can estimate, by caregiver and the visit driven to. */
+function UnknownDrives({ drives }: { drives: PeriodDetail['unknownDrives'] }) {
+  const more = drives.length - LISTED;
+  return (
+    <ul aria-label="Drives with no time" className="list-disc pl-5">
+      {drives.slice(0, LISTED).map((drive) => (
+        <li key={drive.visitId}>
+          {drive.name}, {formatDate(drive.date)}, to the {timeText(drive.startMinute)} visit
+        </li>
+      ))}
+      {more > 0 ? <li>and {more} more</li> : null}
+    </ul>
+  );
+}
+
+const drivesText = (count: number) => (count === 1 ? '1 drive' : `${count} drives`);
+
 function Actions({ period, unresolved }: { period: PeriodDetail; unresolved: number }) {
   const write = useWrite();
+  const [asking, setAsking] = useState(false);
+  const unknown = period.unknownDrives;
   const span = { startsOn: period.startsOn, endsOn: period.endsOn };
   const act = async (step: 'submit' | 'approve' | 'reopen', done: string) => {
     try {
@@ -37,6 +61,7 @@ function Actions({ period, unresolved }: { period: PeriodDetail; unresolved: num
     } catch {
       // Shown below.
     }
+    setAsking(false);
   };
   return (
     <div className="flex flex-col gap-2">
@@ -47,10 +72,35 @@ function Actions({ period, unresolved }: { period: PeriodDetail; unresolved: num
             <Button
               loading={write.isPending}
               disabled={unresolved > 0}
-              onClick={() => void act('submit', 'Period submitted')}
+              onClick={() =>
+                unknown.length > 0 ? setAsking(true) : void act('submit', 'Period submitted')
+              }
             >
               Submit period
             </Button>
+            <Dialog
+              title={`${drivesText(unknown.length)} will not be paid`}
+              open={asking}
+              onOpenChange={setAsking}
+            >
+              <p>
+                No drive time is known between these visits, so they add no travel pay. To pay them,
+                cancel and check that both addresses have an area, and that Settings has a drive
+                time between those areas.
+              </p>
+              <UnknownDrives drives={unknown} />
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setAsking(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  loading={write.isPending}
+                  onClick={() => void act('submit', 'Period submitted')}
+                >
+                  Submit without them
+                </Button>
+              </div>
+            </Dialog>
           </Can>
         ) : null}
         {period.status === 'submitted' ? (
@@ -107,6 +157,17 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
                 before this period can be submitted.
               </Alert>
             ) : null}
+            {period.status === 'submitted' && period.unknownDrives.length > 0 ? (
+              <>
+                <Alert>
+                  {drivesText(period.unknownDrives.length)} will not be paid: no drive time was
+                  known when this period was submitted. To change that, an owner or admin can reopen
+                  the period, set the drive time and submit it again.
+                </Alert>
+                <UnknownDrives drives={period.unknownDrives} />
+              </>
+            ) : null}
+            <TravelReview period={period} />
             <Details
               items={[
                 ['Employee hours', hoursText(sum((row) => row.employeePayableMinutes))],

@@ -1,3 +1,5 @@
+import { postalCodeProblem } from '../../../shared/addresses/postal-code.js';
+
 /**
  * Reads rows from an agency's spreadsheet into records. Pure: no storage and no framework, so
  * a preview and the import that follows it judge every row the same way.
@@ -286,6 +288,11 @@ export function readClients(table: string[][]): ParsedFile<ImportedClient> {
     const anyAddress = address.addressLine1 || address.city || address.postalCode;
     if (anyAddress && !(address.addressLine1 && address.city && address.postalCode)) {
       problems.push('an address needs address line1, city and postal code');
+    }
+    const wrongCode =
+      address.postalCode && postalCodeProblem(address.postalCode, address.province);
+    if (wrongCode) {
+      problems.push(wrongCode);
     }
     const requirements = {
       serviceType: read.text('service_type', 200),

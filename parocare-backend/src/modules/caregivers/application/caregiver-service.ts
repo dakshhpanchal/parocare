@@ -1,6 +1,7 @@
 import type {
   AffectedVisit,
   AgencyToday,
+  AuthorizeSensitive,
   FutureVisits,
 } from '../../../shared/application/ports.js';
 import {
@@ -104,6 +105,7 @@ export class CaregiverService {
     private readonly invite: InviteCaregiver,
     private readonly notifier: Notifier,
     private readonly areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>,
+    private readonly authorizeSensitive: AuthorizeSensitive,
   ) {
     const kind = <T extends RecordMeta>(
       store: RecordStore<T>,
@@ -219,9 +221,45 @@ export class CaregiverService {
     const { version, ...patch } = input;
     return this.records.run(async () => {
       const current = await this.records.require(this.caregiver, actor.tenantId, id);
+      if (current.version !== version) {
+        throw new ConcurrentModificationError(this.caregiver.label, id);
+      }
       const areaIds = await this.liveAreas(actor.tenantId, patch.areaIds, current.areaIds);
-      return this.records.change(this.caregiver, actor, id, version, { ...patch, areaIds });
+      return this.records.change(
+        this.caregiver,
+        actor,
+        id,
+        version,
+        { ...patch, areaIds },
+        (before, after) => ({
+          action: 'updated',
+          identifiers:
+            [...before.areaIds].sort().join() === [...after.areaIds].sort().join()
+              ? {}
+              : { previousAreaIds: before.areaIds, areaIds: after.areaIds },
+        }),
+      );
     });
+  }
+
+  /** Caregivers who have an area among their usual ones. */
+  async idsIn(tenantId: string, areaId: string): Promise<string[]> {
+    const all = await this.caregiver.store.list(tenantId);
+    return all.filter((person) => person.areaIds.includes(areaId)).map((person) => person.id);
+  }
+
+  /** Part of removing an area, which checks authority first. */
+  async leaveArea(actor: ActorContext, areaId: string): Promise<void> {
+    for (const id of (await this.idsIn(actor.tenantId, areaId)).sort()) {
+      const person = await this.caregiver.store.lock(actor.tenantId, id);
+      if (person) {
+        const areaIds = person.areaIds.filter((item) => item !== areaId);
+        await this.records.change(this.caregiver, actor, id, person.version, { areaIds }, () => ({
+          action: 'areaRemoved',
+          identifiers: { previousAreaIds: person.areaIds, areaIds },
+        }));
+      }
+    }
   }
 
   /**
@@ -355,7 +393,15 @@ export class CaregiverService {
   ) {
     authorize(actor, P.caregivers.credentials.update);
     const { version, ...patch } = input;
-    return this.records.change(this.credentialType, actor, id, version, patch);
+    return this.records.run(async () => {
+      const current = await this.records.require(this.credentialType, actor.tenantId, id);
+      // No longer requiring it lets every caregiver past the block that only an Owner or Admin
+      // may override for one visit, so it takes the same authority.
+      if (current.mandatory && !patch.mandatory) {
+        await this.authorizeSensitive(actor, P.scheduling.assignments.override);
+      }
+      return this.records.change(this.credentialType, actor, id, version, patch);
+    });
   }
 
   async credentials(actor: ActorContext, caregiverId: string): Promise<CredentialView[]> {

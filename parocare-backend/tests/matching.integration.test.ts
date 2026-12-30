@@ -74,7 +74,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         addressLine2: null,
         city: 'Vancouver',
         province: 'BC',
-        postalCode: 'V6H',
+        postalCode: 'V6H 1C1',
         accessNotes: null,
         isPrimary: true,
         areaId,
@@ -190,7 +190,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         addressLine2: null,
         city: 'Vancouver',
         province: 'BC',
-        postalCode: 'V6H',
+        postalCode: 'V6H 1C1',
         accessNotes: null,
         isPrimary: false,
         areaId: other.west.id,
@@ -226,35 +226,21 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     );
 
     // Removing an area clears its travel times.
-    await ok(w.owner, 'DELETE', `/agency/areas/${w.east.id}`);
+    const { token } = await ok(w.owner, 'GET', `/agency/areas/${w.east.id}/impact`);
+    await ok(w.owner, 'DELETE', `/agency/areas/${w.east.id}?confirmed=${token}`);
     expect(await ok(w.owner, 'GET', '/agency/areas')).toMatchObject({
       areas: [{ name: 'West' }],
       travel: [],
     });
 
-    // Records still in the removed area can be saved; the old area is dropped.
+    // Nothing is left in the removed area.
     const [home] = await ok(w.owner, 'GET', `/clients/${w.james.id}/locations`);
-    expect(home.areaId).toBe(w.east.id);
-    const saved = await ok(w.owner, 'PATCH', `/clients/${w.james.id}/locations/${home.id}`, {
-      label: home.label,
-      addressLine1: home.addressLine1,
-      addressLine2: null,
-      city: home.city,
-      province: home.province,
-      postalCode: home.postalCode,
-      accessNotes: null,
-      isPrimary: true,
-      areaId: w.east.id,
-      version: home.version,
-    });
-    expect(saved.areaId).toBeNull();
-    const kept = await ok(
-      w.owner,
-      'PATCH',
-      `/caregivers/${w.people.Asha!.id}`,
-      profile([w.west.id, w.east.id], both.version),
-    );
-    expect(kept.areaIds).toEqual([w.west.id]);
+    expect(home.areaId).toBeNull();
+    const asha = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}`);
+    expect(asha.areaIds).toEqual([w.west.id]);
+    // A form opened before the removal is out of date.
+    const stale = profile([w.west.id, w.east.id], both.version);
+    expect(await code(w.owner, 'PATCH', `/caregivers/${asha.id}`, stale)).toBe('CONFLICT');
   });
 
   it('blocks a missing skill or a strict gender rule, and warns about the rest', async () => {

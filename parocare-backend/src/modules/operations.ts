@@ -43,7 +43,35 @@ export function createOperations(deps: {
   const staff = () => deps.identity().directory;
   const authorizeSensitive: AuthorizeSensitive = (actor, permission) =>
     deps.identity().accounts.authorizeSensitive(actor, permission);
-  const areas = createAreasModule({ database, records, authorizeSensitive });
+  const areas = createAreasModule({
+    database,
+    records,
+    authorizeSensitive,
+    uses: {
+      places: (...args) => clients.clients.placesIn(...args),
+      caregivers: (...args) => caregivers.caregivers.idsIn(...args),
+      visits: async (tenantId, locationIds) => {
+        const today = await agency.today(tenantId);
+        const found = await scheduling.scheduling.atLocations(tenantId, locationIds);
+        const past = found.filter((visit) => visit.status !== 'cancelled' && visit.date <= today);
+        return {
+          upcoming: found
+            .filter((visit) => visit.status === 'scheduled' && visit.date >= today)
+            .map((visit) => visit.id),
+          unsettled: await timesheets.timesheets.openDrives(
+            tenantId,
+            new Set(locationIds),
+            past.map((visit) => visit.date),
+          ),
+        };
+      },
+      lockClient: (...args) => clients.lookup.lock(...args),
+      release: async (actor, areaId) => {
+        await clients.clients.leaveArea(actor, areaId);
+        await caregivers.caregivers.leaveArea(actor, areaId);
+      },
+    },
+  });
   const visits: FutureVisits = {
     forClient: (...args) => scheduling.scheduling.forClient(...args),
     forCaregiver: (...args) => scheduling.scheduling.forCaregiver(...args),
@@ -56,7 +84,9 @@ export function createOperations(deps: {
     authorizeLink: (actor, userId) =>
       deps.identity().accounts.authorizeCaregiverLink(actor, userId),
     notifier,
-    areas: areas.lookup.existing,
+    areas: areas.lookup.hold,
+    liveAreas: areas.lookup.areas,
+    authorizeSensitive,
     invite: async (actor, person) => {
       const account = await deps
         .identity()
@@ -70,7 +100,7 @@ export function createOperations(deps: {
     caregivers: caregivers.lookup,
     visits,
     today: agency.today,
-    areas: areas.lookup.existing,
+    areas: areas.lookup.hold,
     areaForPostal: areas.lookup.areaForPostal,
   });
   const travel: TravelLookup = async (tenantId) =>
@@ -132,6 +162,7 @@ export function createOperations(deps: {
     lockAgency: lockAgency(database),
     clock: agency.clock,
     travel,
+    submittedTravel: (...args) => timesheets.timesheets.submittedTravel(...args),
     authorizeSensitive,
   });
   const incidents = createIncidentsModule({

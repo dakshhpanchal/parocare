@@ -1,4 +1,8 @@
-import type { AuthorizeSensitive, TravelLookup } from '../../shared/application/ports.js';
+import type {
+  AuthorizeSensitive,
+  SubmittedTravelLookup,
+  TravelLookup,
+} from '../../shared/application/ports.js';
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type { ClientLookup } from '../../shared/application/ports.js';
@@ -17,6 +21,7 @@ export function createBillingModule(deps: {
   lockAgency: LockAgency;
   clock: AgencyClock;
   travel: TravelLookup;
+  submittedTravel: SubmittedTravelLookup;
   authorizeSensitive: AuthorizeSensitive;
 }) {
   return {
@@ -42,6 +47,7 @@ export function createBillingModule(deps: {
       deps.records,
       deps.clock,
       deps.travel,
+      deps.submittedTravel,
       deps.authorizeSensitive,
     ),
   };

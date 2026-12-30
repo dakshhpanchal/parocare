@@ -65,6 +65,7 @@ const line = z.object({
   live: z.boolean(),
 });
 const excluded = z.array(z.object({ visitId: z.uuid(), date: z.string(), reason: z.string() }));
+const heldTravel = z.array(z.object({ visitId: z.uuid(), date: z.string() }));
 const one = <T extends z.ZodType>(schema: T) => ({ 200: successSchema(schema) });
 const made = <T extends z.ZodType>(schema: T) => ({ 201: successSchema(schema) });
 
@@ -122,7 +123,7 @@ export function registerBillingRoutes(app: FastifyInstance, billing: BillingServ
     {
       schema: {
         body: z.strictObject({ clientId: z.uuid(), startsOn: calendarDate, endsOn: calendarDate }),
-        response: made(z.object({ draft, excluded })),
+        response: made(z.object({ draft, excluded, heldTravel })),
       },
     },
     async (request, reply) => {

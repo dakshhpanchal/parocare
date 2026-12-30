@@ -312,7 +312,7 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
     {
       schema: {
         params: childParams,
-        body: z.strictObject({ ...locationBody, version }),
+        body: z.strictObject({ ...locationBody, keepArea: z.boolean().optional(), version }),
         response: one(location),
       },
     },

@@ -37,6 +37,10 @@
 | Wrong emailed codes never count as wrong passwords. They have their own limit: 5 per sign-in, and a limit across sign-ins | Approved 30 Dec 2026; the numbers of the second limit are open question 4 |
 | Only a completed sign-in, including the code, sets the count of wrong passwords back to zero | Approved 30 Dec 2026 |
 | Caregivers may set their own weekly availability | Chosen 15 Dec 2026 (founder requirements §6.1) |
+| Travel pay is fixed when a pay period is submitted, with a warning first if any drive time is unknown | Approved 31 Dec 2026 |
+| New invoice drafts for a submitted or approved pay period use the drives and normal travel stored with that period | Approved 31 Dec 2026 |
+| An older approved period whose calculated travel doesn't match the travel paid is flagged for manual review. No extra travel is billed for it until a verified amount is entered | Approved 31 Dec 2026 |
+| Only Owners and Admins may stop requiring a credential of every caregiver | Approved 31 Dec 2026 |
 
 ## Scheduling eligibility rules
 
@@ -72,9 +76,11 @@ Chosen by the team on 14 December 2026 (items A1 to A4). The founder still needs
 
 **Areas.** Each agency names its own areas (for example Kitsilano or North Shore) and sets the usual drive between each pair. Inside one area the drive counts as the agency's normal travel time, 15 minutes unless changed in Settings. Each client address and caregiver can have areas.
 
-**Travel pay.** The estimated drive between two visits on the same day is paid at the caregiver's rate and shown as travel on the timesheet. The drive from home to the first visit isn't paid. For example: visits at 9:00 in West and 11:00 in East, 30 minutes apart, pay 30 minutes of travel.
+**Travel pay.** The estimated drive between two visits on the same day is paid at the caregiver's rate and shown as travel on the timesheet. The drive from home to the first visit isn't paid. For example: visits at 9:00 in West and 11:00 in East, 30 minutes apart, pay 30 minutes of travel. The estimate follows today's areas and drive times until the pay period is submitted, and is then fixed. A drive with no known time isn't paid: whoever submits the period is warned and sees which drives they are. Reopening the period works travel out again.
 
-**Travel billing.** Only the minutes above normal travel are billed, and only when the office ticked "Client was told about extra travel" on that visit. With the example above and normal travel of 15 minutes, the East client pays 15 extra minutes if they were told, and nothing extra if not.
+**Travel billing.** Only the minutes above normal travel are billed, and only when the office ticked "Client was told about extra travel" on that visit. With the example above and normal travel of 15 minutes, the East client pays 15 extra minutes if they were told, and nothing extra if not. Once the pay period is submitted, new drafts use the drives and the normal travel kept with it; before that, today's. Drafts already made keep their amounts.
+
+**Travel in older approved periods.** Older versions stored only how much travel was paid, not which drives. An upgrade works the drives out from today's settings and compares them with what was paid, for each caregiver and for employee and contractor work separately. A period that differs anywhere, or whose normal travel was changed after approval, is flagged as a whole. Its visits can be invoiced, without extra travel. An Owner or Admin lifts the flag by entering the drives and the normal travel that applied. The drives have to add up to what was paid, because pay never changes.
 
 **Postal prefixes.** An area can list postal prefixes (the first three characters, like V6K); a prefix belongs to one area. A new or imported address with no area chosen gets the area of its prefix. When an address is edited, the area is filled only if none is chosen and the postal code changed. Existing addresses are never changed in bulk.
 
@@ -116,7 +122,8 @@ Confirmed 13 Dec 2026.
 
 | Default | Where it matters |
 |---|---|
-| Rates, offer deadlines, geofence and approvers remain unset until an agency configures them | Settings, scheduling, billing |
+| Rates, offer deadlines and approvers remain unset until an agency configures them | Settings, scheduling, billing |
+| There is no geofence setting and no location is collected. Building either needs its own approved decision | Visits |
 | Pay periods default to every two weeks from Monday 5 January 2026; weekly and twice-monthly periods are also available | Timesheets |
 | Owners and Admins approve timesheets; Schedulers may submit | Timesheets |
 | Pay and bill rates remain blank until entered; without rates, totals show hours only | Timesheets and invoice drafts |

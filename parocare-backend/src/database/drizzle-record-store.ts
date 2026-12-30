@@ -98,6 +98,21 @@ export class DrizzleRecordStore<T extends RecordMeta> implements RecordStore<T> 
     return (rows[0] as unknown as T | undefined) ?? null;
   }
 
+  async hold(tenantId: string, ids: readonly string[]): Promise<T[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.database
+      .current()
+      .select()
+      .from(this.table as PgTable)
+      .where(activeInTenant(this.table, tenantId, inArray(this.table.id, [...new Set(ids)])))
+      // Always in the same order, so two holders cannot wait for each other.
+      .orderBy(asc(this.table.id))
+      .for('share');
+    return rows as unknown as T[];
+  }
+
   async insert(record: T): Promise<void> {
     await this.unique(() =>
       this.database
