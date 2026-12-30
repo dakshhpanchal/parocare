@@ -1,5 +1,3 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-
 import type { SecretTokens } from '../../../shared/auth/secret-token.js';
 import type { Clock } from '../../../shared/clock/clock.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
@@ -7,32 +5,12 @@ import type { EmailComposer, EmailDispatch } from '../../../shared/notifications
 import type { Account } from '../domain/account.js';
 import type { AccountRepository, LoginCode, LoginCodeRepository } from '../domain/repositories.js';
 import type { RoleKey } from '../domain/roles.js';
+import { CodeChecker, hashCode, maskEmail, newCode, type CodeStep } from './code-check.js';
 
 export const LOGIN_CODE_EMAIL = 'identity.loginCode';
-export const LOGIN_CODE_MINUTES = 10;
-export const LOGIN_CODE_ATTEMPTS = 5;
 
 /** Roles that confirm a password sign-in with an emailed code. */
 const CODE_ROLES: readonly RoleKey[] = ['owner', 'admin'];
-
-export type CodeStep = {
-  codeRequired: true;
-  /** Names this sign-in when the code is sent back. */
-  challenge: string;
-  /** The address the code went to, partly hidden. */
-  sentTo: string;
-  /** Only in demo mode: the code itself, shown on screen instead of emailed. */
-  demoCode: string | null;
-};
-
-export type CodeCheck =
-  { outcome: 'ok'; userId: string } | { outcome: 'wrong'; left: number } | { outcome: 'invalid' };
-
-/** "alex@example.com" reads as "a***@example.com". */
-export function maskEmail(email: string): string {
-  const [name = '', domain = ''] = email.split('@');
-  return `${name.slice(0, 1)}***@${domain}`;
-}
 
 export function needsCode(roles: readonly RoleKey[]): boolean {
   return roles.some((role) => CODE_ROLES.includes(role));
@@ -43,6 +21,8 @@ export function needsCode(roles: readonly RoleKey[]): boolean {
  * as a hash. In demo mode it is made at sign-in and shown on screen instead.
  */
 export class LoginCodes {
+  private readonly checker: CodeChecker<LoginCode>;
+
   constructor(
     private readonly codes: LoginCodeRepository,
     private readonly accounts: AccountRepository,
@@ -51,11 +31,16 @@ export class LoginCodes {
     private readonly ids: IdGenerator,
     private readonly mail: EmailDispatch,
     private readonly showCode: boolean,
-  ) {}
+  ) {
+    this.checker = new CodeChecker(codes, secrets, clock);
+  }
 
-  /** Call inside a unit of work. */
-  async start(account: Account): Promise<CodeStep> {
+  /** Null after too many wrong codes. Call inside a unit of work. */
+  async start(account: Account): Promise<CodeStep | null> {
     const { id, tenantId, email } = account.snapshot();
+    if (await this.checker.exhausted(id)) {
+      return null;
+    }
     const { token, hash } = this.secrets.create();
     const code: LoginCode & { challengeHash: string; createdAt: Date } = {
       id: this.ids.uuid(),
@@ -65,7 +50,7 @@ export class LoginCodes {
       codeHash: null,
       attempts: 0,
       createdAt: this.clock.now(),
-      expiresAt: this.expiry(),
+      expiresAt: this.checker.expiry(),
       usedAt: null,
     };
     const demoCode = this.showCode ? newCode() : null;
@@ -81,7 +66,7 @@ export class LoginCodes {
 
   /** Sends a new code for the same sign-in. Call inside a unit of work. */
   async resend(challenge: string): Promise<CodeStep | null> {
-    const found = await this.live(challenge);
+    const found = await this.checker.live(challenge);
     if (!found) {
       return null;
     }
@@ -92,7 +77,7 @@ export class LoginCodes {
     let demoCode: string | null = null;
     if (this.showCode) {
       demoCode = newCode();
-      await this.codes.setCode(found.id, hashCode(found.id, demoCode), this.expiry());
+      await this.codes.setCode(found.id, hashCode(found.id, demoCode));
     } else {
       await this.mail.requestEmail({
         tenantId: found.tenantId,
@@ -109,19 +94,17 @@ export class LoginCodes {
   }
 
   /** Call inside a unit of work; a wrong code still counts when the work commits. */
-  async check(challenge: string, code: string): Promise<CodeCheck> {
-    const found = await this.live(challenge);
-    if (!found?.codeHash) {
-      return { outcome: 'invalid' };
-    }
-    const expected = Buffer.from(found.codeHash, 'hex');
-    const given = Buffer.from(hashCode(found.id, code.trim()), 'hex');
-    if (!timingSafeEqual(expected, given)) {
-      await this.codes.countAttempt(found.id);
-      return { outcome: 'wrong', left: LOGIN_CODE_ATTEMPTS - found.attempts - 1 };
-    }
-    await this.codes.markUsed(found.id, this.clock.now());
-    return { outcome: 'ok', userId: found.userId };
+  check(challenge: string, code: string) {
+    return this.checker.check(challenge, code);
+  }
+
+  ownerOf(challenge: string): Promise<string | null> {
+    return this.checker.ownerOf(challenge);
+  }
+
+  /** Ends every sign-in of the account that still waits for a code. */
+  cancelAll(userId: string): Promise<void> {
+    return this.checker.cancelAll(userId);
   }
 
   composers(): ReadonlyArray<[string, EmailComposer]> {
@@ -138,36 +121,7 @@ export class LoginCodes {
       return null;
     }
     const code = newCode();
-    await this.codes.setCode(found.id, hashCode(found.id, code), this.expiry());
-    return {
-      to: account.snapshot().email,
-      subject: `Your Parocare sign-in code: ${code}`,
-      text: `Your sign-in code is ${code}. It works for ${LOGIN_CODE_MINUTES} minutes.\nIf you did not try to sign in, change your password.`,
-    };
+    await this.codes.setCode(found.id, hashCode(found.id, code));
+    return this.checker.email(account.snapshot().email, code, found.expiresAt);
   }
-
-  private async live(challenge: string): Promise<LoginCode | null> {
-    const found = await this.codes.findForUpdate(this.secrets.hash(challenge));
-    if (
-      !found ||
-      found.usedAt ||
-      found.expiresAt <= this.clock.now() ||
-      found.attempts >= LOGIN_CODE_ATTEMPTS
-    ) {
-      return null;
-    }
-    return found;
-  }
-
-  private expiry(): Date {
-    return new Date(this.clock.now().getTime() + LOGIN_CODE_MINUTES * 60_000);
-  }
-}
-
-function newCode(): string {
-  return String(randomInt(0, 1_000_000)).padStart(6, '0');
-}
-
-function hashCode(id: string, code: string): string {
-  return createHash('sha256').update(`${id}:${code}`).digest('hex');
 }

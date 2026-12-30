@@ -353,10 +353,7 @@ describe.each(engines)('identity on $engine', ({ open, concurrent }) => {
       name: 'Sam',
       password: PASSWORD,
     });
-    const login = await h.post('/api/platform/v1/auth/login', {
-      email: 'ops@parocare.test',
-      password: PASSWORD,
-    });
+    const login = await h.operatorLogin('ops@parocare.test');
     expect(login.statusCode).toBe(200);
     const headers = { authorization: `Bearer ${login.json().data.accessToken}` };
     const cookie = login.cookies[0]?.value ?? '';
@@ -368,10 +365,7 @@ describe.each(engines)('identity on $engine', ({ open, concurrent }) => {
     expect((await refresh(owner.cookie, {}, 'platform/v1')).statusCode).toBe(401);
     expect((await refresh(cookie, {}, 'platform/v1')).statusCode).toBe(200);
     // An agency account cannot sign in to the platform.
-    const agency = await h.post('/api/platform/v1/auth/login', {
-      email: 'owner@platform.test',
-      password: PASSWORD,
-    });
+    const agency = await h.operatorLogin('owner@platform.test');
     expect(agency.statusCode).toBe(401);
   });
 

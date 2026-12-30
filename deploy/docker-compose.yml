@@ -57,7 +57,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       DEMO_REQUEST_NOTIFY_EMAIL: ${DEMO_REQUEST_NOTIFY_EMAIL:-}
-      LOGIN_CODE_DEMO: ${LOGIN_CODE_DEMO:-false}
+      LOGIN_LOCK_FAILURES: ${LOGIN_LOCK_FAILURES:-5}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
     # Migrations run on every start; applied ones are skipped.
     command: ['sh', '-c', 'node dist/database/migrate-cli.js && exec node dist/server.js']
     healthcheck:

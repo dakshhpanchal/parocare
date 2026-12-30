@@ -83,6 +83,32 @@ export const loginCodesTable = pgTable('login_codes', {
   usedAt: instant('used_at'),
 });
 
+/** The same for a platform operator, who belongs to no agency. */
+export const operatorLoginCodesTable = pgTable('operator_login_codes', {
+  id: uuid('id').primaryKey(),
+  operatorId: uuid('operator_id')
+    .notNull()
+    .references(() => operatorsTable.id, { onDelete: 'cascade' }),
+  challengeHash: varchar('challenge_hash', { length: 64 }).notNull().unique(),
+  codeHash: varchar('code_hash', { length: 64 }),
+  attempts: integer('attempts').notNull().default(0),
+  createdAt: instant('created_at').notNull(),
+  expiresAt: instant('expires_at').notNull(),
+  usedAt: instant('used_at'),
+});
+
+/** Wrong passwords per account or operator. No row means none since the last sign-in. */
+export const loginAttemptsTable = pgTable(
+  'login_attempts',
+  {
+    audience: varchar('audience', { length: 20 }).$type<'agency' | 'platform'>().notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    failures: integer('failures').notNull().default(0),
+    lockedUntil: instant('locked_until'),
+  },
+  (table) => [primaryKey({ columns: [table.audience, table.subjectId] })],
+);
+
 export const oneTimeTokensTable = pgTable('one_time_tokens', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),

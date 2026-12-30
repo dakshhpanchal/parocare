@@ -47,6 +47,9 @@ route → application service → repository interface
 | Cookie routes | Refuse origins other than the apps |
 | Links | Invitation 7 days, reset 1 hour, single use, hashed, created when the mail is sent; token in the URL fragment |
 | Passwords | bcrypt, 12 characters minimum, 72 bytes maximum |
+| Wrong passwords | Counted per account and per operator in `login_attempts`. Five in a row lock sign-in for 15 minutes; the answer stays the same as for a wrong password. A completed sign-in sets the count to zero. A lock ends waiting sign-ins, is audited with its end (`identity.login.locked`, `identity.login.unlocked`, the second from a delayed outbox event) and tells the person |
+| Second step | Owners, Admins and every operator confirm the password with a 6-digit emailed code, within 10 minutes of the password and 5 tries; a resend extends neither. After 10 wrong codes in 15 minutes no new code is issued. A password change ends waiting sign-ins. An operator session starts only from that step |
+| Browser headers | Both apps send a content security policy with a new nonce per page (`proxy.ts`) and fixed headers (`next.config.ts`); the HTTPS server sends HSTS |
 | Operators | Separate table and audience; only `/api/platform/v1` |
 
 Deployment constraint: the apps and API must be on the same site, or the cookie is not sent.
@@ -72,8 +75,10 @@ Rules: nobody grants a permission they lack (except caregiver-role permissions, 
 | `users`, `user_roles`, `user_permissions` | Accounts and their grants; email unique across agencies |
 | `one_time_tokens` | Invitation and reset hashes |
 | `sessions` | Refresh token hashes, grouped by sign-in |
+| `login_attempts` | Wrong passwords in a row and the end of a lock |
 | `platform_operators` | Parocare staff |
-| `audit_log`, `outbox_events`, `idempotency_keys` | Platform tables |
+| `login_codes`, `operator_login_codes` | Sign-ins waiting for their code; only hashes are stored |
+| `audit_log`, `outbox_events`, `idempotency_keys` | Platform tables. Records about operators' own sign-in use the tenant id `00000000-0000-0000-0000-000000000000` |
 
 ### API
 
@@ -82,9 +87,9 @@ All routes and shapes are in [`openapi.json`](../parocare-backend/openapi.json).
 | Group | Routes |
 |---|---|
 | Health | `/health`, `/ready` |
-| Sign-in | `/api/v1/auth/{login,refresh,logout}`, `/api/v1/auth/invitations/{preview,accept}`, `/api/v1/auth/password/{forgot,reset}`, `/api/v1/me` |
+| Sign-in | `/api/v1/auth/{login,refresh,logout}`, `/api/v1/auth/login/code` and `/resend`, `/api/v1/auth/invitations/{preview,accept}`, `/api/v1/auth/password/{forgot,reset}`, `/api/v1/me` |
 | Staff | `/api/v1/identity/roles`, `/api/v1/identity/accounts` and `/{id}`, `/{id}/{grants,deactivate,reactivate,invitation}` |
-| Platform | `/api/platform/v1/auth/{login,refresh,logout}`, `/api/platform/v1/me` |
+| Platform | `/api/platform/v1/auth/{login,refresh,logout}`, `/api/platform/v1/auth/login/code` and `/resend`, `/api/platform/v1/me` |
 
 Envelope: `{ success, data, message, meta }`, with `pagination` on lists, or `{ success: false, error: { code, message }, meta }`.
 

@@ -1,5 +1,6 @@
 import { and, eq, isNull, notInArray } from 'drizzle-orm';
 
+import { LOGIN_LOCK } from '../config/constants.js';
 import { agenciesTable } from '../database/agencies.table.js';
 import { DrizzleAuditLog } from '../database/drizzle-audit-log.js';
 import { DrizzleOutbox } from '../database/drizzle-outbox.js';
@@ -167,12 +168,15 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     passwords: options.passwords,
     accessTokens,
     mail: notifications.dispatcher,
+    mailer,
     notifier: notifications.dispatcher,
+    outbox,
     clock,
     ids,
     logger: silent,
     audit,
     webAppUrl,
+    loginLock: LOGIN_LOCK,
   });
   for (const [kind, composer] of identity.emailComposers) {
     notifications.sender.register(kind, composer);

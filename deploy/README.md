@@ -99,7 +99,7 @@ Keep it, and let it forward to Parocare instead of running a second one:
    Parocare's own Caddy is then off, and its apps listen on `127.0.0.1:4000`–`4003`.
 2. Append `deploy/Caddyfile.host-proxy` to the server's Caddyfile, replacing `BASE_DOMAIN`,
    and reload it (`sudo systemctl reload caddy`). For nginx, forward the same four names
-   to the same ports.
+   to the same ports and send the same `Strict-Transport-Security` header.
 
 ## 4. Create the first accounts
 
@@ -110,6 +110,9 @@ cd deploy
 docker compose exec -e OPERATOR_PASSWORD='a-long-password' api \
   node dist/scripts/provision.js operator --email you@example.com --name "Your Name"
 ```
+
+Use an address you can read: every operator sign-in also needs a 6-digit code emailed to it, so
+the SMTP settings must work first.
 
 Then sign in at `https://admin.BASE_DOMAIN`, create the pilot agency and invite its owner
 from **Agencies › Create agency**. The owner receives an activation email.
@@ -123,10 +126,13 @@ bash deploy/scripts/seed-demo.sh 'a-shared-demo-password'
 ```
 
 It creates "Pacific Home Care" with staff, caregivers, clients and three months of visits,
-and an admin portal login `ops@pacific.example.com`, all with that password. The sample
-addresses can't receive email, so also set `LOGIN_CODE_DEMO=true` in `deploy/.env` and run
-`docker compose up -d api`: owners and admins then see their sign-in code on screen. Turn it
-off, and start from a fresh database, before any real agency data goes in.
+and an admin portal login `ops@pacific.example.com`, all with that password. Owners,
+admins and the portal login confirm sign-in with an emailed code, and the sample addresses
+can't receive email. To sign in as them, put `DEMO_EMAIL_DOMAIN=your-domain` before the
+command, using a domain where you receive mail for `owner@`, `admin@` and `ops@`. Codes are
+never shown on screen in production: `LOGIN_CODE_DEMO` in `deploy/.env` is no longer used, and
+the API refuses to start if it is set to `true` any other way. Start from a fresh database
+before any real agency data goes in.
 
 ## 5. Backups
 
@@ -141,17 +147,40 @@ takes them with it, so also copy them off the server, for example to Azure Blob 
 the same region (see the comment at the end of `backup.sh`).
 
 **Restore drill** — do this after the first backup and then monthly. It restores into a
-scratch database, compares row counts with the live database, and changes nothing live:
+scratch database, runs the current migrations there, compares row counts with the live database,
+and changes nothing live:
 
 ```bash
 bash deploy/scripts/restore.sh deploy/backups/<file>.dump --check
 ```
 
-To replace the live database from a dump (asks for confirmation, backs up first):
+To replace the live database from a dump, including one from before recent migrations (asks for
+confirmation, stops the API, backs up first):
 
 ```bash
 bash deploy/scripts/restore.sh deploy/backups/<file>.dump --live
 ```
+
+The dump is restored, migrated and checked in a separate database, which then takes the place of
+the live one. This needs free disk space for a second copy. The previous data stays in a database
+named `paro_care_before_<time>`, which holds real client data: remove it with the command the
+script prints once you no longer need it.
+
+**If a live restore fails**, the script says which of these applies. Run the commands from
+`deploy/`:
+
+- **The live database was not changed** (damaged dump, failed restore or failed migration). Go on
+  with the data as it was: `docker compose start api`. Fix the cause before trying again.
+- **The database was replaced, but the API did not start.** Read `docker compose logs api`. To go
+  back to the previous data, use the name the script printed for `<time>`:
+
+  ```bash
+  docker compose stop api
+  docker compose exec postgres psql -U paro_care -d postgres --single-transaction \
+    -c 'ALTER DATABASE paro_care RENAME TO paro_care_failed_<time>' \
+    -c 'ALTER DATABASE paro_care_before_<time> RENAME TO paro_care'
+  docker compose start api
+  ```
 
 ## Updating
 
@@ -161,6 +190,16 @@ bash deploy/scripts/deploy.sh
 ```
 
 New migrations apply automatically when the API restarts.
+
+If you ever go back to a version from before operator sign-in codes (migration `0017`), operators
+can sign in with a password alone again, and those sessions would outlive the next update. Before
+updating again, stop that version and end them, from `deploy/`:
+
+```bash
+docker compose stop api
+docker compose exec postgres psql -U paro_care -c \
+  "UPDATE sessions SET revoked_at = now() WHERE audience = 'platform' AND revoked_at IS NULL"
+```
 
 ## Day to day
 

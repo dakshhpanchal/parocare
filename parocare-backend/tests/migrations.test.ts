@@ -99,4 +99,25 @@ describe('migrations', () => {
     expect(result.rows).toEqual([{ status: 'active', agency: 'active' }]);
     await database.close();
   });
+
+  it('ends operator sessions that began without a code, and no others', async () => {
+    const database = new PGlite({ extensions: { btree_gist } });
+    await apply(database, 0, 16);
+    await database.exec(`
+      INSERT INTO sessions (id, subject_id, audience, family_id, token_hash, created_at, expires_at)
+      SELECT gen_random_uuid(), gen_random_uuid(), audience, gen_random_uuid(), audience,
+        now(), now() + interval '14 days'
+      FROM (VALUES ('agency'), ('platform')) AS kinds (audience)`);
+
+    await apply(database, 16, Infinity);
+
+    const result = await database.query(
+      'select audience, revoked_at is not null as ended from sessions order by audience',
+    );
+    expect(result.rows).toEqual([
+      { audience: 'agency', ended: false },
+      { audience: 'platform', ended: true },
+    ]);
+    await database.close();
+  });
 });

@@ -10,6 +10,7 @@ import type { FastifyInstance, InjectOptions } from 'fastify';
 import postgres from 'postgres';
 
 import { buildApp, type AppDependencies } from '../src/app.js';
+import { LOGIN_LOCK } from '../src/config/constants.js';
 import { DrizzleAuditLog } from '../src/database/drizzle-audit-log.js';
 import { DrizzleIdempotencyStore } from '../src/database/drizzle-idempotency-store.js';
 import { DrizzleOutbox } from '../src/database/drizzle-outbox.js';
@@ -137,13 +138,16 @@ export async function createHarness(
     passwords: new FakeHasher(),
     accessTokens,
     mail: notifications.dispatcher,
+    mailer,
     notifier: notifications.dispatcher,
+    outbox,
     clock,
     ids,
     logger,
     audit,
     webAppUrl: ORIGIN,
     showLoginCode: !options.emailLoginCodes,
+    loginLock: LOGIN_LOCK,
   });
   const platform = createPlatformModule({
     database: context,
@@ -157,7 +161,11 @@ export async function createHarness(
   }
   const worker = new OutboxWorker(
     outbox,
-    new Map([...notifications.outboxHandlers, ...operations.outboxHandlers]),
+    new Map([
+      ...identity.outboxHandlers,
+      ...notifications.outboxHandlers,
+      ...operations.outboxHandlers,
+    ]),
     context,
     clock,
     logger,
@@ -211,6 +219,16 @@ export async function createHarness(
     return signedIn(response);
   };
 
+  /** An operator's password, then the code shown in demo mode. */
+  const operatorLogin = async (email: string, password = PASSWORD) => {
+    const step = await post('/api/platform/v1/auth/login', { email, password });
+    if (step.statusCode !== 200) {
+      return step;
+    }
+    const { challenge, demoCode } = step.json().data;
+    return post('/api/platform/v1/auth/login/code', { challenge, code: demoCode });
+  };
+
   return {
     app,
     clock,
@@ -227,6 +245,7 @@ export async function createHarness(
     exec: database.exec,
     post,
     login,
+    operatorLogin,
     signedIn,
     async count(table: string): Promise<number> {
       const result: unknown = await context

@@ -65,6 +65,12 @@ export class AuthenticationError extends DomainError {
   }
 }
 
+export class TooManyAttemptsError extends DomainError {
+  constructor(message: string, options?: ErrorOptions) {
+    super('RATE_LIMITED', 429, message, options);
+  }
+}
+
 export class AuthorizationError extends DomainError {
   constructor(permission: string, options?: ErrorOptions) {
     super('FORBIDDEN', 403, `Missing permission: ${permission}`, options);

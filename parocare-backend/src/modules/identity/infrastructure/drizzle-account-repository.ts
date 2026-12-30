@@ -95,6 +95,16 @@ export class DrizzleAccountRepository implements AccountRepository {
     return this.one(and(match, isNull(users.deletedAt)) as SQL);
   }
 
+  async holdPassword(id: string): Promise<string | null> {
+    const rows = await this.database
+      .current()
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(and(eq(users.id, id), isNull(users.deletedAt)))
+      .for('share');
+    return rows[0]?.passwordHash ?? null;
+  }
+
   async list(
     tenantId: string,
     query: AccountListQuery,

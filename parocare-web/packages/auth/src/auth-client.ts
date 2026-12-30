@@ -15,7 +15,7 @@ export type AuthRestoreResult = 'restored' | 'rejected' | 'unavailable';
 
 type SignedIn = { accessToken: string; profile: Profile };
 
-/** Owners and Admins confirm a sign-in with a code before they get a session. */
+/** Owners, Admins and platform operators confirm a sign-in with a code before a session. */
 export type CodeStep = {
   codeRequired: true;
   challenge: string;

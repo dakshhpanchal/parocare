@@ -1,3 +1,9 @@
+/**
+ * Stands in for a tenant on records about Parocare operators, who belong to no agency. No
+ * agency has this id, so nothing read for an agency ever includes them.
+ */
+export const PLATFORM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
+
 export type AuditEntry = {
   tenantId: string;
   actorId: string;

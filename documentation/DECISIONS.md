@@ -29,6 +29,13 @@
 | This fork (`dakshhpanchal/parocare`) deploys to an Azure VM instead, same Docker Compose setup, images built on the fork | Chosen 18 Dec 2026 |
 | The repository stays public | Approved 13 Dec 2026 |
 | Owners and Admins confirm sign-in with a 6-digit emailed code (10 minutes, 5 tries); Schedulers and caregivers don't | Chosen 15 Dec 2026 for the demo; founder to confirm |
+| Five wrong passwords in a row lock the account for 15 minutes, for agency accounts and platform operators alike | Approved 30 Dec 2026 |
+| Platform operators must confirm every sign-in with a second step; a password alone is never enough | Approved 30 Dec 2026; uses the same emailed 6-digit code as Owners and Admins |
+| A sign-in must be finished within 10 minutes of the password being accepted; sending a new code does not extend it | Approved 30 Dec 2026 |
+| A password change, or a new lock, ends every sign-in of that account still waiting for a code | Approved 30 Dec 2026 |
+| Only waiting ends a lock. Locks and their ends are audited, and the person is told. There is no administrator unlock yet | Approved 30 Dec 2026 |
+| Wrong emailed codes never count as wrong passwords. They have their own limit: 5 per sign-in, and a limit across sign-ins | Approved 30 Dec 2026; the numbers of the second limit are open question 4 |
+| Only a completed sign-in, including the code, sets the count of wrong passwords back to zero | Approved 30 Dec 2026 |
 | Caregivers may set their own weekly availability | Chosen 15 Dec 2026 (founder requirements §6.1) |
 
 ## Scheduling eligibility rules
@@ -123,6 +130,7 @@ Answered on 13 December 2026; see **Decided** above. Still open:
 1. A domain name for production. Until one is chosen, the deployment uses `sslip.io` names built from the server's IP address.
 2. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) apply to Parocare.
 3. The region of the server (Oracle VPS, or the Azure VM for this fork). A Canadian region keeps data in Canada, which simplifies the BC privacy (PIPA) review.
+4. How many wrong emailed codes across sign-ins stop new codes, and for how long. It is built with 10 wrong codes in 15 minutes, which nobody has confirmed.
 
 ## Reporting definitions
 

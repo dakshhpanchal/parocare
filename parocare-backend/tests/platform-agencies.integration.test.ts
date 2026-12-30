@@ -75,10 +75,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
       name: 'Directory Operator',
       password: PASSWORD,
     });
-    const login = await h.post('/api/platform/v1/auth/login', {
-      email: 'ops@directory.test',
-      password: PASSWORD,
-    });
+    const login = await h.operatorLogin('ops@directory.test');
     expect(login.statusCode).toBe(200);
     operatorHeaders = {
       authorization: `Bearer ${login.json().data.accessToken as string}`,

@@ -2,6 +2,22 @@ import { expect, test } from '@playwright/test';
 
 import { createPlatformOperator, mailedLink, PASSWORD, signIn, uniqueEmail } from './support';
 
+test('an operator password alone does not open the admin portal', async ({ page }) => {
+  const operator = createPlatformOperator();
+  await page.goto('http://localhost:3002/login');
+  await page.getByLabel('Email').fill(operator.email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+  // Leaving the code step for a portal page leads back to sign-in.
+  await page.goto('http://localhost:3002/agencies');
+  await expect(page).toHaveURL(/\/login/);
+
+  await signIn(page, operator.email, PASSWORD);
+  await expect(page).toHaveURL(/\/agencies$/);
+});
+
 test('platform operator creates an agency and queues its owner invitation', async ({ page }) => {
   const operator = createPlatformOperator();
   const ownerEmail = uniqueEmail('agency-owner');

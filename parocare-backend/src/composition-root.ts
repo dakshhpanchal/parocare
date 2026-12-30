@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import pino from 'pino';
 
 import { buildApp } from './app.js';
-import { loadEnv, parseCorsOrigins, type Env } from './config/env.js';
+import { loadEnv, loginLockPolicy, parseCorsOrigins, type Env } from './config/env.js';
 import { createDatabase, type DatabaseClient } from './database/client.js';
 import { DrizzleAuditLog } from './database/drizzle-audit-log.js';
 import { DrizzleIdempotencyStore } from './database/drizzle-idempotency-store.js';
@@ -66,13 +66,16 @@ export function createRuntime(env: Env, database: DatabaseClient) {
     passwords: new BcryptPasswordHasher(env.BCRYPT_ROUNDS),
     accessTokens: new JwtAccessTokens(env.JWT_SECRET, env.JWT_EXPIRES_IN),
     mail: notifications.dispatcher,
+    mailer,
     notifier: notifications.dispatcher,
+    outbox,
     clock,
     ids,
     logger,
     audit,
     webAppUrl,
     showLoginCode: env.LOGIN_CODE_DEMO === 'true',
+    loginLock: loginLockPolicy(env),
   });
   const platform = createPlatformModule({
     database: context,
@@ -89,7 +92,11 @@ export function createRuntime(env: Env, database: DatabaseClient) {
   }
   const outboxWorker = new OutboxWorker(
     outbox,
-    new Map([...notifications.outboxHandlers, ...operations.outboxHandlers]),
+    new Map([
+      ...identity.outboxHandlers,
+      ...notifications.outboxHandlers,
+      ...operations.outboxHandlers,
+    ]),
     context,
     clock,
     logger,

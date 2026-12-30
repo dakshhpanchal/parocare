@@ -122,10 +122,7 @@ describe.each(engines)('demo requests on $engine', ({ open }) => {
       name: 'Ops',
       password: PASSWORD,
     });
-    const login = await h.post('/api/platform/v1/auth/login', {
-      email: 'ops@parocare.test',
-      password: PASSWORD,
-    });
+    const login = await h.operatorLogin('ops@parocare.test');
     operator = { authorization: `Bearer ${login.json().data.accessToken as string}` };
   });
 

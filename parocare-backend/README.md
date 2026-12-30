@@ -71,7 +71,9 @@ Dependency rule: presentation depends on application, application depends on dom
 - The refresh token is an `httpOnly`, `SameSite=Strict` cookie, rotated on use and valid for 14 idle days. Reusing an old one ends every session from that sign-in. The web apps and API must therefore be served from the same site.
 - Roles (`owner`, `admin`, `scheduler`, `caregiver`) are defined in `src/modules/identity/domain/roles.ts`. Accounts add individual permissions on top. Nobody grants what they lack, only an owner changes an owner, and one active owner always remains.
 - Invitation (7 days) and password reset (1 hour) links are single use; only hashes are stored.
-- Parocare operators are separate accounts that work only under `/api/platform/v1`.
+- Owners, Admins and platform operators confirm sign-in with a 6-digit emailed code, within 10 minutes of entering the password and with 5 wrong tries. Sending a new code extends neither. After 10 wrong codes on one account in 15 minutes (`LOGIN_CODE_LIMIT`), the right password answers 429 instead of a new code. A password reset ends sign-ins still waiting for a code. `LOGIN_CODE_DEMO=true` shows the code on screen for local demos; the API refuses to start with it unless `NODE_ENV` is set to `development` or `test`.
+- Five wrong passwords in a row lock an account, or an operator, for 15 minutes. The answer is the same as for a wrong password. Open sessions keep working, but sign-ins waiting for a code end. Only waiting ends the lock, and only a completed sign-in sets the count to zero. The lock and its end are audited, and the person gets a notification and an email. `LOGIN_LOCK_FAILURES` and `LOGIN_LOCK_MINUTES` default to this approved policy. They can only make it stricter: the API refuses to start with more tries or fewer minutes.
+- Parocare operators are separate accounts that work only under `/api/platform/v1`. Their code is emailed straight away rather than tracked like agency email, so use an address that receives mail.
 
 ## Run locally
 

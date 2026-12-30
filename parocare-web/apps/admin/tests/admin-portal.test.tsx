@@ -74,9 +74,16 @@ afterEach(() => {
 });
 
 describe('admin operator authentication', () => {
-  it('signs in through the platform auth client and navigates to agencies', async () => {
+  const codeStep = {
+    codeRequired: true as const,
+    challenge: 'challenge-for-this-sign-in',
+    sentTo: 'o***@example.test',
+    demoCode: null,
+  };
+
+  it('asks for the emailed code after the password and only then opens agencies', async () => {
     const user = userEvent.setup();
-    vi.spyOn(authClient, 'signIn').mockResolvedValue(null);
+    vi.spyOn(authClient, 'signIn').mockResolvedValueOnce(codeStep);
     const store = createSessionStore();
     store.getState().clearSession();
     render(<SessionProvider store={store}><LoginForm /></SessionProvider>);
@@ -89,7 +96,49 @@ describe('admin operator authentication', () => {
       email: 'operator@example.test',
       password: 'not-shown-in-url',
     }));
-    expect(router.replace).toHaveBeenCalledWith('/agencies');
+    expect(await screen.findByText('o***@example.test')).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+
+    vi.mocked(authClient.signIn).mockImplementationOnce(async () => {
+      store.getState().setSession('platform-access-token', {
+        id: 'operator-id',
+        email: 'operator@example.test',
+        name: 'Platform Operator',
+        permissions: [],
+      });
+      return null;
+    });
+    await user.type(screen.getByLabelText(/^Sign-in code/), '123456');
+    await user.click(screen.getByRole('button', { name: 'Verify and sign in' }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/agencies'));
+    expect(authClient.signIn).toHaveBeenLastCalledWith('login/code', {
+      challenge: codeStep.challenge,
+      code: '123456',
+    });
+  });
+
+  it('stays on the code step after a wrong code and can send a new one', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authClient, 'signIn')
+      .mockResolvedValueOnce(codeStep)
+      .mockRejectedValueOnce(new ApiError('UNAUTHENTICATED', 'That code isn’t right. 4 tries left.', null, 401));
+    const call = vi.spyOn(authClient, 'call').mockResolvedValue(codeStep);
+    const store = createSessionStore();
+    store.getState().clearSession();
+    render(<SessionProvider store={store}><LoginForm /></SessionProvider>);
+    await user.type(screen.getByLabelText(/^Email/), 'operator@example.test');
+    await user.type(screen.getByLabelText(/^Password/), 'secret-value');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await user.type(await screen.findByLabelText(/^Sign-in code/), '000000');
+    await user.click(screen.getByRole('button', { name: 'Verify and sign in' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('4 tries left');
+    expect(router.replace).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Send a new code' }));
+    expect(await screen.findByText('New code sent')).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('login/code/resend', { challenge: codeStep.challenge });
   });
 
   it('shows an authentication error without echoing the password', async () => {

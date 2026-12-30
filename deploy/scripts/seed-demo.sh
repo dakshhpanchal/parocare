@@ -29,5 +29,5 @@ docker compose exec -T -e OPERATOR_PASSWORD="$PASSWORD" api node dist/scripts/pr
   echo "(ops@${DOMAIN} may already exist; it keeps its password.)"
 
 echo
-echo 'Owners and admins sign in with an emailed code. The sample addresses cannot receive'
-echo 'email, so set LOGIN_CODE_DEMO=true in deploy/.env and run: docker compose up -d api'
+echo "Owners, admins and the admin portal login use a code emailed to their address at ${DOMAIN}."
+echo 'If you cannot read mail there, seed with DEMO_EMAIL_DOMAIN set to a domain where you can.'

@@ -16,7 +16,7 @@ OPERATOR_PASSWORD='demo-password-2026' npm run provision -- operator \
   --email ops@pacific.example.com --name "Support Operator"
 ```
 
-In `parocare-backend/.env` set `LOGIN_CODE_DEMO=true`, so the sign-in code shows on screen instead of needing an inbox. Never set it on a real server.
+In `parocare-backend/.env` set `LOGIN_CODE_DEMO=true`, so the sign-in code shows on screen instead of needing an inbox. Keep `NODE_ENV=development` there: in production the API refuses to start with this setting.
 
 Build once, then start three terminals. Production mode is faster and hides the Next.js developer badge.
 
@@ -42,7 +42,7 @@ All use the password `demo-password-2026`.
 | Caregiver (employee) | `cara@pacific.example.com` | Phone view, clock in and out |
 | Caregiver (contractor) | `priya@pacific.example.com` | Offers to accept or decline |
 | Caregiver (contractor) | `sam@pacific.example.com` | Has an accepted offer for Elena Rossi |
-| Parocare operator | `ops@pacific.example.com` | Admin portal, port 3002 |
+| Parocare operator | `ops@pacific.example.com` | Admin portal, port 3002; two-step sign-in |
 
 Use a normal window for the office and a private window, at phone width, for the caregiver. Tabs in one window share a sign-in.
 
@@ -86,5 +86,5 @@ When you don't know: "Good question. I'll confirm with the founder and come back
 - Say what is deliberately not in Phase 1 before they ask: SMS, payroll, payments, a report builder, GPS tracking.
 - Sample addresses all share the postal code V6H 1C1; their areas were set by hand. Use a new address for the postal-prefix step.
 - Some sample visits use their status as the service name, such as "Offer accepted". It's sample data.
-- The code in demo mode changes each sign-in. If the page sits for over 10 minutes, use "Send a new code".
+- The code in demo mode changes each sign-in. If the page sits for over 10 minutes, sign in again: "Send a new code" does not extend the time.
 - If something errors, move on and come back to it; don't debug on stage. Keep the API terminal visible to you, not the audience.
