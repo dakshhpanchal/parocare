@@ -1,3 +1,4 @@
+import { errorCode } from '../../../shared/logging/error-code.js';
 import type { Logger } from '../../../shared/logging/logger.js';
 import type { Mailer } from '../../../shared/mail/mailer.js';
 import type { Operator } from '../domain/repositories.js';
@@ -22,7 +23,7 @@ export class OperatorMail {
       this.logger.error(`operator ${about} email failed`, {
         requestId,
         operatorId: operator.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorCode(error),
       }),
     );
   }

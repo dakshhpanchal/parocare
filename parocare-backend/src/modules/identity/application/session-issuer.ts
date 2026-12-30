@@ -34,8 +34,9 @@ export class SessionIssuer {
     const { token, hash } = this.secrets.create();
     const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
+    const id = this.ids.uuid();
     await this.sessions.insert({
-      id: this.ids.uuid(),
+      id,
       subjectId,
       audience,
       familyId,
@@ -46,7 +47,11 @@ export class SessionIssuer {
       revokedAt: null,
     });
     return {
-      accessToken: await this.accessTokens.issue({ subject: subjectId, audience }),
+      accessToken: await this.accessTokens.issue({
+        subject: subjectId,
+        audience,
+        ...(audience === 'agency' ? { sessionId: id } : {}),
+      }),
       refreshToken: token,
       expiresAt,
     };

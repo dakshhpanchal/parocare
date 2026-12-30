@@ -1,3 +1,4 @@
+import type { AuthorizeSensitive } from '../../../shared/application/ports.js';
 import { authorize, type Kind, type Records } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
@@ -18,7 +19,7 @@ export class AreaService {
     private readonly areas: Kind<Area>,
     private readonly travel: Kind<AreaTravel>,
     private readonly records: Records,
-    private readonly lockAgency: (tenantId: string) => Promise<void>,
+    private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
 
   async list(actor: ActorContext): Promise<AreaList> {
@@ -33,6 +34,7 @@ export class AreaService {
     authorize(actor, P.agency.settings.update);
     const prefixes = normalizePrefixes(postalPrefixes);
     return this.records.run(async () => {
+      await this.holdAgency(actor);
       await this.assertFree(actor.tenantId, name, prefixes, null);
       return this.records.create(this.areas, actor, {
         name: name.trim(),
@@ -50,6 +52,7 @@ export class AreaService {
     authorize(actor, P.agency.settings.update);
     const prefixes = input.postalPrefixes ? normalizePrefixes(input.postalPrefixes) : null;
     return this.records.run(async () => {
+      await this.holdAgency(actor);
       const current = await this.records.require(this.areas, actor.tenantId, id);
       await this.assertFree(actor.tenantId, input.name, prefixes ?? current.postalPrefixes, id);
       return this.records.change(this.areas, actor, id, input.version, {
@@ -63,6 +66,7 @@ export class AreaService {
   remove(actor: ActorContext, id: string): Promise<void> {
     authorize(actor, P.agency.settings.update);
     return this.records.run(async () => {
+      await this.holdAgency(actor);
       await this.records.require(this.areas, actor.tenantId, id);
       for (const pair of await this.pairsOf(actor.tenantId, id)) {
         await this.records.remove(this.travel, actor, pair.id);
@@ -89,7 +93,7 @@ export class AreaService {
       throw new ValidationError('Travel time has to be between 0 and 600 minutes.');
     }
     return this.records.run(async () => {
-      await this.lockAgency(actor.tenantId);
+      await this.holdAgency(actor);
       for (const id of [input.fromAreaId, input.toAreaId]) {
         await this.records.require(this.areas, actor.tenantId, id);
       }
@@ -116,14 +120,21 @@ export class AreaService {
     ];
   }
 
-  /** Holds the agency, so two people can't take the same name or prefix at once. */
+  /**
+   * Checks authority again while holding the agency. Holding it also stops two people taking
+   * the same name, prefix or pair at once.
+   */
+  private holdAgency(actor: ActorContext): Promise<void> {
+    return this.authorizeSensitive(actor, P.agency.settings.update);
+  }
+
+  /** Call with the agency held. */
   private async assertFree(
     tenantId: string,
     name: string,
     prefixes: readonly string[],
     exceptId: string | null,
   ) {
-    await this.lockAgency(tenantId);
     const wanted = name.trim().toLowerCase();
     if (!wanted) {
       throw new ValidationError('Give the area a name.');

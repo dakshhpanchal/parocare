@@ -1,11 +1,12 @@
 import type {
   AffectedVisit,
+  AuthorizeSensitive,
   CaregiverLookup,
   ClientLookup,
   FutureVisits,
 } from '../../../shared/application/ports.js';
 import { authorize, type Kind, type Records } from '../../../shared/application/records.js';
-import { Permission as P } from '../../../shared/auth/permissions.js';
+import { hasPermission, Permission as P } from '../../../shared/auth/permissions.js';
 import { addDays, daysBetween, weekStart } from '../../../shared/eligibility/dates.js';
 import type { Eligibility } from '../../../shared/eligibility/policy.js';
 import { missingPairs, type MissingPair } from '../../../shared/eligibility/travel.js';
@@ -109,7 +110,17 @@ export class SchedulingService implements FutureVisits {
     private readonly clients: ClientLookup,
     private readonly caregivers: CaregiverLookup,
     private readonly clock: AgencyClock,
+    private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
+
+  // VisitEditor still decides whether an override is necessary. Only serialize
+  // requests that could actually use an administrative override.
+  private async checkOverride(actor: ActorContext) {
+    const permission = P.scheduling.assignments.override;
+    if (hasPermission(actor.permissions, permission)) {
+      await this.authorizeSensitive(actor, permission);
+    }
+  }
 
   async week(actor: ActorContext, date: string | null) {
     authorize(actor, P.scheduling.visits.read);
@@ -192,6 +203,7 @@ export class SchedulingService implements FutureVisits {
     }
     assertTimes(terms);
     return this.records.run(async () => {
+      if (caregiverId && overrideReason) await this.checkOverride(actor);
       await this.assertBookable(actor.tenantId, input);
       const { date: today } = await this.clock.now(actor.tenantId);
       if (input.date < today) {
@@ -271,6 +283,10 @@ export class SchedulingService implements FutureVisits {
     return this.records.run(async () => {
       // Read first to learn the series, which is always locked before its visits.
       const seen = await this.records.require(this.editor.kind, actor.tenantId, id);
+      // An edit can reuse the previous reason on this visit or any series member.
+      if (caregiverId && (overrideReason || seen.overrideReason || scope !== 'this')) {
+        await this.checkOverride(actor);
+      }
       const series = scope === 'this' ? null : await this.lockSeries(actor, seen);
       const visit = await this.editor.lock(actor.tenantId, id);
       const { date: today } = await this.clock.now(actor.tenantId);
@@ -395,6 +411,7 @@ export class SchedulingService implements FutureVisits {
     overrideReason: string | null = null,
   ): Promise<Visit> {
     return this.records.run(async () => {
+      if (overrideReason) await this.checkOverride(actor);
       const visit = await this.editor.lock(actor.tenantId, visitId);
       const { date: today } = await this.clock.now(actor.tenantId);
       this.editor.assertEditable(visit, today);

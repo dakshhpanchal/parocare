@@ -138,6 +138,9 @@ docker compose start api
 for _ in $(seq 1 60); do
   if [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q api)")" = healthy ]; then
     echo "Live database restored. The previous data is kept in the database $old."
+    # An old dump can hold queued mail and links that were cancelled after it was made.
+    api_run node dist/scripts/upgrade-check.js ||
+      echo 'Background work, including email, waits until this is reviewed. See deploy/UPGRADE_STEP_2.md.' >&2
     echo 'Once you are sure you do not need it, remove it from deploy/ with:'
     echo "  docker compose exec postgres psql -U paro_care -d postgres -c 'DROP DATABASE $old'"
     exit 0

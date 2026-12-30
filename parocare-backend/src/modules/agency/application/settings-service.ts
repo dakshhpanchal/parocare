@@ -1,3 +1,4 @@
+import type { AuthorizeSensitive } from '../../../shared/application/ports.js';
 import type { AuditLog } from '../../../shared/audit/audit-log.js';
 import { hasPermission, Permission } from '../../../shared/auth/permissions.js';
 import type { Clock } from '../../../shared/clock/clock.js';
@@ -21,6 +22,7 @@ export class SettingsService {
     private readonly clock: Clock,
     private readonly unitOfWork: UnitOfWork,
     private readonly audit: AuditLog,
+    private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
 
   async get(actor: ActorContext): Promise<Settings> {
@@ -36,6 +38,7 @@ export class SettingsService {
     const { version, ...values } = input;
     const next = validateSettings(values);
     return this.unitOfWork.run(async () => {
+      await this.authorizeSensitive(actor, Permission.agency.settings.update);
       const current = await this.require(actor.tenantId);
       const now = this.clock.now();
       if (!(await this.settings.update(actor.tenantId, next, version, actor.actorId, now))) {

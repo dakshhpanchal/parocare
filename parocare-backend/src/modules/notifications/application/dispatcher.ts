@@ -45,9 +45,17 @@ export class Dispatcher implements Notifier, EmailDispatch {
     });
   }
 
+  lockEmail(request: EmailRequest): Promise<void> {
+    return this.deliveries.lockPending(request);
+  }
+
+  cancelEmail(request: EmailRequest): Promise<void> {
+    return this.deliveries.cancelPending(request, this.clock.now());
+  }
+
   requestEmail(request: EmailRequest): Promise<void> {
     return this.unitOfWork.run(async () => {
-      await this.deliveries.cancelPending(request.userId, request.kind, this.clock.now());
+      await this.cancelEmail(request);
       await this.queue(request, null);
     });
   }

@@ -1,4 +1,17 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  sql,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 
 import { activeInTenant } from '../../../database/columns.js';
 import { isUniqueViolation } from '../../../database/postgres-errors.js';
@@ -9,8 +22,6 @@ import { Account } from '../domain/account.js';
 import type { AccountListQuery, AccountRepository } from '../domain/repositories.js';
 import type { RoleKey } from '../domain/roles.js';
 import { userPermissionsTable, userRolesTable, usersTable as users } from './tables.js';
-
-type Row = typeof users.$inferSelect;
 
 const sortColumns = {
   created_at: users.createdAt,
@@ -76,11 +87,18 @@ export class DrizzleAccountRepository implements AccountRepository {
       await this.database
         .current()
         .delete(userRolesTable)
-        .where(eq(userRolesTable.userId, state.id));
+        .where(
+          and(eq(userRolesTable.tenantId, state.tenantId), eq(userRolesTable.userId, state.id)),
+        );
       await this.database
         .current()
         .delete(userPermissionsTable)
-        .where(eq(userPermissionsTable.userId, state.id));
+        .where(
+          and(
+            eq(userPermissionsTable.tenantId, state.tenantId),
+            eq(userPermissionsTable.userId, state.id),
+          ),
+        );
       await this.writeGrants(state.tenantId, state.id, state.roles, state.extraPermissions);
       return true;
     });
@@ -116,11 +134,7 @@ export class DrizzleAccountRepository implements AccountRepository {
       query.status ? eq(users.status, query.status) : undefined,
     );
     const column = sortColumns[query.sort];
-    const rows = await this.database
-      .current()
-      .select()
-      .from(users)
-      .where(where)
+    const rows = await this.withGrants(where)
       .orderBy(query.direction === 'asc' ? asc(column) : desc(column), asc(users.id))
       .limit(query.pageSize)
       .offset(pageOffset(query.page, query.pageSize));
@@ -129,7 +143,7 @@ export class DrizzleAccountRepository implements AccountRepository {
       .select({ total: count() })
       .from(users)
       .where(where);
-    return { items: await this.withGrants(rows), totalItems: Number(totals[0]?.total ?? 0) };
+    return { items: rows.map(Account.restore), totalItems: Number(totals[0]?.total ?? 0) };
   }
 
   async findMany(tenantId: string, ids: readonly string[]): Promise<Account[]> {
@@ -144,8 +158,7 @@ export class DrizzleAccountRepository implements AccountRepository {
   }
 
   private async many(where: SQL): Promise<Account[]> {
-    const rows = await this.database.current().select().from(users).where(where);
-    return this.withGrants(rows);
+    return (await this.withGrants(where)).map(Account.restore);
   }
 
   async countActiveOwners(tenantId: string): Promise<number> {
@@ -159,6 +172,7 @@ export class DrizzleAccountRepository implements AccountRepository {
           users,
           tenantId,
           eq(users.status, 'active'),
+          eq(userRolesTable.tenantId, tenantId),
           eq(userRolesTable.role, 'owner'),
         ),
       );
@@ -166,36 +180,40 @@ export class DrizzleAccountRepository implements AccountRepository {
   }
 
   private async one(where: SQL): Promise<Account | null> {
-    const rows = await this.database.current().select().from(users).where(where).limit(1);
-    return (await this.withGrants(rows))[0] ?? null;
+    const [row] = await this.withGrants(where).limit(1);
+    return row ? Account.restore(row) : null;
   }
 
-  private async withGrants(rows: Row[]): Promise<Account[]> {
-    if (rows.length === 0) {
-      return [];
-    }
-    const ids = rows.map((row) => row.id);
-    const roles = await this.database
+  /** One statement keeps the account version, roles and individual grants on
+   * the same snapshot even when another transaction commits a grant change. */
+  private withGrants(where: SQL) {
+    const role = userRolesTable.role;
+    const permission = userPermissionsTable.permission;
+    return this.database
       .current()
-      .select()
-      .from(userRolesTable)
-      .where(inArray(userRolesTable.userId, ids))
-      .orderBy(asc(userRolesTable.role));
-    const permissions = await this.database
-      .current()
-      .select()
-      .from(userPermissionsTable)
-      .where(inArray(userPermissionsTable.userId, ids))
-      .orderBy(asc(userPermissionsTable.permission));
-    return rows.map((row) =>
-      Account.restore({
-        ...row,
-        roles: roles.filter((item) => item.userId === row.id).map((item) => item.role as RoleKey),
-        extraPermissions: permissions
-          .filter((item) => item.userId === row.id)
-          .map((item) => item.permission),
-      }),
-    );
+      .select({
+        ...getTableColumns(users),
+        roles: sql<
+          RoleKey[]
+        >`coalesce(json_agg(distinct ${role} order by ${role}) filter (where ${role} is not null), '[]'::json)`,
+        extraPermissions: sql<
+          string[]
+        >`coalesce(json_agg(distinct ${permission} order by ${permission}) filter (where ${permission} is not null), '[]'::json)`,
+      })
+      .from(users)
+      .leftJoin(
+        userRolesTable,
+        and(eq(userRolesTable.tenantId, users.tenantId), eq(userRolesTable.userId, users.id)),
+      )
+      .leftJoin(
+        userPermissionsTable,
+        and(
+          eq(userPermissionsTable.tenantId, users.tenantId),
+          eq(userPermissionsTable.userId, users.id),
+        ),
+      )
+      .where(where)
+      .groupBy(users.id);
   }
 
   private async writeGrants(

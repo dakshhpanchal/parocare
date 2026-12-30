@@ -1,6 +1,9 @@
+import { AsyncResource } from 'node:async_hooks';
+
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { createHarness, engines, PASSWORD, type Harness, type SignedIn } from './harness.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 type Json = Record<string, unknown> & { id: string; version: number };
@@ -9,6 +12,9 @@ const DAY = 24 * 60 * 60_000;
 // The harness clock starts on Saturday 2026-01-31, 06:30 in Vancouver.
 const MONDAY = '2026-02-02';
 const TUESDAY = '2026-02-03';
+
+/** Starts work outside the open transaction, as another request would. */
+const outside = new AsyncResource('request');
 
 describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
   let h: Harness;
@@ -87,7 +93,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
 
   /** Invites the caregiver from their profile, activates, and signs in. */
   const login = async (w: World, person: Json): Promise<SignedIn> => {
-    await ok(w.owner, 'POST', `/caregivers/${person.id}/invitation`);
+    await ok(w.owner, 'POST', `/caregivers/${person.id}/invitation`, { version: person.version });
     await h.worker.drain();
     const response = await h.post('/api/v1/auth/invitations/accept', {
       token: h.mailer.tokenFor(String(person.email)),
@@ -1434,6 +1440,237 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       ]);
     });
 
+    it('rejects a stale invitation recipient before creating an account or queueing email', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rey', null);
+      const path = `/caregivers/${person.id}`;
+      const editor = await h.join(w.owner, `editor@${w.label}.test`, ['scheduler']);
+      const updated = await ok(editor, 'PATCH', path, {
+        name: person.name,
+        email: `changed@${w.label}.test`,
+        phone: null,
+        status: 'active',
+        skills: [],
+        preferredWeeklyMinutes: null,
+        version: person.version,
+      });
+      const before = [await h.count('users'), await h.count('email_deliveries')];
+      expect(await code(w.owner, 'POST', path + '/invitation', {})).toBe('VALIDATION_ERROR');
+      const stale = await call(w.owner, 'POST', path + '/invitation', { version: person.version });
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json().error.code).toBe('CONFLICT');
+      expect([await h.count('users'), await h.count('email_deliveries')]).toEqual(before);
+      expect((await ok(w.owner, 'GET', path)).userId).toBeNull();
+      const invited = await ok(w.owner, 'POST', path + '/invitation', { version: updated.version });
+      const target = await ok(w.owner, 'GET', `/identity/accounts/${invited.userId}`);
+      expect(target).toMatchObject({
+        email: updated.email,
+        status: 'invited',
+        canLinkCaregiver: true,
+      });
+      const [event] = await h.context.current().query.auditLog.findMany({
+        where: (row, { and, eq }) =>
+          and(eq(row.entityId, person.id), eq(row.action, 'caregivers.profile.accountLinked')),
+      });
+      expect(event?.details).toEqual({
+        changed: ['userId'],
+        previousUserId: null,
+        userId: target.id,
+      });
+    });
+
+    /** Holds `change` uncommitted until `request` is waiting on one of its locks. */
+    const racing = async <T>(change: () => Promise<unknown>, request: () => Promise<T>) => {
+      let pending!: Promise<T>;
+      await h.context.run(async () => {
+        await change();
+        pending = outside.runInAsyncScope(request);
+        await expect
+          .poll(
+            () =>
+              h.count(
+                'pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))',
+              ),
+            { timeout: 5_000 },
+          )
+          .toBeGreaterThan(0);
+      });
+      return pending;
+    };
+
+    it.runIf(concurrent)(
+      'refuses an invitation whose recipient changes while it waits for the profile',
+      async () => {
+        const w = await setup();
+        const person = await carer(w, 'Rue', null);
+        const path = `/caregivers/${person.id}`;
+        const before = [await h.count('users'), await h.count('email_deliveries')];
+        const response = await racing(
+          () =>
+            h.context
+              .current()
+              .execute(
+                sql`update caregivers set email = 'swapped@race.test', version = version + 1 where id = ${person.id}`,
+              ),
+          () => call(w.owner, 'POST', `${path}/invitation`, { version: person.version }),
+        );
+        expect(response.statusCode).toBe(409);
+        expect(response.json().error.code).toBe('CONFLICT');
+        expect([await h.count('users'), await h.count('email_deliveries')]).toEqual(before);
+        expect(await ok(w.owner, 'GET', path)).toMatchObject({
+          email: 'swapped@race.test',
+          userId: null,
+        });
+      },
+    );
+
+    it.runIf(concurrent)(
+      'rechecks link eligibility after waiting for the account to be deactivated',
+      async () => {
+        const w = await setup();
+        const person = await carer(w, 'Rowe', null);
+        const account = await h.join(w.owner, `late@${w.label}.test`, ['caregiver']);
+        const link = () =>
+          call(w.owner, 'PUT', `/caregivers/${person.id}/account`, {
+            userId: account.id,
+            version: person.version,
+          });
+        const response = await racing(async () => {
+          const { version } = await ok(w.owner, 'GET', `/identity/accounts/${account.id}`);
+          const actor = {
+            ...(await h.identity.auth.authenticate(w.owner.token)),
+            requestId: 'deactivate',
+          };
+          await h.identity.accounts.deactivate(actor, account.id, { version });
+        }, link);
+        expect(response.statusCode).toBe(422);
+        expect(response.json().error.message).toContain('active or invited account');
+        expect((await ok(w.owner, 'GET', `/caregivers/${person.id}`)).userId).toBeNull();
+      },
+    );
+
+    it('links an account that is still invited, before its owner signs in', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rain', null);
+      const invited = (await h.invite(w.owner, `pending@${w.label}.test`, ['caregiver'])).json()
+        .data;
+      expect(invited).toMatchObject({ status: 'invited', canLinkCaregiver: true });
+      expect(
+        await ok(w.owner, 'PUT', `/caregivers/${person.id}/account`, {
+          userId: invited.id,
+          version: person.version,
+        }),
+      ).toMatchObject({ userId: invited.id });
+    });
+
+    it('rejects ineligible links and audits link, replacement and removal by identifier', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rory', null);
+      const path = `/caregivers/${person.id}/account`;
+      const scheduler = await h.join(w.owner, `scheduler@${w.label}.test`, ['scheduler']);
+      const disabled = await h.join(w.owner, `inactive@${w.label}.test`, ['caregiver']);
+      const disabledPath = `/identity/accounts/${disabled.id}`;
+      await ok(w.owner, 'POST', disabledPath + '/deactivate', {
+        version: (await ok(w.owner, 'GET', disabledPath)).version,
+      });
+      for (const user of [scheduler, disabled]) {
+        expect((await ok(w.owner, 'GET', `/identity/accounts/${user.id}`)).canLinkCaregiver).toBe(
+          false,
+        );
+        expect(await code(w.owner, 'PUT', path, { userId: user.id, version: person.version })).toBe(
+          'VALIDATION_ERROR',
+        );
+      }
+      const multi = await h.join(w.owner, `multi@${w.label}.test`, ['scheduler', 'caregiver']);
+      const linked = await ok(w.owner, 'PUT', path, { userId: multi.id, version: person.version });
+      const schedulerPath = `/identity/accounts/${scheduler.id}`;
+      const withExtra = await ok(w.owner, 'PUT', schedulerPath + '/grants', {
+        version: (await ok(w.owner, 'GET', schedulerPath)).version,
+        roles: ['scheduler'],
+        extraPermissions: ['selfService.schedule.read'],
+      });
+      expect(withExtra.canLinkCaregiver).toBe(true);
+      const replaced = await ok(w.owner, 'PUT', path, {
+        userId: scheduler.id,
+        version: linked.version,
+      });
+      expect(await code(multi, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+      expect(await code(scheduler, 'GET', '/me/schedule')).toBe('OK');
+      await ok(w.owner, 'PUT', path, { userId: null, version: replaced.version });
+      expect(await code(scheduler, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+      const entries = await h.context.current().query.auditLog.findMany({
+        where: (row, { eq }) => eq(row.entityId, person.id),
+      });
+      const events = entries.filter((entry) =>
+        entry.action.startsWith('caregivers.profile.account'),
+      );
+      expect(events).toHaveLength(3);
+      for (const [action, previousUserId, userId] of [
+        ['accountLinked', null, multi.id],
+        ['accountReplaced', multi.id, scheduler.id],
+        ['accountUnlinked', scheduler.id, null],
+      ] as const) {
+        const event = events.find((entry) => entry.action === `caregivers.profile.${action}`);
+        expect(event).toMatchObject({ actorId: w.owner.id, tenantId: w.owner.tenantId });
+        expect(event?.details).toEqual({ changed: ['userId'], previousUserId, userId });
+      }
+    });
+
+    it('keeps the profile invitation linked through activation and a fresh password login', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Meera', null);
+      const path = `/caregivers/${person.id}`;
+      const invited = await ok(w.owner, 'POST', path + '/invitation', { version: person.version });
+      expect(invited).toMatchObject({ id: person.id, userId: expect.any(String) });
+      expect(await ok(w.owner, 'GET', `/identity/accounts/${invited.userId}`)).toMatchObject({
+        status: 'invited',
+        roles: ['caregiver'],
+      });
+      await h.worker.drain();
+      const email = String(person.email);
+      const activated = h.signedIn(
+        await h.post('/api/v1/auth/invitations/accept', {
+          token: h.mailer.tokenFor(email),
+          name: 'Meera Patel',
+          password: PASSWORD,
+        }),
+      );
+      expect(activated.id).toBe(invited.userId);
+      expect(await ok(activated, 'GET', '/me/schedule')).toMatchObject({
+        name: 'Meera',
+        visits: [],
+      });
+      const signedIn = await h.login(email);
+      expect(await ok(w.owner, 'GET', path)).toMatchObject({ userId: signedIn.id });
+      expect(await ok(signedIn, 'GET', '/me/schedule')).toMatchObject({
+        name: 'Meera',
+        visits: [],
+      });
+    });
+
+    it('requires an explicit same-agency link for an existing staff sign-in, even with matching email', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rae', null);
+      const account = await h.join(w.owner, String(person.email), ['caregiver']);
+      const missing = await call(account, 'GET', '/me/schedule');
+      expect(missing.statusCode).toBe(409);
+      expect(missing.json().error).toMatchObject({
+        code: 'NO_CAREGIVER_RECORD',
+        message: expect.stringContaining('link your sign-in account'),
+      });
+      const path = `/caregivers/${person.id}`;
+      const other = await setup();
+      const foreign = await h.join(other.owner, `rae@foreign-${other.label}.test`, ['caregiver']);
+      const link = (userId: string) => ({ userId, version: person.version });
+      expect(await code(w.owner, 'PUT', path + '/account', link(foreign.id))).toBe(
+        'VALIDATION_ERROR',
+      );
+      expect((await ok(w.owner, 'GET', path)).userId).toBeNull();
+      await ok(w.owner, 'PUT', path + '/account', link(account.id));
+      expect(await ok(account, 'GET', '/me/schedule')).toMatchObject({ name: 'Rae', visits: [] });
+      expect(await code(foreign, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+    });
+
     it('stops an unlinked, inactive or signed-out caregiver', async () => {
       const w = await setup();
       const asha = await carer(w, 'Asha');
@@ -1451,6 +1688,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         version: now.version,
       });
       expect(await code(a, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+      expect((await call(a, 'GET', '/me/schedule')).json().error.message).toContain(
+        'profile is not active',
+      );
       now = await ok(w.owner, 'GET', `/caregivers/${asha.id}`);
       const link = (actor: SignedIn, userId: string | null) =>
         code(actor, 'PUT', `/caregivers/${asha.id}/account`, { userId, version: now.version });
@@ -1459,6 +1699,29 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const other = await setup();
       expect(await link(w.owner, other.owner.id)).toBe('VALIDATION_ERROR');
       expect(await link(w.owner, null)).toBe('OK');
+    });
+
+    it('does not let a delegated account editor link or invite from a caregiver profile', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Casey');
+      const staff = await h.join(w.owner, `editor@${w.label}.test`, ['scheduler']);
+      const account = `/identity/accounts/${staff.id}`;
+      await ok(w.owner, 'PUT', account + '/grants', {
+        roles: ['scheduler'],
+        extraPermissions: ['identity.accounts.update', 'identity.accounts.invite'],
+        version: (await ok(w.owner, 'GET', account)).version,
+      });
+      const path = `/caregivers/${person.id}`;
+      expect(
+        await code(staff, 'PUT', path + '/account', { userId: staff.id, version: person.version }),
+      ).toBe('FORBIDDEN');
+      expect(await code(staff, 'POST', path + '/invitation', { version: person.version })).toBe(
+        'FORBIDDEN',
+      );
+      const admin = await h.join(w.owner, `admin@${w.label}.test`, ['admin']);
+      expect(await code(admin, 'POST', path + '/invitation', { version: person.version })).toBe(
+        'OK',
+      );
     });
 
     it('links one account to one caregiver', async () => {
@@ -1471,9 +1734,12 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           version: noah.version,
         }),
       ).toBe('DUPLICATE');
-      expect(await code(w.owner, 'POST', `/caregivers/${asha.id}/invitation`)).toBe(
-        'VALIDATION_ERROR',
-      );
+      const linked = await ok(w.owner, 'GET', `/caregivers/${asha.id}`);
+      expect(
+        await code(w.owner, 'POST', `/caregivers/${asha.id}/invitation`, {
+          version: linked.version,
+        }),
+      ).toBe('VALIDATION_ERROR');
     });
 
     it.runIf(concurrent)('records one clock-in when pressed many times together', async () => {
@@ -1586,7 +1852,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           },
         ],
         ['PUT', `/caregivers/${asha.id}/account`, { userId: null, version: 1 }],
-        ['POST', `/caregivers/${asha.id}/invitation`],
+        ['POST', `/caregivers/${asha.id}/invitation`, { version: asha.version }],
       ];
       for (const [method, url, body] of office) {
         expect((await call(a, method, url, body)).statusCode, `${method} ${url}`).toBe(403);

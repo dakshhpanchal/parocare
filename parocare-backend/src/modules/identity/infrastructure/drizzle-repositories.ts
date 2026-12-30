@@ -26,6 +26,7 @@ import {
   operatorLoginCodesTable as operatorCodes,
   operatorsTable as operators,
   sessionsTable as sessions,
+  usersTable as users,
 } from './tables.js';
 
 export class DrizzleAgencyRepository implements AgencyRepository {
@@ -54,12 +55,37 @@ export class DrizzleAgencyRepository implements AgencyRepository {
       .select({ id: agencies.id })
       .from(agencies)
       .where(eq(agencies.id, id))
-      .for('update');
+      // Serialize staff changes but allow the FK key-share locks taken by
+      // sign-in and activation while they hold the account or token row.
+      .for('no key update');
   }
 }
 
 export class DrizzleOneTimeTokenRepository implements OneTimeTokenRepository {
   constructor(private readonly database: DatabaseContext) {}
+
+  async resetTarget(tokenHash: string): Promise<{ tenantId: string; userId: string } | null> {
+    const [target] = await this.database
+      .current()
+      .select({ tenantId: tokens.tenantId, userId: tokens.userId })
+      .from(tokens)
+      .where(
+        and(
+          eq(tokens.tokenHash, tokenHash),
+          eq(tokens.purpose, 'password_reset'),
+          isNull(tokens.usedAt),
+        ),
+      );
+    return target ?? null;
+  }
+
+  async cancelAll(userId: string, at: Date): Promise<void> {
+    await this.database
+      .current()
+      .update(tokens)
+      .set({ usedAt: at })
+      .where(and(eq(tokens.userId, userId), isNull(tokens.usedAt)));
+  }
 
   async issue(token: OneTimeToken & { tokenHash: string; createdAt: Date }): Promise<void> {
     await this.database
@@ -73,6 +99,13 @@ export class DrizzleOneTimeTokenRepository implements OneTimeTokenRepository {
         ),
       );
     await this.database.current().insert(tokens).values(token);
+  }
+
+  async discard(id: string): Promise<void> {
+    await this.database
+      .current()
+      .delete(tokens)
+      .where(and(eq(tokens.id, id), isNull(tokens.usedAt)));
   }
 
   async findForUpdate(tokenHash: string): Promise<OneTimeToken | null> {
@@ -97,7 +130,32 @@ export class DrizzleSessionRepository implements SessionRepository {
     await this.database.current().insert(sessions).values(session);
   }
 
+  async isUnrevoked(id: string, subjectId: string): Promise<boolean> {
+    const rows = await this.database
+      .current()
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.id, id),
+          eq(sessions.subjectId, subjectId),
+          eq(sessions.audience, 'agency'),
+          isNull(sessions.revokedAt),
+        ),
+      );
+    return rows.length === 1;
+  }
+
   async findForUpdate(tokenHash: string): Promise<Session | null> {
+    // Serialize rotation with password changes and deactivation. Lock the user
+    // before its session, so a concurrent revocation also sees any new child.
+    await this.database
+      .current()
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(sessions, eq(sessions.subjectId, users.id))
+      .where(and(eq(sessions.tokenHash, tokenHash), eq(sessions.audience, 'agency')))
+      .for('share', { of: users });
     const rows = await this.database
       .current()
       .select()

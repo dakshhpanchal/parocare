@@ -1,5 +1,9 @@
 import type { DatabaseContext } from '../database/transaction.js';
-import type { FutureVisits, TravelLookup } from '../shared/application/ports.js';
+import type {
+  AuthorizeSensitive,
+  FutureVisits,
+  TravelLookup,
+} from '../shared/application/ports.js';
 import { travelFrom } from '../shared/eligibility/travel.js';
 import { createAreasModule } from './areas/areas.module.js';
 import { Records } from '../shared/application/records.js';
@@ -36,8 +40,10 @@ export function createOperations(deps: {
 }) {
   const { database, outbox, notifier, agency } = deps;
   const records = new Records(deps.clock, deps.ids, deps.audit, database);
-  const areas = createAreasModule({ database, records, lockAgency: lockAgency(database) });
   const staff = () => deps.identity().directory;
+  const authorizeSensitive: AuthorizeSensitive = (actor, permission) =>
+    deps.identity().accounts.authorizeSensitive(actor, permission);
+  const areas = createAreasModule({ database, records, authorizeSensitive });
   const visits: FutureVisits = {
     forClient: (...args) => scheduling.scheduling.forClient(...args),
     forCaregiver: (...args) => scheduling.scheduling.forCaregiver(...args),
@@ -47,7 +53,8 @@ export function createOperations(deps: {
     records,
     visits,
     today: agency.today,
-    staff,
+    authorizeLink: (actor, userId) =>
+      deps.identity().accounts.authorizeCaregiverLink(actor, userId),
     notifier,
     areas: areas.lookup.existing,
     invite: async (actor, person) => {
@@ -82,6 +89,7 @@ export function createOperations(deps: {
   const scheduling: SchedulingModule = createSchedulingModule({
     database,
     records,
+    authorizeSensitive,
     ...lookups,
     notifier,
     outbox,
@@ -109,6 +117,7 @@ export function createOperations(deps: {
   const timesheets = createTimesheetsModule({
     database,
     records,
+    authorizeSensitive,
     reviews: verification.reviews,
     rates: caregivers.payRates,
     settings: agency.periodSettings,
@@ -123,6 +132,7 @@ export function createOperations(deps: {
     lockAgency: lockAgency(database),
     clock: agency.clock,
     travel,
+    authorizeSensitive,
   });
   const incidents = createIncidentsModule({
     database,

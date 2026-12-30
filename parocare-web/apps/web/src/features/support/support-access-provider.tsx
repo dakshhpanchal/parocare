@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiError, isTransientRequestFailure } from '@parocare/api';
-import { createAuthClient } from '@parocare/auth';
+import { createAuthClient, createSessionStore } from '@parocare/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
@@ -39,12 +39,20 @@ const TOKEN_DENIED = 'parocare:support:refresh-denied';
 const HEARTBEAT_MS = 10_000;
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 const SUPPORT_REQUEST_TIMEOUT_MS = 5_000;
-const platformAuth = createAuthClient({
-  baseUrl: API_BASE_URL,
-  basePath: '/api/platform/v1/auth',
-  store: sessionStore,
-  refreshTimeoutMs: SUPPORT_REQUEST_TIMEOUT_MS,
-});
+// Never install the raw operator session in the agency app. Verify it against
+// the support grant first, then project the operator onto that grant's tenant.
+async function refreshOperator() {
+  const store = createSessionStore();
+  const auth = createAuthClient({
+    baseUrl: API_BASE_URL,
+    basePath: '/api/platform/v1/auth',
+    store,
+    refreshTimeoutMs: SUPPORT_REQUEST_TIMEOUT_MS,
+  });
+  const result = await auth.restoreResult();
+  const { token, user } = store.getState();
+  return { result, token, user };
+}
 
 type Profile = { id: string; email: string; name: string };
 type AccessGrant = {
@@ -100,11 +108,13 @@ async function restorePersistedSupport(
     finishSupport(queryClient, 'expired');
     return;
   }
-  if ((await platformAuth.restoreResult()) !== 'restored') {
+  const starting = getSupportAccessState();
+  const { result, token, user } = await refreshOperator();
+  if (getSupportAccessState() !== starting) return;
+  if (result !== 'restored') {
     pauseSupport(queryClient);
     return;
   }
-  const { token, user } = sessionStore.getState();
   if (!token || !user || user.id !== stored.operatorId) {
     finishSupport(queryClient, 'ended');
     return;
@@ -118,6 +128,7 @@ async function restorePersistedSupport(
       signal: AbortSignal.timeout(SUPPORT_REQUEST_TIMEOUT_MS),
     }),
   );
+  if (getSupportAccessState() !== starting) return;
   if (validation.kind === 'transient') {
     pauseSupport(queryClient);
     return;
@@ -167,6 +178,7 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
     };
     persistSupportAccess(pendingAccess);
     beginSupportReconnect(grant.session.id);
+    const starting = getSupportAccessState();
     sessionStore.getState().setSession(
       grant.accessToken,
       profileForSupport(grant.operator, grant.session.tenantId, 'Agency'),
@@ -178,6 +190,7 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
         signal: AbortSignal.timeout(SUPPORT_REQUEST_TIMEOUT_MS),
       }),
     );
+    if (getSupportAccessState() !== starting) return;
     if (validation.kind === 'transient') {
       pauseSupport(queryClient);
       return;
@@ -200,11 +213,18 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
     const current = getSupportAccessState();
     const opener = window.opener;
     if (current.status !== 'active') return Promise.resolve(false);
+    const stillActive = () => {
+      const latest = getSupportAccessState();
+      return latest.status === 'active' &&
+        latest.access.sessionId === current.access.sessionId &&
+        latest.access.tenantId === current.access.tenantId &&
+        latest.access.operatorId === current.access.operatorId &&
+        Date.parse(latest.access.expiresAt) > Date.now();
+    };
     if (!opener) {
-      return platformAuth.restoreResult().then((restored) => {
-        const operator = sessionStore.getState().user;
-        const token = sessionStore.getState().token;
-        if (restored !== 'restored') {
+      return refreshOperator().then(({ result, token, user: operator }) => {
+        if (!stillActive()) return false;
+        if (result !== 'restored') {
           pauseSupport(queryClient);
           return false;
         }
@@ -223,13 +243,17 @@ export function SupportAccessProvider({ children }: { children: ReactNode }) {
     return new Promise<boolean>((resolve) => {
       const timeout = window.setTimeout(() => {
         pendingTokenRefreshes.delete(requestId);
-        if (getSupportAccessState().status === 'active') pauseSupport(queryClient);
+        if (stillActive()) pauseSupport(queryClient);
         resolve(false);
       }, HANDSHAKE_TIMEOUT_MS);
       pendingTokenRefreshes.set(requestId, ([token, operator]) => {
         window.clearTimeout(timeout);
+        if (!stillActive()) {
+          resolve(false);
+          return;
+        }
         if (!token || !operator || operator.id !== current.access.operatorId) {
-          if (getSupportAccessState().status === 'active') pauseSupport(queryClient);
+          pauseSupport(queryClient);
           resolve(false);
           return;
         }

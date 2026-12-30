@@ -117,12 +117,11 @@ export function Shell({ children }: { children: ReactNode }) {
       />
     ) : null}
     <AppShell
+      key={JSON.stringify([user.tenantId,user.id,user.roles,permissions])}
       product="Parocare"
-      items={agencyNav
-        .filter((item) => permissions.includes(item.permission))
-        .map((item) =>
-          item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
-        )}
+      items={agencyNav(permissions).map((item) =>
+        item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
+      )}
       currentPath={path}
       link={Link}
       headerEnd={

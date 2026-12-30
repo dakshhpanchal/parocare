@@ -123,6 +123,8 @@ export function createIdentityModule(deps: {
       accounts,
       agencies,
       sessions,
+      tokens,
+      loginCodes,
       clock,
       ids,
       database,

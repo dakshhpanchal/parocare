@@ -22,8 +22,7 @@ type CreateAgencyInput = {
 };
 
 type ProvisioningAttribution =
-  | { kind: 'cli' }
-  | { kind: 'platform'; operatorId: string; requestId: string };
+  { kind: 'cli' } | { kind: 'platform'; operatorId: string; requestId: string };
 
 /**
  * Creates the first accounts from the command line. The admin portal will create agencies;
@@ -100,6 +99,11 @@ export class ProvisioningService {
         owner.activate(input.ownerName, await this.passwords.hash(input.password), now);
       }
       await this.accounts.insert(owner);
+      const initialAccess = {
+        ownerId,
+        addedRoles: owner.snapshot().roles,
+        addedExtras: owner.snapshot().extraPermissions,
+      };
       if (attribution.kind === 'cli') {
         await this.audit.record({
           tenantId: agencyId,
@@ -108,6 +112,7 @@ export class ProvisioningService {
           entityType: 'account',
           entityId: ownerId,
           requestId: 'cli',
+          details: initialAccess,
           occurredAt: now,
         });
       } else {
@@ -119,7 +124,7 @@ export class ProvisioningService {
           entityId: agencyId,
           requestId: attribution.requestId,
           occurredAt: now,
-          details: { ownerInvitationStatus: 'queued' },
+          details: { ...initialAccess, ownerInvitationStatus: 'queued' },
         });
         await this.mail.requestEmail({
           tenantId: agencyId,

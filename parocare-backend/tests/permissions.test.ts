@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
 
-import { ROLES } from '../src/modules/identity/domain/roles.js';
+import { effectivePermissions, ROLES } from '../src/modules/identity/domain/roles.js';
 import { AGENCY_PERMISSIONS, PLATFORM_PERMISSIONS } from '../src/shared/auth/permissions.js';
 
 describe('permissions', () => {
@@ -21,6 +21,22 @@ describe('permissions', () => {
   it('gives each role only agency permissions', () => {
     for (const role of Object.values(ROLES)) {
       expect(role.permissions.filter((item) => !AGENCY_PERMISSIONS.includes(item))).toEqual([]);
+    }
+  });
+
+  it('keeps protected actions role-only even for stored legacy extras', () => {
+    const restricted = [
+      'scheduling.assignments.override',
+      'caregivers.profiles.linkAccount',
+      'timesheets.periods.approve',
+    ];
+    const extras = [...restricted, 'identity.accounts.read'];
+    const ordinary = effectivePermissions(['scheduler', 'caregiver'], extras);
+    expect(ordinary).toContain('identity.accounts.read');
+    expect(ordinary).toContain('selfService.schedule.read');
+    for (const p of restricted) {
+      expect(ordinary).not.toContain(p);
+      expect(effectivePermissions(['admin', 'caregiver'], [])).toContain(p);
     }
   });
 

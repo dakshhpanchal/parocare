@@ -42,12 +42,16 @@ export class OneTimeLinks {
   ) {}
 
   /** Returns the link. The token sits in the fragment, which browsers do not send to servers. */
-  async create(account: Account, purpose: TokenPurpose): Promise<string> {
+  async create(
+    account: Account,
+    purpose: TokenPurpose,
+    tokenId = this.ids.uuid(),
+  ): Promise<string> {
     const { id, tenantId } = account.snapshot();
     const { token, hash } = this.secrets.create();
     const now = this.clock.now();
     await this.tokens.issue({
-      id: this.ids.uuid(),
+      id: tokenId,
       tenantId,
       userId: id,
       purpose,
@@ -61,31 +65,42 @@ export class OneTimeLinks {
 
   composers(): ReadonlyArray<[string, EmailComposer]> {
     return [
-      [IdentityEmail.Invitation, ({ userId }) => this.compose(userId, 'invite')],
-      [IdentityEmail.PasswordReset, ({ userId }) => this.compose(userId, 'password_reset')],
+      [
+        IdentityEmail.Invitation,
+        ({ tenantId, userId }) => this.compose(tenantId, userId, 'invite'),
+      ],
+      [
+        IdentityEmail.PasswordReset,
+        ({ tenantId, userId }) => this.compose(tenantId, userId, 'password_reset'),
+      ],
     ];
   }
 
   /** Null if the account changed since the request, such as by a deactivation. */
-  private async compose(userId: string, purpose: TokenPurpose) {
-    const account = await this.accounts.findForAuthentication({ id: userId });
+  private async compose(tenantId: string, userId: string, purpose: TokenPurpose) {
+    const account = await this.accounts.findById(tenantId, userId);
     const expected = purpose === 'invite' ? 'invited' : 'active';
     if (!account || account.snapshot().status !== expected) {
       return null;
     }
-    const { email, tenantId } = account.snapshot();
+    const { email } = account.snapshot();
     const agency = await this.agencies.findById(tenantId);
-    const link = await this.create(account, purpose);
+    if (agency?.status !== 'active') return null;
+    const tokenId = this.ids.uuid();
+    const link = await this.create(account, purpose, tokenId);
+    const discard = () => this.tokens.discard(tokenId);
     return purpose === 'invite'
       ? {
           to: email,
-          subject: `You are invited to ${agency?.name ?? 'Parocare'}`,
+          subject: `You are invited to ${agency.name}`,
           text: `Activate your Parocare account within 7 days:\n${link}`,
+          discard,
         }
       : {
           to: email,
           subject: 'Reset your Parocare password',
           text: `Choose a new password within 1 hour:\n${link}\nIgnore this if you did not ask.`,
+          discard,
         };
   }
 }

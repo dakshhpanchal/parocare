@@ -41,6 +41,28 @@ export class DrizzleOutbox implements Outbox, OutboxQueue {
     };
   }
 
+  async lease(id: string, until: Date): Promise<void> {
+    await this.set(id, { availableAt: until });
+  }
+
+  async holdLease(id: string, until: Date): Promise<boolean> {
+    // Every claim moves `available_at`, so the same value means nobody else has claimed it.
+    const rows = await this.database
+      .current()
+      .select({ id: events.id })
+      .from(events)
+      .where(
+        and(
+          eq(events.id, id),
+          eq(events.availableAt, until),
+          isNull(events.processedAt),
+          isNull(events.failedAt),
+        ),
+      )
+      .for('update');
+    return rows.length === 1;
+  }
+
   async markProcessed(id: string, at: Date): Promise<void> {
     await this.set(id, { processedAt: at, lastError: null });
   }

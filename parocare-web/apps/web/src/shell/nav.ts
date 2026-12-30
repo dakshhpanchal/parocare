@@ -1,4 +1,4 @@
-import { Permission } from '@parocare/permissions';
+import { hasAnyPermission, Permission } from '@parocare/permissions';
 import {
   Bell,
   CalendarClock,
@@ -20,10 +20,21 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-type Entry = { href: string; label: string; icon: LucideIcon; permission: string };
+type Entry = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  permission: string | readonly string[];
+};
 
-/** Navigation entries for the agency shell. Each shows only with its read permission. */
-export const agencyNav: readonly Entry[] = [
+/** Some pages expose separate actions, each guarded again by the page and API. */
+export function agencyNav(permissions: readonly string[]) {
+  return entries.filter(({ permission }) =>
+    hasAnyPermission(permissions, typeof permission === 'string' ? [permission] : permission),
+  );
+}
+
+const entries: readonly Entry[] = [
   {
     href: '/',
     label: 'Dashboard',
@@ -110,7 +121,12 @@ export const agencyNav: readonly Entry[] = [
     icon: ArrowDownUp,
     permission: Permission.clients.records.create,
   },
-  { href: '/staff', label: 'Staff', icon: UserCog, permission: Permission.identity.accounts.read },
+  {
+    href: '/staff',
+    label: 'Staff',
+    icon: UserCog,
+    permission: [Permission.identity.accounts.read, Permission.identity.accounts.invite],
+  },
   {
     href: '/settings',
     label: 'Settings',

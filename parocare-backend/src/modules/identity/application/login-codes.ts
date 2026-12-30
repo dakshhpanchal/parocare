@@ -57,6 +57,9 @@ export class LoginCodes {
     if (demoCode) {
       code.codeHash = hashCode(code.id, demoCode);
     }
+    // The sender holds the delivery before locking the challenge. Match that
+    // order for both a new password sign-in and a resend of the existing code.
+    if (!demoCode) await this.mail.lockEmail({ tenantId, userId: id, kind: LOGIN_CODE_EMAIL });
     await this.codes.issue(code);
     if (!demoCode) {
       await this.mail.requestEmail({ tenantId, userId: id, kind: LOGIN_CODE_EMAIL });
@@ -65,13 +68,11 @@ export class LoginCodes {
   }
 
   /** Sends a new code for the same sign-in. Call inside a unit of work. */
-  async resend(challenge: string): Promise<CodeStep | null> {
+  async resend(challenge: string, account: Account): Promise<CodeStep | null> {
+    const { tenantId, id } = account.snapshot();
+    if (!this.showCode) await this.mail.lockEmail({ tenantId, userId: id, kind: LOGIN_CODE_EMAIL });
     const found = await this.checker.live(challenge);
-    if (!found) {
-      return null;
-    }
-    const account = await this.accounts.findById(found.tenantId, found.userId);
-    if (!account) {
+    if (!found || found.userId !== id || found.tenantId !== tenantId) {
       return null;
     }
     let demoCode: string | null = null;

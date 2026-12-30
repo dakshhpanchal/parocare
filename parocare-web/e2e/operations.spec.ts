@@ -90,16 +90,78 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBe(0);
 }
 
-test('schedules a visit, publishes it, and the caregiver works it on a phone', async ({
+test('Staff directs a caregiver invitation through the profile and My schedule follows its link', async ({
   page,
   browser,
 }) => {
   test.setTimeout(90_000);
+  const owner = createAgency();
+  const email = uniqueEmail('caregiver');
+  await page.goto(`${WEB}/staff`);
+  await signIn(page, owner.email);
+  await page.getByRole('button', { name: 'Invite staff' }).click();
+  const invite = dialog(page, 'Invite staff member');
+  await invite.getByLabel('Role', { exact: true }).selectOption('caregiver');
+  await expect(invite.getByRole('button', { name: 'Send invite' })).toHaveCount(0);
+  await invite.getByRole('link', { name: 'Open caregivers' }).click();
+  await page.getByRole('button', { name: 'New caregiver' }).click();
+  const form = dialog(page, 'New caregiver');
+  await form.getByLabel('Full name').fill('Jess Lee');
+  await form.getByLabel('Email').fill(email);
+  await form.getByRole('button', { name: 'Add caregiver' }).click();
+  await page.getByRole('link', { name: 'Jess Lee' }).click();
+  const phone = await signInCaregiver(page, browser, email);
+  try {
+    const empty = phone.getByText('No visits in these two weeks');
+    await expect(empty).toBeVisible();
+    await phone.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(phone, email);
+    await expect(phone).toHaveURL(`${WEB}/`);
+    await expect(empty).toBeVisible();
+
+    await page.getByRole('button', { name: 'Unlink account' }).click();
+    const link = page.getByRole('button', { name: 'Link existing account' });
+    await expect(link).toBeVisible();
+    await phone.reload();
+    await expect(phone.getByText(/link your sign-in account/)).toBeVisible();
+    await expect(phone.getByText('Something went wrong')).toHaveCount(0);
+    await nav(page, 'Staff').click();
+    await page.getByRole('link', { name: 'Jess Lee' }).click();
+    await page.getByRole('link', { name: 'caregiver profile' }).click();
+    await page.getByRole('link', { name: 'Jess Lee' }).click();
+    await link.click();
+    const picker = dialog(page, 'Link an existing account');
+    const confirm = picker.getByRole('button', { name: 'Link account' });
+    await expect(confirm).toBeDisabled();
+    await picker
+      .getByLabel('Account', { exact: true })
+      .selectOption({ label: `Jess Lee (${email})` });
+    await confirm.click();
+    await expect(page.getByText(`${email} · active`)).toBeVisible();
+    await phone.getByRole('button', { name: 'Check again' }).click();
+    await expect(empty).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit profile' }).click();
+    const edit = dialog(page, 'Edit profile');
+    await edit.getByLabel('Status').selectOption('inactive');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/My schedule is unavailable/)).toBeVisible();
+    await phone.reload();
+    await expect(phone.getByText(/profile is not active/)).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    await noSidewaysScroll(phone);
+  } finally {
+    await phone.context().close();
+  }
+});
+
+async function openPublishedVisit(page: Page, browser: Browser) {
   const { email } = createAgency();
   await page.goto(`${WEB}/caregivers`);
   await signIn(page, email);
   const asha = await addCaregiver(page, 'Asha', 'employee');
   const phone = await signInCaregiver(page, browser, asha);
+  const profileUrl = page.url();
   await addClient(page, 'Margaret Chen');
   await openSchedule(page);
 
@@ -125,6 +187,88 @@ test('schedules a visit, publishes it, and the caregiver works it on a phone', a
   await phone.reload();
   await phone.getByRole('link', { name: /Margaret Chen/ }).click();
   await expect(phone.getByText('Key under mat')).toBeVisible();
+  return { phone, profileUrl, asha };
+}
+
+test('an open visit hides client details on unlink and deactivation without reloading', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { phone, profileUrl, asha } = await openPublishedVisit(page, browser);
+  const expectRevoked = async (message: RegExp) => {
+    await phone.bringToFront();
+    await expect(phone.getByText(message)).toBeVisible({ timeout: 25_000 });
+    await expect(phone.getByText('Key under mat')).toHaveCount(0);
+    await expect(phone.getByText('Margaret Chen')).toHaveCount(0);
+    await expect(phone.getByRole('button', { name: 'Clock in' })).toHaveCount(0);
+  };
+  try {
+    await page.goto(profileUrl);
+    await page.getByRole('button', { name: 'Unlink account' }).click();
+    await expectRevoked(/link your sign-in account/);
+
+    await page.getByRole('button', { name: 'Link existing account' }).click();
+    const picker = dialog(page, 'Link an existing account');
+    await picker.getByLabel('Account', { exact: true }).selectOption({ label: `Asha (${asha})` });
+    await picker.getByRole('button', { name: 'Link account' }).click();
+    await expect(page.getByText(`${asha} · active`)).toBeVisible();
+    await phone.getByRole('button', { name: 'Check again' }).click();
+    await expect(phone.getByText('Key under mat')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit profile' }).click();
+    const edit = dialog(page, 'Edit profile');
+    await edit.getByLabel('Status').selectOption('inactive');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/My schedule is unavailable/)).toBeVisible();
+    await expectRevoked(/profile is not active/);
+  } finally {
+    await phone.context().close();
+  }
+});
+
+test('an offline phone hides an open visit after five minutes and brings it back once online', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { phone } = await openPublishedVisit(page, browser);
+  const details = phone.getByText('Key under mat');
+  const note = dialog(phone, 'Add note').getByLabel('Note');
+  try {
+    // Time still runs by itself; the test can also skip ahead, as a sleeping phone does.
+    await phone.clock.install();
+    await phone.reload();
+    await expect(details).toBeVisible();
+    await phone.getByRole('button', { name: 'Add note' }).click();
+    await note.fill('Arrived, all well');
+
+    await phone.context().setOffline(true);
+    await phone.clock.fastForward('04:00');
+    await expect(details).toBeVisible();
+    await phone.clock.fastForward('01:00');
+    await expect(phone.getByText('We can’t confirm your access right now')).toBeVisible();
+    await expect(details).toHaveCount(0);
+    await expect(phone.getByText('Margaret Chen')).toHaveCount(0);
+    await expect(note).toHaveCount(0);
+    await expect(phone.getByRole('button', { name: 'Clock in' })).toHaveCount(0);
+    await expect(phone.getByRole('link', { name: 'Back to my schedule' })).toBeVisible();
+    await noSidewaysScroll(phone);
+
+    await phone.context().setOffline(false);
+    await expect(details).toBeVisible({ timeout: 20_000 });
+    await expect(note).toHaveValue('Arrived, all well');
+  } finally {
+    await phone.context().close();
+  }
+});
+
+test('schedules a visit, publishes it, and the caregiver works it on a phone', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { phone } = await openPublishedVisit(page, browser);
   await noSidewaysScroll(phone);
   await phone.getByRole('button', { name: 'Clock in' }).click();
   await expect(phone.getByText(/^Clocked in: \d{4}-\d\d-\d\d \d\d:\d\d$/)).toBeVisible();

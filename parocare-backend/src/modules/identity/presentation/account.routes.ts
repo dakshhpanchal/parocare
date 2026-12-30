@@ -16,6 +16,7 @@ export function registerAccountRoutes(
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const base = '/api/v1/identity/accounts';
   const detail = { 200: successSchema(schemas.accountDetailSchema) };
+  const mutation = { 200: successSchema(schemas.accountMutationSchema) };
   const params = schemas.accountParamsSchema;
 
   routes.get(
@@ -61,17 +62,24 @@ export function registerAccountRoutes(
     {
       schema: {
         body: schemas.inviteBodySchema,
-        response: { 201: successSchema(schemas.accountDetailSchema) },
+        response: { 201: successSchema(schemas.accountMutationSchema) },
       },
     },
-    (request, reply) =>
-      idempotent(request, reply, 201, async () =>
-        success(
-          request.id,
-          await accounts.invite(actorFrom(request), request.body),
-          'Invitation sent',
-        ),
-      ),
+    async (request, reply) => {
+      const actor = actorFrom(request);
+      accounts.authorizeInvite(actor, request.body);
+      const result = await idempotent(request, reply, 201, async () =>
+        success(request.id, await accounts.invite(actor, request.body), 'Invitation sent'),
+      );
+      // Older cached envelopes lack new fields and can carry obsolete viewer privileges.
+      if (reply.hasHeader('idempotent-replayed')) {
+        return {
+          ...result,
+          data: await accounts.replayInvite(actor, request.body, result.data.id),
+        };
+      }
+      return result;
+    },
   );
 
   routes.get(`${base}/:id`, { schema: { params, response: detail } }, async (request) =>
@@ -80,7 +88,7 @@ export function registerAccountRoutes(
 
   routes.patch(
     `${base}/:id`,
-    { schema: { params, body: schemas.renameBodySchema, response: detail } },
+    { schema: { params, body: schemas.renameBodySchema, response: mutation } },
     async (request) =>
       success(
         request.id,
@@ -91,7 +99,7 @@ export function registerAccountRoutes(
 
   routes.put(
     `${base}/:id/grants`,
-    { schema: { params, body: schemas.grantsBodySchema, response: detail } },
+    { schema: { params, body: schemas.grantsBodySchema, response: mutation } },
     async (request) =>
       success(
         request.id,
@@ -102,7 +110,7 @@ export function registerAccountRoutes(
 
   routes.post(
     `${base}/:id/deactivate`,
-    { schema: { params, body: schemas.versionBodySchema, response: detail } },
+    { schema: { params, body: schemas.versionBodySchema, response: mutation } },
     async (request) =>
       success(
         request.id,
@@ -113,7 +121,7 @@ export function registerAccountRoutes(
 
   routes.post(
     `${base}/:id/reactivate`,
-    { schema: { params, body: schemas.versionBodySchema, response: detail } },
+    { schema: { params, body: schemas.versionBodySchema, response: mutation } },
     async (request) =>
       success(
         request.id,
@@ -122,11 +130,14 @@ export function registerAccountRoutes(
       ),
   );
 
-  routes.post(`${base}/:id/invitation`, { schema: { params, response: detail } }, async (request) =>
-    success(
-      request.id,
-      await accounts.resendInvitation(actorFrom(request), request.params.id),
-      'Invitation sent',
-    ),
+  routes.post(
+    `${base}/:id/invitation`,
+    { schema: { params, response: mutation } },
+    async (request) =>
+      success(
+        request.id,
+        await accounts.resendInvitation(actorFrom(request), request.params.id),
+        'Invitation sent',
+      ),
   );
 }

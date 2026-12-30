@@ -38,6 +38,8 @@ services:
     image: ghcr.io/${IMAGE_OWNER:-dakshhpanchal}/parocare-api:${IMAGE_TAG:-latest}
     build: ../parocare-backend
     restart: unless-stopped
+    # Lets an email being sent finish before the container is stopped.
+    stop_grace_period: 90s
     depends_on:
       postgres:
         condition: service_healthy

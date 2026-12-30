@@ -27,6 +27,8 @@ export class FileMailer implements Mailer {
 /** Production until a provider is wired in: fails so the outbox keeps the event visible. */
 export class UnconfiguredMailer implements Mailer {
   async send(): Promise<void> {
-    throw new Error('No email provider is configured');
+    throw Object.assign(new Error('No email provider is configured'), {
+      code: 'MAIL_NOT_CONFIGURED',
+    });
   }
 }

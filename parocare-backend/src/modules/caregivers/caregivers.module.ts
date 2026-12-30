@@ -2,9 +2,13 @@ import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type { AgencyToday, CaregiverLookup, FutureVisits } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
-import type { Notifier, StaffDirectory } from '../../shared/notifications/ports.js';
+import type { Notifier } from '../../shared/notifications/ports.js';
 import type { Filter, RecordMeta, RecordStore } from '../../shared/persistence/record-store.js';
-import { CaregiverService, type InviteCaregiver } from './application/caregiver-service.js';
+import {
+  CaregiverService,
+  type AuthorizeLink,
+  type InviteCaregiver,
+} from './application/caregiver-service.js';
 import type {
   Availability,
   Caregiver,
@@ -44,8 +48,7 @@ export function createCaregiversModule(deps: {
   records: Records;
   visits: FutureVisits;
   today: AgencyToday;
-  /** Looked up when used, because identity is built after this module. */
-  staff: () => StaffDirectory;
+  authorizeLink: AuthorizeLink;
   invite: InviteCaregiver;
   notifier: Notifier;
   areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>;
@@ -137,7 +140,7 @@ export function createCaregiversModule(deps: {
       deps.records,
       deps.visits,
       deps.today,
-      deps.staff,
+      deps.authorizeLink,
       deps.invite,
       deps.notifier,
       deps.areas,

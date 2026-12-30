@@ -5,7 +5,8 @@ import { Alert, Button, CheckboxField, SelectField, TextField } from '@parocare/
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { useRecord, useWrite } from '../../records/api';
+import { useOwnRecord, useRecord, useWrite } from '../../records/api';
+import { useMounted, type Draft } from '../../records/draft';
 import { Loaded } from '../../records/query-state';
 import type { Availability } from './model';
 import { fromRows, toRows, WEEKDAYS } from './time';
@@ -15,20 +16,42 @@ function keyed<T>(rows: readonly T[]) {
   return rows.map((row) => ({ ...row, key: crypto.randomUUID() }));
 }
 
+function editable(saved: Availability) {
+  const rows = toRows(saved);
+  return { weekly: keyed(rows.weekly), exceptions: keyed(rows.exceptions) };
+}
+
+type Rows = ReturnType<typeof editable>;
+
+/** Edits made to one saved version. They come back only if that is still what is saved. */
+function draftOf(draft: Draft | undefined, saved: Availability): Rows | undefined {
+  const kept = draft?.read() as { saved: string; rows: Rows } | undefined;
+  return kept?.saved === JSON.stringify(saved) ? kept.rows : undefined;
+}
+
 function Editor({
   path,
   saved,
   permission,
+  draft,
 }: {
   path: string;
   saved: Availability;
   permission: string;
+  draft?: Draft;
 }) {
   const canUpdate = useCan(permission);
   const write = useWrite();
-  const initial = toRows(saved);
-  const [weekly, setWeekly] = useState(() => keyed(initial.weekly));
-  const [exceptions, setExceptions] = useState(() => keyed(initial.exceptions));
+  const mounted = useMounted();
+  const [rows, setRows] = useState(() => draftOf(draft, saved) ?? editable(saved));
+  const { weekly, exceptions } = rows;
+  const edit = (patch: Partial<Rows>) => {
+    const next = { ...rows, ...patch };
+    setRows(next);
+    draft?.write({ saved: JSON.stringify(saved), rows: next });
+  };
+  const setWeekly = (next: Rows['weekly']) => edit({ weekly: next });
+  const setExceptions = (next: Rows['exceptions']) => edit({ exceptions: next });
   const [invalid, setInvalid] = useState(false);
 
   const change = <T extends { key: string }>(rows: T[], key: string, patch: Partial<T>) =>
@@ -46,9 +69,13 @@ function Editor({
         path,
         body: { ...body, version: saved.version },
       });
+      draft?.clear();
       toast.success('Availability saved');
-    } catch {
-      // Shown below.
+    } catch (error) {
+      // Shown below, unless the form was hidden while it was sending.
+      if (draft && !mounted.current) {
+        toast.error(`Not saved. ${(error as Error).message}`);
+      }
     }
   }
 
@@ -205,15 +232,16 @@ export function AvailabilityTab({ caregiverId }: { caregiverId: string }) {
 /** The caregiver's own availability, in the caregiver app. */
 export function OwnAvailability() {
   const path = '/me/availability';
-  const availability = useRecord<Availability>(path);
+  const availability = useOwnRecord<Availability>(path);
   return (
     <Loaded query={availability}>
       {(saved) => (
         <Editor
-          key={saved.version}
+          key={JSON.stringify(saved)}
           path={path}
           saved={saved}
           permission={Permission.selfService.availability.update}
+          draft={availability.draft}
         />
       )}
     </Loaded>

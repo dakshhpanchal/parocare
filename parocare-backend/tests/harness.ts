@@ -110,7 +110,13 @@ export async function createHarness(
   const outbox = new DrizzleOutbox(context, ids);
   const accessTokens = new JwtAccessTokens(SECRET, '15m');
   const audit = new DrizzleAuditLog(context, ids);
-  const agency = createAgencyModule({ database: context, clock, audit });
+  const agency = createAgencyModule({
+    database: context,
+    clock,
+    audit,
+    authorizeSensitive: (actor, permission) =>
+      identity.accounts.authorizeSensitive(actor, permission),
+  });
   const notifications = createNotificationsModule({
     database: context,
     outbox,

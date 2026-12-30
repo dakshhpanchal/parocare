@@ -901,7 +901,15 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
       entityType: 'agency',
       entityId: agencyId,
       requestId,
-      details: { ownerInvitationStatus: 'queued' },
+    });
+    const owner = await h.context.current().query.users.findFirst({
+      where: (row, { eq: is }) => is(row.tenantId, agencyId),
+    });
+    expect(entries[0]?.details).toEqual({
+      ownerId: owner?.id,
+      addedRoles: ['owner'],
+      addedExtras: [],
+      ownerInvitationStatus: 'queued',
     });
   });
 
@@ -1025,7 +1033,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     ).toBe(1);
     expect(
       await h.count(
-        `audit_log WHERE actor_id = '${result.ownerId}' AND entity_type = 'account' AND entity_id = '${result.ownerId}' AND request_id = 'cli' AND action = 'identity.agency.provisioned'`,
+        `audit_log WHERE actor_id = '${result.ownerId}' AND entity_type = 'account' AND entity_id = '${result.ownerId}' AND request_id = 'cli' AND action = 'identity.agency.provisioned' AND details = '{"ownerId":"${result.ownerId}","addedRoles":["owner"],"addedExtras":[]}'::jsonb`,
       ),
     ).toBe(1);
     expect(await h.count('email_deliveries')).toBe(0);

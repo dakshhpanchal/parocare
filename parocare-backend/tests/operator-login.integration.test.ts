@@ -173,13 +173,38 @@ describe('operator sign-in codes by email', () => {
   it('gives no session when the email fails', async () => {
     const logger = new RecordingLogger();
     const h = await createHarness(undefined, {}, logger, { emailLoginCodes: true });
-    await operator(h, 'ops@failing.test');
-    h.mailer.failing = true;
+    const operatorId = await operator(h, 'ops@failing.test');
+    // Mail servers repeat the address, and some repeat the subject, which holds the code.
+    let subject = '';
+    h.mailer.send = async (mail) => {
+      subject = mail.subject;
+      throw Object.assign(new Error(`550 <${mail.to}> refused: ${mail.subject}`), {
+        code: 'EENVELOPE',
+        command: 'RCPT TO',
+        responseCode: 550,
+      });
+    };
 
-    const step = await login(h, 'ops@failing.test');
+    const step = await h.post(
+      `${AUTH}/login`,
+      { email: 'ops@failing.test', password: PASSWORD },
+      { headers: { 'x-request-id': 'trace-operator' } },
+    );
     expect(step.json().data).toMatchObject({ codeRequired: true, demoCode: null });
     expect(step.cookies).toHaveLength(0);
-    expect(logger.entries.at(-1)?.message).toBe('operator sign-in code email failed');
+    expect(logger.entries.at(-1)).toEqual({
+      level: 'error',
+      message: 'operator sign-in code email failed',
+      fields: {
+        requestId: 'trace-operator',
+        operatorId,
+        error: 'MAIL_RECIPIENT_REJECTED_550',
+      },
+    });
+    const logs = JSON.stringify(logger.entries);
+    expect(logs).not.toContain('ops@failing.test');
+    expect(subject).toMatch(/\d{6}/);
+    expect(logs).not.toContain(/\d{6}/.exec(subject)?.[0]);
     await h.close();
   });
 });

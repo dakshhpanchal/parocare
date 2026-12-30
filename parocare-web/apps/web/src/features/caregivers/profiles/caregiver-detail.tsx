@@ -26,7 +26,7 @@ import { TimeOffTab } from './time-off';
 
 function ProfileTab({ caregiver }: { caregiver: Caregiver }) {
   const areas = useAreas(useCan(Permission.agency.settings.read));
-  const canLink = useCan(Permission.identity.accounts.update);
+  const canLink = useCan(Permission.caregivers.profiles.linkAccount);
   return (
     <>
       <Details

@@ -1,4 +1,4 @@
-import type { TravelLookup } from '../../../shared/application/ports.js';
+import type { AuthorizeSensitive, TravelLookup } from '../../../shared/application/ports.js';
 import { extraTravel, incomingTravel } from '../../../shared/eligibility/travel.js';
 import type { ClientLookup } from '../../../shared/application/ports.js';
 import {
@@ -41,6 +41,7 @@ export class BillingService {
     private readonly records: Records,
     private readonly clock: AgencyClock,
     private readonly travel: TravelLookup,
+    private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
 
   async agreementList(actor: ActorContext, clientId?: string) {
@@ -57,6 +58,7 @@ export class BillingService {
     authorize(actor, P.billing.agreements.update);
     this.assertAgreement(input);
     return this.records.run(async () => {
+      await this.authorizeSensitive(actor, P.billing.agreements.update);
       if (!(await this.clients.lock(actor.tenantId, clientId))) {
         throw new NotFoundError('Client', clientId);
       }
@@ -72,6 +74,7 @@ export class BillingService {
     const { version, ...values } = input;
     this.assertAgreement(values);
     return this.records.run(async () => {
+      await this.authorizeSensitive(actor, P.billing.agreements.update);
       const current = await this.records.require(this.agreements, actor.tenantId, id);
       await this.clients.lock(actor.tenantId, current.clientId);
       const changed = await this.records
@@ -121,10 +124,10 @@ export class BillingService {
           `Today isn’t over yet, so the “To” date has to be ${dayText(addDays(today, -1))} or earlier.`,
         );
       }
+      await this.lockAgency(actor.tenantId);
       if (!(await this.clients.lock(actor.tenantId, clientId))) {
         throw new NotFoundError('Client', clientId);
       }
-      await this.lockAgency(actor.tenantId);
       const agreements = await this.agreements.store.list(actor.tenantId, { where: { clientId } });
       const everyone = await this.reviews.worked(actor.tenantId, startsOn, endsOn);
       // Travel comes from the caregiver's previous visit that day, whoever it was for.

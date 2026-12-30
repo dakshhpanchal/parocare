@@ -1,5 +1,5 @@
 import type { DatabaseContext } from '../../database/transaction.js';
-import type { AgencyToday } from '../../shared/application/ports.js';
+import type { AgencyToday, AuthorizeSensitive } from '../../shared/application/ports.js';
 import type { AuditLog } from '../../shared/audit/audit-log.js';
 import type { Clock } from '../../shared/clock/clock.js';
 import type { AgencyClock } from '../../shared/time/agency-clock.js';
@@ -11,6 +11,7 @@ export function createAgencyModule(deps: {
   database: DatabaseContext;
   clock: Clock;
   audit: AuditLog;
+  authorizeSensitive: AuthorizeSensitive;
 }) {
   const repository = new DrizzleSettingsRepository(deps.database);
   const zone = async (tenantId: string) =>
@@ -24,7 +25,13 @@ export function createAgencyModule(deps: {
   return {
     clock,
     today,
-    settings: new SettingsService(repository, deps.clock, deps.database, deps.audit),
+    settings: new SettingsService(
+      repository,
+      deps.clock,
+      deps.database,
+      deps.audit,
+      deps.authorizeSensitive,
+    ),
     /** Replies to Parocare mail go to the agency's operations address. */
     replyTo: async (tenantId: string): Promise<string | null> =>
       (await repository.find(tenantId))?.opsEmail ?? null,

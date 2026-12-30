@@ -5,7 +5,7 @@ import { Button, EmptyState, NoAccessState, PageHeader, StatusBadge } from '@par
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { useRecord, type Data } from '../records/api';
+import { useOwnRecord, type Data } from '../records/api';
 import { addDays, dayLabel, timeRange } from '../records/clock-text';
 import { Loaded } from '../records/query-state';
 
@@ -20,7 +20,7 @@ export const VISIT_STATUS = {
 
 function Visits() {
   const [from, setFrom] = useState<string | null>(null);
-  const schedule = useRecord<Schedule>(`/me/schedule${from ? `?from=${from}` : ''}`);
+  const schedule = useOwnRecord<Schedule>(`/me/schedule${from ? `?from=${from}` : ''}`);
   return (
     <Loaded query={schedule}>
       {(data) => {

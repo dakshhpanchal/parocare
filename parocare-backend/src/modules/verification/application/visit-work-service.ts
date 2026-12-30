@@ -61,7 +61,9 @@ export class VisitWorkService {
     if (!person?.active) {
       throw new ConflictError(
         'NO_CAREGIVER_RECORD',
-        'Your account is not linked to an active caregiver. Ask your agency office.',
+        person
+          ? 'Your caregiver profile is not active. Ask your agency office to check its status.'
+          : 'Ask your agency office to link your sign-in account to your caregiver profile.',
       );
     }
     return person;

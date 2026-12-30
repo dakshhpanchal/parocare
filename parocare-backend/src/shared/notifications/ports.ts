@@ -29,17 +29,30 @@ export type EmailRequest = {
 export interface EmailDispatch {
   /** Queues a tracked email. It replaces any unsent one of the same kind for the person. */
   requestEmail(request: EmailRequest): Promise<void>;
+  /**
+   * Takes turns with the sender before locking resources used to compose this mail. Neither
+   * this nor `cancelEmail` ever waits for the mail server.
+   */
+  lockEmail(request: EmailRequest): Promise<void>;
+  /**
+   * Invalidates queued sends and manual retries. Mail already on its way still arrives, but
+   * nothing is sent again, and any one-time link it carries is stored for the caller to end.
+   */
+  cancelEmail(request: EmailRequest): Promise<void>;
 }
 
 export type ComposedEmail = {
   to: string;
   subject: string;
   text: string;
+  /** Ends the one-time link in this message, for when sending it failed. */
+  discard?: () => Promise<void>;
 };
 
 /**
- * Writes a message just before sending, so one-time links are never stored. Returns null if
- * the message no longer applies.
+ * Writes a message just before sending, so one-time links are never stored readably. Its
+ * writes are committed before the message goes out. Returns null if the message no longer
+ * applies.
  */
 export type EmailComposer = (request: EmailRequest) => Promise<ComposedEmail | null>;
 

@@ -84,8 +84,9 @@ Container Registry, so the VM only downloads them.
 bash deploy/scripts/deploy.sh
 ```
 
-The script backs up the database (after the first deploy), pulls the images, starts
-everything, and waits until the API is healthy. Certificates are issued on the first HTTPS
+The script pulls the images, stops a running API, backs up the database (after the first deploy),
+checks it for queued mail that must not be sent, starts everything, and waits until the API is
+healthy. Certificates are issued on the first HTTPS
 request to each address. To build on the server instead, run
 `BUILD_LOCALLY=1 bash deploy/scripts/deploy.sh`.
 
@@ -189,7 +190,10 @@ git pull
 bash deploy/scripts/deploy.sh
 ```
 
-New migrations apply automatically when the API restarts.
+The script stops the API, backs up the database and checks it before the new version starts, so
+expect a short interruption. New migrations apply when the new API starts. If it stops and asks for
+a review, or if this is the first update to Step 2, follow [UPGRADE_STEP_2.md](UPGRADE_STEP_2.md),
+which also covers removing personal details from old logs and stored errors.
 
 If you ever go back to a version from before operator sign-in codes (migration `0017`), operators
 can sign in with a password alone again, and those sessions would outlive the next update. Before

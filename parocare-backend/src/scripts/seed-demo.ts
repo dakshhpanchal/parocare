@@ -140,7 +140,13 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   const audit = new DrizzleAuditLog(database, ids);
   const accessTokens = new JwtAccessTokens(ids.uuid() + ids.uuid(), '5m');
   const webAppUrl = 'http://localhost:3001';
-  const agency = createAgencyModule({ database, clock, audit });
+  const agency = createAgencyModule({
+    database,
+    clock,
+    audit,
+    authorizeSensitive: (actor, permission) =>
+      identity.accounts.authorizeSensitive(actor, permission),
+  });
   const notifications = createNotificationsModule({
     database,
     outbox,
@@ -230,8 +236,16 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     .where(and(eq(clientsTable.tenantId, tenantId), isNull(clientsTable.deletedAt)));
 
   const actorFor = async (userId: string): Promise<ActorContext> => {
-    const token = await accessTokens.issue({ subject: userId, audience: 'agency' });
-    return { ...(await identity.auth.authenticate(token)), requestId: 'seed' };
+    // The trusted CLI has no browser session. Resolve the active member directly.
+    const profile = await identity.auth.profile(userId);
+    if (profile.tenantId !== tenantId) throw new Error('Account belongs to another agency');
+    return {
+      actorId: userId,
+      tenantId,
+      roles: profile.roles,
+      permissions: profile.permissions,
+      requestId: 'seed',
+    };
   };
   const office = await actorFor(owner.id);
   if (!office.roles.includes('owner')) {
@@ -356,7 +370,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
         version: added.version,
       });
     } else if (o.login && address) {
-      added = await caregivers.inviteToSignIn(office, added.id);
+      added = await caregivers.inviteToSignIn(office, added.id, added.version);
       await deliver();
       await identity.auth.activate({ token: mailer.tokenFor(address), name, password }, 'seed');
       logins.push({

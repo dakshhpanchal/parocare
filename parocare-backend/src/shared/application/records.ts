@@ -13,6 +13,14 @@ import type { UnitOfWork } from '../persistence/unit-of-work.js';
 
 export type NewRecord<T extends RecordMeta> = Omit<T, keyof RecordMeta>;
 
+type ChangeAudit<T> = (
+  before: T,
+  after: T,
+) => {
+  action: string;
+  identifiers: Record<string, string | null>;
+};
+
 export type Kind<T extends RecordMeta> = {
   store: RecordStore<T>;
   /** Used in errors, for example Client. */
@@ -29,7 +37,7 @@ export function authorize(actor: ActorContext, permission: string): void {
 
 /**
  * The steps every change to a tenant record shares: stamping, version checks, and an audit
- * entry naming the changed fields but never their values.
+ * entry naming the changed fields. Relationship changes can also record explicit identifiers.
  */
 export class Records {
   constructor(
@@ -88,7 +96,7 @@ export class Records {
     id: string,
     version: number,
     patch: Partial<NewRecord<T>>,
-    action = 'updated',
+    action: string | ChangeAudit<T> = 'updated',
   ): Promise<T> {
     return this.run(async () => {
       const current = await this.require(kind, actor.tenantId, id);
@@ -102,7 +110,16 @@ export class Records {
       if (current.version !== version || !(await kind.store.update(next, version))) {
         throw new ConcurrentModificationError(kind.label, id);
       }
-      await this.note(actor, `${kind.audit}.${action}`, kind.label, id, Object.keys(patch));
+      const event =
+        typeof action === 'string' ? { action, identifiers: {} } : action(current, next);
+      await this.note(
+        actor,
+        `${kind.audit}.${event.action}`,
+        kind.label,
+        id,
+        Object.keys(patch),
+        event.identifiers,
+      );
       return next;
     });
   }
@@ -133,6 +150,7 @@ export class Records {
     entityType: string,
     entityId: string,
     changed?: string[],
+    identifiers?: Record<string, string | null>,
   ): Promise<void> {
     return this.auditLog.record({
       tenantId: actor.tenantId,
@@ -142,7 +160,7 @@ export class Records {
       entityId,
       requestId: actor.requestId,
       occurredAt: this.clock.now(),
-      ...(changed ? { details: { changed } } : {}),
+      ...(changed ? { details: { changed, ...identifiers } } : {}),
     });
   }
 }

@@ -1,4 +1,4 @@
-import type { TravelLookup } from '../../../shared/application/ports.js';
+import type { AuthorizeSensitive, TravelLookup } from '../../../shared/application/ports.js';
 import { incomingTravel } from '../../../shared/eligibility/travel.js';
 import { authorize, type Kind, type Records } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
@@ -75,6 +75,7 @@ export class TimesheetService {
     private readonly records: Records,
     private readonly clock: AgencyClock,
     private readonly travel: TravelLookup,
+    private readonly authorizeSensitive: AuthorizeSensitive,
   ) {}
 
   async list(actor: ActorContext): Promise<PeriodView[]> {
@@ -168,8 +169,8 @@ export class TimesheetService {
 
   /** Sends a submitted period back so it can change. */
   reopen(actor: ActorContext, span: Span, version: number): Promise<void> {
-    authorize(actor, P.timesheets.periods.approve);
     return this.records.run(async () => {
+      await this.authorizeSensitive(actor, P.timesheets.periods.approve);
       const period = await this.lock(actor.tenantId, span);
       if (period.status !== 'submitted' || period.version !== version) {
         throw new ConflictError(
@@ -183,8 +184,8 @@ export class TimesheetService {
 
   /** Approves and freezes what is owed. Nothing worked in it can change afterwards. */
   approve(actor: ActorContext, span: Span, version: number): Promise<Period> {
-    authorize(actor, P.timesheets.periods.approve);
     return this.records.run(async () => {
+      await this.authorizeSensitive(actor, P.timesheets.periods.approve);
       const period = await this.lock(actor.tenantId, span);
       if (period.status !== 'submitted' || period.version !== version) {
         throw new ConflictError(

@@ -52,7 +52,7 @@ export function createNotificationsModule(deps: {
     deps.logger,
   );
   const outboxHandlers: OutboxHandlers = new Map<string, readonly OutboxHandler[]>([
-    [DELIVERY_REQUESTED, [(event) => sender.send(String(event.payload.deliveryId))]],
+    [DELIVERY_REQUESTED, [(event) => sender.prepare(String(event.payload.deliveryId))]],
   ]);
   return {
     dispatcher,

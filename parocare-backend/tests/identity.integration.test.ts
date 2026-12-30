@@ -259,6 +259,311 @@ describe.each(engines)('identity on $engine', ({ open, concurrent }) => {
     expect((await deactivate(admin.headers, owner.id)).json().error.code).toBe('OWNER_ONLY');
   });
 
+  it('redacts mutation responses, blocks stale delegates and protects pending owners', async () => {
+    const owner = await h.agency('delegate');
+    const delegate = await h.join(owner, 'staff@delegate.test', ['scheduler']);
+    const grant = async (extraPermissions: string[]) =>
+      grants(owner.headers, delegate.id, {
+        roles: ['scheduler'],
+        extraPermissions,
+        version: await version(owner.headers, delegate.id),
+      });
+    await grant(['identity.accounts.update', 'identity.accounts.read', 'identity.accounts.invite']);
+    const stale = await h.identity.auth.authenticate(delegate.token);
+    const target = await h.join(owner, 'target@delegate.test', ['caregiver']);
+    const response = await h.app.inject({
+      method: 'PATCH',
+      url: accounts + '/' + target.id,
+      headers: delegate.headers,
+      payload: { name: 'New name', version: await version(owner.headers, target.id) },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toMatchObject({
+      effectivePermissions: [],
+      extraPermissions: [],
+      grantableExtras: [],
+    });
+    const invited = await h.invite(owner, 'pending@delegate.test', ['owner']);
+    const resend = await h.post(
+      accounts + '/' + invited.json().data.id + '/invitation',
+      undefined,
+      { headers: delegate.headers },
+    );
+    expect(resend.json().error.code).toBe('OWNER_ONLY');
+    await grant([]);
+    await expect(
+      h.identity.accounts.rename({ ...stale, requestId: 'pending' }, target.id, {
+        name: 'Stale',
+        version: await version(owner.headers, target.id),
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect((await get(accounts + '/' + target.id, owner.headers)).json().data.name).toBe(
+      'New name',
+    );
+  });
+
+  it('rejects protected extras and audits multi-role changes using only identifiers', async () => {
+    const owner = await h.agency('auditstaff');
+    const target = await h.join(owner, 'staff@auditstaff.test', ['scheduler']);
+    const v = await version(owner.headers, target.id);
+    for (const p of [
+      'caregivers.profiles.linkAccount',
+      'timesheets.periods.approve',
+      'scheduling.assignments.override',
+    ]) {
+      expect(
+        (
+          await grants(owner.headers, target.id, {
+            roles: ['scheduler'],
+            extraPermissions: [p],
+            version: v,
+          })
+        ).statusCode,
+      ).toBe(403);
+    }
+    const saved = await grants(owner.headers, target.id, {
+      roles: ['scheduler', 'caregiver'],
+      extraPermissions: ['identity.accounts.read'],
+      version: v,
+    });
+    expect(saved.statusCode).toBe(200);
+    const entries = await h.context
+      .current()
+      .query.auditLog.findMany({ where: (row, { eq }) => eq(row.entityId, target.id) });
+    const changes = entries.filter((row) => row.action === 'identity.grants.updated');
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ actorId: owner.id, tenantId: owner.tenantId });
+    expect(changes[0]?.details).toEqual({
+      addedRoles: ['caregiver'],
+      removedRoles: [],
+      addedExtras: ['identity.accounts.read'],
+      removedExtras: [],
+    });
+  });
+
+  it('permanently revokes old access, reset links and pending codes across reactivation', async () => {
+    const owner = await h.agency('revocation');
+    const email = 'staff@revocation.test';
+    const admin = await h.join(owner, email, ['admin']);
+    await h.post('/api/v1/auth/password/forgot', { email });
+    await h.worker.drain();
+    const reset = h.mailer.tokenFor(email);
+    const step = (await h.post('/api/v1/auth/login', { email, password: PASSWORD })).json().data;
+    expect((await deactivate(owner.headers, admin.id)).statusCode).toBe(200);
+    expect(
+      (
+        await h.post(
+          accounts + '/' + admin.id + '/reactivate',
+          { version: await version(owner.headers, admin.id) },
+          { headers: owner.headers },
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect((await get(accounts, admin.headers)).statusCode).toBe(401);
+    expect((await refresh(admin.cookie)).statusCode).toBe(401);
+    expect(
+      (await h.post('/api/v1/auth/login/code', { challenge: step.challenge, code: step.demoCode }))
+        .statusCode,
+    ).toBe(401);
+    expect(
+      (await h.post('/api/v1/auth/password/reset', { token: reset, password: PASSWORD }))
+        .statusCode,
+    ).toBe(422);
+    expect((await h.login(email)).id).toBe(admin.id);
+  });
+
+  it('requires invitation authority for passwordless reactivation and redacts writes without directory access', async () => {
+    const owner = await h.agency('delegatedlife');
+    const delegate = await h.join(owner, 'staff@delegatedlife.test', ['scheduler']);
+    await grants(owner.headers, delegate.id, {
+      roles: ['scheduler'],
+      extraPermissions: ['identity.accounts.deactivate', 'identity.accounts.update'],
+      version: await version(owner.headers, delegate.id),
+    });
+    const { id } = (await h.invite(owner, 'pending@delegatedlife.test', ['scheduler'])).json().data;
+    const ack = { id, extraPermissions: [], effectivePermissions: [], grantableExtras: [] };
+    const rename = await h.app.inject({
+      method: 'PATCH',
+      url: accounts + '/' + id,
+      headers: delegate.headers,
+      payload: { name: 'New name', version: 1 },
+    });
+    expect(rename.json().data).toEqual(ack);
+    const action = (target: string, action: string, version: number) =>
+      h.post(accounts + '/' + target + '/' + action, { version }, { headers: delegate.headers });
+    expect((await action(id, 'deactivate', 2)).json().data).toEqual(ack);
+    expect((await action(id, 'reactivate', 3)).statusCode).toBe(403);
+    expect((await get(accounts + '/' + id, owner.headers)).json().data).toMatchObject({
+      status: 'deactivated',
+      reactivationRequiresInvite: true,
+      version: 3,
+    });
+    await h.worker.drain();
+    expect(h.mailer.sent.some((mail) => mail.to === 'pending@delegatedlife.test')).toBe(false);
+
+    const active = await h.join(owner, 'active@delegatedlife.test', ['scheduler']);
+    expect((await action(active.id, 'deactivate', 2)).statusCode).toBe(200);
+    expect((await action(active.id, 'reactivate', 3)).json().data).toEqual({
+      ...ack,
+      id: active.id,
+    });
+  });
+
+  it('cancels queued password resets across deactivation and password changes', async () => {
+    const owner = await h.agency('queued');
+    const email = 'staff@queued.test';
+    const staff = await h.join(owner, email, ['scheduler']);
+    h.mailer.sent.length = 0;
+    const request = () => h.post('/api/v1/auth/password/forgot', { email });
+    const sent = () => h.mailer.sent.filter((mail) => mail.to === email);
+    await request();
+    expect((await deactivate(owner.headers, staff.id)).statusCode).toBe(200);
+    const restore = await h.post(
+      accounts + '/' + staff.id + '/reactivate',
+      { version: await version(owner.headers, staff.id) },
+      { headers: owner.headers },
+    );
+    expect(restore.statusCode).toBe(200);
+    await h.worker.drain();
+    expect(sent()).toHaveLength(0);
+    await request();
+    await h.worker.drain();
+    const reset = h.mailer.tokenFor(email);
+    await request();
+    expect(
+      (await h.post('/api/v1/auth/password/reset', { token: reset, password: PASSWORD }))
+        .statusCode,
+    ).toBe(200);
+    await h.worker.drain();
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('rehydrates a pre-Step-2 invitation replay from current grants and records initial privileges once', async () => {
+    const owner = await h.agency('legacy');
+    const invite = () =>
+      h.invite(
+        owner,
+        'legacy@legacy.test',
+        ['scheduler', 'caregiver'],
+        { extraPermissions: ['identity.accounts.read'] },
+        { 'idempotency-key': 'legacy-invite' },
+      );
+    const initial = (await invite()).json();
+    // Keep only the identifier, as the cached representation lacks the new policy fields.
+    await h.exec(`update idempotency_keys set response_body = jsonb_set(response_body, '{data}',
+      jsonb_build_object('id', response_body->'data'->'id')) where key = 'legacy-invite'`);
+    const replay = await invite();
+    expect(replay.statusCode).toBe(201);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(replay.json().data).toMatchObject({
+      id: initial.data.id,
+      canLinkCaregiver: true,
+      ownerProtected: false,
+    });
+    const entries = await h.context.current().query.auditLog.findMany({
+      where: (row, { eq }) => eq(row.entityId, initial.data.id),
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.details).toEqual({
+      addedRoles: ['scheduler', 'caregiver'],
+      addedExtras: ['identity.accounts.read'],
+    });
+  });
+
+  it('reactivates a pending account with a fresh invitation only', async () => {
+    const owner = await h.agency('reinvite');
+    const email = 'new@reinvite.test';
+    const { id } = (await h.invite(owner, email, ['scheduler'])).json().data;
+    await h.worker.drain();
+    const token = h.mailer.tokenFor(email);
+    h.mailer.sent.length = 0;
+    await deactivate(owner.headers, id);
+    const restored = await h.post(
+      accounts + '/' + id + '/reactivate',
+      { version: await version(owner.headers, id) },
+      { headers: owner.headers },
+    );
+    expect(restored.json().data.status).toBe('invited');
+    const preview = '/api/v1/auth/invitations/preview';
+    expect((await h.post(preview, { token })).statusCode).toBe(422);
+    await h.worker.drain();
+    expect((await h.post(preview, { token: h.mailer.tokenFor(email) })).statusCode).toBe(200);
+  });
+
+  it('applies promotions immediately and requires a code at the next administrative sign-in', async () => {
+    const owner = await h.agency('promotion');
+    const email = 'scheduler@promotion.test';
+    const staff = await h.join(owner, email, ['scheduler']);
+    const result = await grants(owner.headers, staff.id, {
+      roles: ['admin'],
+      version: await version(owner.headers, staff.id),
+    });
+    expect(result.statusCode).toBe(200);
+    expect((await get(accounts, staff.headers)).statusCode).toBe(200);
+    const current = await refresh(staff.cookie);
+    expect(current.json().data.profile.roles).toEqual(['admin']);
+    expect(
+      (await h.post('/api/v1/auth/login', { email, password: PASSWORD })).json().data.codeRequired,
+    ).toBe(true);
+  });
+
+  it('rechecks invite authority and redacts a replay after permission removal', async () => {
+    const owner = await h.agency('replay');
+    const delegate = await h.join(owner, 'delegate@replay.test', ['scheduler']);
+    const access = async (extraPermissions: string[]) =>
+      grants(owner.headers, delegate.id, {
+        roles: ['scheduler'],
+        extraPermissions,
+        version: await version(owner.headers, delegate.id),
+      });
+    const invite = () =>
+      h.invite(
+        delegate,
+        'pending@replay.test',
+        ['caregiver'],
+        {},
+        { 'idempotency-key': 'staff-invitation' },
+      );
+    await access(['identity.accounts.invite', 'identity.grants.read']);
+    expect((await invite()).json().data.effectivePermissions).toContain(
+      'selfService.schedule.read',
+    );
+    await access(['identity.accounts.invite']);
+    const replay = await invite();
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(replay.json().data.effectivePermissions).toEqual([]);
+    await access([]);
+    expect((await invite()).statusCode).toBe(403);
+  });
+
+  it.runIf(concurrent)(
+    'serializes a refresh against deactivation and invalidates any rotated cookie',
+    async () => {
+      const owner = await h.agency('rotation');
+      const staff = await h.join(owner, 'staff@rotation.test', ['scheduler']);
+      const v = await version(owner.headers, staff.id);
+      const [rotated, disabled] = await Promise.all([
+        refresh(staff.cookie),
+        h.post(
+          accounts + '/' + staff.id + '/deactivate',
+          { version: v },
+          { headers: owner.headers },
+        ),
+      ]);
+      expect(disabled.statusCode).toBe(200);
+      expect([200, 401]).toContain(rotated.statusCode);
+      await h.post(
+        accounts + '/' + staff.id + '/reactivate',
+        { version: v + 1 },
+        { headers: owner.headers },
+      );
+      expect((await refresh(staff.cookie)).statusCode).toBe(401);
+      if (rotated.statusCode === 200) {
+        expect((await refresh(rotated.cookies[0]!.value)).statusCode).toBe(401);
+      }
+    },
+  );
+
   it('keeps one active owner', async () => {
     const owner = await h.agency('lastowner');
 

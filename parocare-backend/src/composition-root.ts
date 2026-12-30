@@ -38,7 +38,13 @@ export function createRuntime(env: Env, database: DatabaseClient) {
   const audit = new DrizzleAuditLog(context, ids);
   const webAppUrl = env.WEB_APP_URL;
   const mailer = createMailer(env, logger);
-  const agency = createAgencyModule({ database: context, clock, audit });
+  const agency = createAgencyModule({
+    database: context,
+    clock,
+    audit,
+    authorizeSensitive: (actor, permission) =>
+      identity.accounts.authorizeSensitive(actor, permission),
+  });
   const notifications = createNotificationsModule({
     database: context,
     outbox,

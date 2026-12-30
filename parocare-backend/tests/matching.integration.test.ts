@@ -107,7 +107,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
       });
       let actor: SignedIn | null = null;
       if (login) {
-        await ok(owner, 'POST', `/caregivers/${person.id}/invitation`);
+        await ok(owner, 'POST', `/caregivers/${person.id}/invitation`, { version: person.version });
         await h.worker.drain();
         actor = h.signedIn(
           await h.post('/api/v1/auth/invitations/accept', {

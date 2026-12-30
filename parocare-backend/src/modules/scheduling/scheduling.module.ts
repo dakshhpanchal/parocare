@@ -1,6 +1,7 @@
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type {
+  AuthorizeSensitive,
   CaregiverLookup,
   ClientLookup,
   TravelLookup,
@@ -21,6 +22,7 @@ import { visitSeriesTable, visitsTable } from './infrastructure/tables.js';
 export function createSchedulingModule(deps: {
   database: DatabaseContext;
   records: Records;
+  authorizeSensitive: AuthorizeSensitive;
   clients: ClientLookup;
   caregivers: CaregiverLookup;
   travel: TravelLookup;
@@ -61,6 +63,7 @@ export function createSchedulingModule(deps: {
     clients,
     caregivers,
     clock,
+    deps.authorizeSensitive,
   );
   const outboxHandlers: OutboxHandlers = new Map<string, readonly OutboxHandler[]>([
     [

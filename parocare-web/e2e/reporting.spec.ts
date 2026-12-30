@@ -26,18 +26,30 @@ async function seedOwner(page: Page) {
   return owner;
 }
 
-async function createDashboardOnlyUser(page: Page, browser: Browser) {
+async function inviteReportingCaregiver(page: Page, email: string) {
   const owner = createAgency();
-  const email = uniqueEmail('report-viewer');
   await page.goto(`${WEB}/staff`);
   await signIn(page, owner.email);
 
   await page.getByRole('button', { name: 'Invite staff' }).click();
   const invite = page.getByRole('dialog');
-  await invite.getByLabel('Full name').fill('Jordan Lee');
-  await invite.getByLabel('Email').fill(email);
-  await invite.getByLabel('Role').selectOption('caregiver');
-  await invite.getByRole('button', { name: 'Send invite' }).click();
+  await invite.getByLabel('Role', { exact: true }).selectOption('caregiver');
+  await invite.getByRole('link', { name: 'Open caregivers' }).click();
+  await page.getByRole('button', { name: 'New caregiver' }).click();
+  const form = page.getByRole('dialog', { name: 'New caregiver' });
+  await form.getByLabel('Full name').fill('Jordan Lee');
+  await form.getByLabel('Email').fill(email);
+  await form.getByRole('button', { name: 'Add caregiver' }).click();
+  await page.getByRole('link', { name: 'Jordan Lee' }).click();
+  await page.getByRole('tab', { name: 'Profile' }).click();
+  await page.getByRole('button', { name: 'Invite to sign in' }).click();
+  await expect(page.getByText(`${email} · invited`)).toBeVisible();
+  await mainNav(page).getByRole('link', { name: 'Staff' }).click();
+}
+
+async function createDashboardOnlyUser(page: Page, browser: Browser) {
+  const email = uniqueEmail('report-viewer');
+  await inviteReportingCaregiver(page, email);
 
   const context = await browser.newContext();
   const staff = await context.newPage();
@@ -155,16 +167,8 @@ test('a report tab is hidden when its source permission is missing', async ({ pa
 });
 
 test('the reports page explains when the user has no reporting permission', async ({ page, browser }) => {
-  const owner = createAgency();
   const email = uniqueEmail('no-report-access');
-  await page.goto(`${WEB}/staff`);
-  await signIn(page, owner.email);
-  await page.getByRole('button', { name: 'Invite staff' }).click();
-  const invite = page.getByRole('dialog');
-  await invite.getByLabel('Full name').fill('Jordan Lee');
-  await invite.getByLabel('Email').fill(email);
-  await invite.getByLabel('Role').selectOption('caregiver');
-  await invite.getByRole('button', { name: 'Send invite' }).click();
+  await inviteReportingCaregiver(page, email);
 
   const context = await browser.newContext();
   const staff = await context.newPage();

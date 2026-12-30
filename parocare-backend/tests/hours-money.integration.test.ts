@@ -78,7 +78,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
         endsOn: null,
         payRateCents: rate,
       });
-      await ok(owner, 'POST', `/caregivers/${p.id}/invitation`);
+      await ok(owner, 'POST', `/caregivers/${p.id}/invitation`, { version: p.version });
       await h.worker.drain();
       const actor = h.signedIn(
         await h.post('/api/v1/auth/invitations/accept', {

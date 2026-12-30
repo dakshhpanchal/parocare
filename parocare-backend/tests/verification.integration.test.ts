@@ -67,7 +67,7 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
       startsOn: '2026-01-01',
       endsOn: null,
     });
-    await ok(owner, 'POST', `/caregivers/${person.id}/invitation`);
+    await ok(owner, 'POST', `/caregivers/${person.id}/invitation`, { version: person.version });
     await h.worker.drain();
     const carer = h.signedIn(
       await h.post('/api/v1/auth/invitations/accept', {

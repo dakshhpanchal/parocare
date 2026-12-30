@@ -88,13 +88,13 @@ export class AuthService {
 
   /** Resolves a request's access token against the account as it is now. */
   async authenticate(accessToken: string): Promise<Principal> {
-    const { subject } = await this.accessTokens.verify(accessToken, 'agency');
+    const { subject, sessionId } = await this.accessTokens.verify(accessToken, 'agency');
     const member = await this.member({ id: subject });
-    if (!member) {
+    if (!member || !sessionId || !(await this.sessions.isUnrevoked(sessionId, subject))) {
       throw new AuthenticationError('Invalid or expired token');
     }
     const { id, tenantId, roles } = member.account.snapshot();
-    return { actorId: id, tenantId, roles, permissions: member.account.permissions() };
+    return { actorId: id, sessionId, tenantId, roles, permissions: member.account.permissions() };
   }
 
   /** Owners and Admins get a code step instead of a session. */
@@ -122,10 +122,12 @@ export class AuthService {
       if ((await this.accounts.holdPassword(known.id)) !== known.hash) {
         return 'wrong';
       }
-      if (needsCode(known.member.account.snapshot().roles)) {
-        return (await this.loginCodes.start(known.member.account)) ?? 'tooManyCodes';
+      const current = await this.member({ id: known.id });
+      if (!current) return 'wrong';
+      if (needsCode(current.account.snapshot().roles)) {
+        return (await this.loginCodes.start(current.account)) ?? 'tooManyCodes';
       }
-      return this.signIn(known.member, 'identity.session.started', requestId);
+      return this.signIn(current, 'identity.session.started', requestId);
     });
     if (result === 'tooManyCodes') {
       this.logger.info('sign-in rejected', { requestId, tooManyCodes: true });
@@ -169,7 +171,16 @@ export class AuthService {
 
   /** A new code for a sign-in that is still waiting. */
   async resendCode(challenge: string): Promise<CodeStep> {
-    const step = await this.unitOfWork.run(() => this.loginCodes.resend(challenge));
+    const step = await this.unitOfWork.run(async () => {
+      // Serialize new challenges and resends for the subject before inspecting
+      // pending deliveries. A concurrent login cannot insert another one here.
+      const subjectId = await this.loginCodes.ownerOf(challenge);
+      if (!subjectId || (await this.loginLock.isLocked({ subjectId, audience: 'agency' }))) {
+        return null;
+      }
+      const member = await this.member({ id: subjectId });
+      return member ? this.loginCodes.resend(challenge, member.account) : null;
+    });
     if (!step) {
       throw new AuthenticationError(codeRefusal());
     }
@@ -229,7 +240,12 @@ export class AuthService {
     await this.unitOfWork.run(async () => {
       const member = await this.member({ email: normalizeEmail(email) });
       if (member) {
-        const { id, tenantId } = member.account.snapshot();
+        const { id, tenantId, version } = member.account.snapshot();
+        // Never enqueue a reset requested before deactivation or a password change
+        // after its cancellation sweep, even if the user is already active again.
+        await this.agencies.lock(tenantId);
+        const current = await this.member({ id });
+        if (current?.account.snapshot().version !== version) return;
         await this.mail.requestEmail({
           tenantId,
           userId: id,
@@ -245,6 +261,12 @@ export class AuthService {
   ): Promise<void> {
     const passwordHash = await this.passwords.hash(input.password);
     await this.unitOfWork.run(async () => {
+      // Take locks in lifecycle order: agency, deliveries, one-time link, account.
+      // A failed redemption rolls back the cancellation too.
+      const target = await this.oneTimeTokens.resetTarget(this.secrets.hash(input.token));
+      if (!target) throw new ValidationError(INVALID_LINK);
+      await this.agencies.lock(target.tenantId);
+      await this.mail.cancelEmail({ ...target, kind: IdentityEmail.PasswordReset });
       const { account, record } = await this.redeemable(input.token, 'password_reset');
       const { version, id, tenantId } = account.snapshot();
       account.changePassword(passwordHash, this.clock.now());

@@ -14,9 +14,13 @@ import {
   credentialStatus,
   type CredentialStatus,
 } from '../../../shared/eligibility/credentials.js';
-import { NotFoundError, ValidationError } from '../../../shared/errors/domain-error.js';
+import {
+  ConcurrentModificationError,
+  NotFoundError,
+  ValidationError,
+} from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
-import type { Notifier, StaffDirectory } from '../../../shared/notifications/ports.js';
+import type { Notifier } from '../../../shared/notifications/ports.js';
 import type { RecordMeta, RecordStore } from '../../../shared/persistence/record-store.js';
 import {
   assertPeriod,
@@ -62,6 +66,8 @@ export type CaregiverListQuery = {
   status?: Caregiver['status'];
 };
 
+export type AuthorizeLink = (actor: ActorContext, userId: string | null) => Promise<void>;
+
 /** Creates a caregiver account and returns its id. Checks the actor may invite. */
 export type InviteCaregiver = (
   actor: ActorContext,
@@ -69,6 +75,13 @@ export type InviteCaregiver = (
 ) => Promise<string>;
 
 type Child = RecordMeta & { caregiverId: string };
+
+function accountLinkAudit(before: Caregiver, after: Caregiver) {
+  return {
+    action: !after.userId ? 'accountUnlinked' : before.userId ? 'accountReplaced' : 'accountLinked',
+    identifiers: { previousUserId: before.userId, userId: after.userId },
+  };
+}
 
 function current(period: { startsOn: string; endsOn: string | null }, today: string): boolean {
   return period.startsOn <= today && (period.endsOn === null || period.endsOn >= today);
@@ -87,7 +100,7 @@ export class CaregiverService {
     private readonly records: Records,
     private readonly visits: FutureVisits,
     private readonly today: AgencyToday,
-    private readonly staff: () => StaffDirectory,
+    private readonly authorizeLink: AuthorizeLink,
     private readonly invite: InviteCaregiver,
     private readonly notifier: Notifier,
     private readonly areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>,
@@ -235,46 +248,49 @@ export class CaregiverService {
     input: { userId: string | null; version: number },
   ): Promise<Caregiver> {
     // It decides whose records an account opens, so it is an account change.
+    authorize(actor, P.caregivers.profiles.linkAccount);
     authorize(actor, P.identity.accounts.update);
     authorize(actor, P.caregivers.profiles.update);
     return this.records.run(async () => {
-      if (input.userId !== null) {
-        const [account] = await this.staff().contacts(actor.tenantId, [input.userId]);
-        if (!account) {
-          throw new ValidationError('Unknown account');
-        }
-      }
+      await this.authorizeLink(actor, input.userId);
       return this.records.change(
         this.caregiver,
         actor,
         id,
         input.version,
         { userId: input.userId },
-        'accountLinked',
+        accountLinkAudit,
       );
     });
   }
 
   /** Invites the caregiver to sign in, using the email on their profile. */
-  inviteToSignIn(actor: ActorContext, id: string): Promise<Caregiver> {
+  inviteToSignIn(actor: ActorContext, id: string, version: number): Promise<Caregiver> {
     authorize(actor, P.caregivers.profiles.update);
-    return this.underCaregiver(actor, id, async () => {
-      const caregiver = await this.records.require(this.caregiver, actor.tenantId, id);
-      if (caregiver.userId) {
-        throw new ValidationError('This caregiver already has a sign-in account');
-      }
-      if (!caregiver.email) {
-        throw new ValidationError('Add an email address to the profile first');
-      }
-      const userId = await this.invite(actor, { email: caregiver.email, name: caregiver.name });
-      return this.records.change(
-        this.caregiver,
-        actor,
-        id,
-        caregiver.version,
-        { userId },
-        'accountLinked',
-      );
+    authorize(actor, P.caregivers.profiles.linkAccount);
+    return this.records.run(async () => {
+      await this.authorizeLink(actor, null);
+      return this.underCaregiver(actor, id, async () => {
+        const caregiver = await this.records.require(this.caregiver, actor.tenantId, id);
+        if (caregiver.version !== version) {
+          throw new ConcurrentModificationError('Caregiver', id);
+        }
+        if (caregiver.userId) {
+          throw new ValidationError('This caregiver already has a sign-in account');
+        }
+        if (!caregiver.email) {
+          throw new ValidationError('Add an email address to the profile first');
+        }
+        const userId = await this.invite(actor, { email: caregiver.email, name: caregiver.name });
+        return this.records.change(
+          this.caregiver,
+          actor,
+          id,
+          caregiver.version,
+          { userId },
+          accountLinkAudit,
+        );
+      });
     });
   }
 

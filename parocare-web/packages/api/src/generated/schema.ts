@@ -1779,6 +1779,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                assignable: boolean;
                                 /** @enum {string} */
                                 key: "owner" | "admin" | "scheduler" | "caregiver";
                                 label: string;
@@ -1836,6 +1837,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -1897,6 +1899,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -1912,6 +1915,17 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                extraPermissions: string[];
+                                effectivePermissions: string[];
+                                grantableExtras: string[];
                             };
                             message: string;
                             meta: {
@@ -1958,6 +1972,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -1973,6 +1988,11 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
                             };
                             message: string;
                             meta: {
@@ -2018,6 +2038,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -2033,6 +2054,17 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                extraPermissions: string[];
+                                effectivePermissions: string[];
+                                grantableExtras: string[];
                             };
                             message: string;
                             meta: {
@@ -2085,6 +2117,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -2100,6 +2133,17 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                extraPermissions: string[];
+                                effectivePermissions: string[];
+                                grantableExtras: string[];
                             };
                             message: string;
                             meta: {
@@ -2155,6 +2199,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -2170,6 +2215,17 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                extraPermissions: string[];
+                                effectivePermissions: string[];
+                                grantableExtras: string[];
                             };
                             message: string;
                             meta: {
@@ -2224,6 +2280,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -2239,6 +2296,17 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                extraPermissions: string[];
+                                effectivePermissions: string[];
+                                grantableExtras: string[];
                             };
                             message: string;
                             meta: {
@@ -2287,6 +2355,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canLinkCaregiver: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: email */
@@ -2302,6 +2371,17 @@ export interface paths {
                                 updatedAt: string;
                                 extraPermissions: string[];
                                 effectivePermissions: string[];
+                                grantableExtras: string[];
+                                restrictedExtras: string[];
+                                reactivationRequiresInvite: boolean;
+                                ownerProtected: boolean;
+                                lastActiveOwner: boolean;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                extraPermissions: string[];
+                                effectivePermissions: string[];
+                                grantableExtras: string[];
                             };
                             message: string;
                             meta: {
@@ -6509,7 +6589,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {

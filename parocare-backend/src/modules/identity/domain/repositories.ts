@@ -55,8 +55,13 @@ export type OneTimeToken = {
 };
 
 export interface OneTimeTokenRepository {
+  /** Identifies the queue to invalidate before locking and consuming the token. */
+  resetTarget(tokenHash: string): Promise<{ tenantId: string; userId: string } | null>;
+  cancelAll(userId: string, at: Date): Promise<void>;
   /** Replaces any unused token the user holds for the same purpose. */
   issue(token: OneTimeToken & { tokenHash: string; createdAt: Date }): Promise<void>;
+  /** Removes a token that was never used. */
+  discard(id: string): Promise<void>;
   /** Locks the row until the unit of work ends, so a token is used once. */
   findForUpdate(tokenHash: string): Promise<OneTimeToken | null>;
   markUsed(id: string, at: Date): Promise<void>;
@@ -128,6 +133,7 @@ export type Session = {
 };
 
 export interface SessionRepository {
+  isUnrevoked(id: string, subjectId: string): Promise<boolean>;
   insert(session: Session & { tokenHash: string; createdAt: Date }): Promise<void>;
   findForUpdate(tokenHash: string): Promise<Session | null>;
   markRotated(id: string, at: Date): Promise<void>;

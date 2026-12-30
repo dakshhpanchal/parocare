@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
-import { useRecord, useWrite, type Data } from '../records/api';
+import { useOwnRecord, useWrite, type Data } from '../records/api';
 import { dayLabel, timeRange } from '../records/clock-text';
 import { FormDialog } from '../records/form-dialog';
 import { Loaded } from '../records/query-state';
@@ -18,8 +18,8 @@ type Visit = Data<'/api/v1/me/visits/{id}'>;
 const noteSchema = z.object({ body: required('a note', 5000) });
 
 function Detail({ id }: { id: string }) {
-  const path = `/me/visits/${id}`;
-  const visit = useRecord<Visit>(path);
+  const path = `/me/visits/${id}` as const;
+  const visit = useOwnRecord<Visit>(path);
   const write = useWrite();
   const canClock = useCan(Permission.selfService.visits.clock);
   const canNote = useCan(Permission.selfService.notes.create);
@@ -114,6 +114,7 @@ function Detail({ id }: { id: string }) {
                     fields={[{ name: 'body', label: 'Note', type: 'textarea' }]}
                     write={(body) => ({ method: 'POST', path: `${path}/notes`, body })}
                     done="Note added"
+                    draft={visit.draft}
                   />
                 </div>
               ) : null}
@@ -132,7 +133,7 @@ export function MyVisit({ id }: { id: string }) {
       <Link href="/my/schedule" className="text-primary underline">
         Back to my schedule
       </Link>
-      {canRead ? <Detail id={id} /> : <NoAccessState />}
+      {canRead ? <Detail key={id} id={id} /> : <NoAccessState />}
     </>
   );
 }

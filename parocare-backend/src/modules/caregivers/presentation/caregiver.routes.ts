@@ -224,9 +224,16 @@ export function registerCaregiverRoutes(app: FastifyInstance, caregivers: Caregi
 
   routes.post(
     `${byId}/invitation`,
-    { schema: { params, response: one(caregiver) } },
+    { schema: { params, body: z.strictObject({ version }), response: one(caregiver) } },
     async (request) =>
-      success(request.id, await caregivers.inviteToSignIn(actorFrom(request), request.params.id)),
+      success(
+        request.id,
+        await caregivers.inviteToSignIn(
+          actorFrom(request),
+          request.params.id,
+          request.body.version,
+        ),
+      ),
   );
 
   routes.get(

@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import type { z } from 'zod';
 
 import { useWrite, type Write } from './api';
+import { useMounted, type Draft } from './draft';
 
 type Option = { value: string; label: string };
 
@@ -37,6 +38,8 @@ type FormDialogProps<Values extends FieldValues> = {
   submit?: string;
   /** Shown above the fields, for example what the change will affect. */
   notice?: ReactNode;
+  /** Keeps typed text while a caregiver's record is hidden, and opens again with it. */
+  draft?: Draft;
 };
 
 type FormProps<Values extends FieldValues> = Omit<
@@ -52,12 +55,14 @@ function Form<Values extends FieldValues>({
   done,
   submit = 'Save',
   notice,
+  draft,
   close,
 }: FormProps<Values>) {
   const save = useWrite();
+  const mounted = useMounted();
   const form = useForm<FieldValues>({
     resolver: zodResolver(schema as z.ZodType<FieldValues, FieldValues>),
-    defaultValues: initial,
+    defaultValues: (draft?.read() as Values | undefined) ?? initial,
   });
   const errorFor = (name: string) => form.formState.errors[name]?.message as string | undefined;
 
@@ -65,13 +70,25 @@ function Form<Values extends FieldValues>({
     <form
       noValidate
       className="flex flex-col gap-3"
+      onChange={() => draft?.write(form.getValues())}
       onSubmit={form.handleSubmit(async (values) => {
+        const typed = form.getValues();
+        // Not a draft while it is being sent: bringing it back could send it twice.
+        draft?.clear();
         try {
           await save.mutateAsync(write(values as Values));
           toast.success(done);
-          close();
-        } catch {
-          // Shown from the mutation below.
+          if (!draft || mounted.current) {
+            close();
+          }
+        } catch (error) {
+          // Shown from the mutation below, unless the form was hidden while it was sending.
+          if (draft && draft.read() === undefined) {
+            draft.write(typed);
+          }
+          if (draft && !mounted.current) {
+            toast.error(`Not saved. ${(error as Error).message}`);
+          }
         }
       })}
     >
@@ -159,23 +176,31 @@ function Form<Values extends FieldValues>({
   );
 }
 
-/** A create or edit form in a dialog. Each opening starts from `initial`. */
+/** A create or edit form in a dialog. Each opening starts from `initial`, or from a kept draft. */
 export function FormDialog<Values extends FieldValues>({
   title,
   description,
   trigger,
   ...form
 }: FormDialogProps<Values>) {
-  const [open, setOpen] = useState(false);
+  const { draft } = form;
+  const [open, setOpen] = useState(() => draft?.read() !== undefined);
+  const change = (next: boolean) => {
+    // Closing a form discards what was typed in it.
+    if (!next) {
+      draft?.clear();
+    }
+    setOpen(next);
+  };
   return (
     <Dialog
       title={title}
       {...(description ? { description } : {})}
       trigger={trigger}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={change}
     >
-      <Form {...form} close={() => setOpen(false)} />
+      <Form {...form} close={() => change(false)} />
     </Dialog>
   );
 }

@@ -32,7 +32,7 @@ route → application service → repository interface
 |---|---|
 | Transactions | `UnitOfWork.run` makes repositories, audit and outbox join one transaction. A nested run is a savepoint |
 | Audit | `audit_log`; database triggers reject update, delete and truncate. Identifiers only |
-| Events | Written to `outbox_events` with the change. A worker claims them with `SKIP LOCKED`, retries with backoff and marks permanent failures. At least once, so handlers must tolerate repeats |
+| Events | Written to `outbox_events` with the change. A worker claims them with `SKIP LOCKED`, retries with backoff and marks permanent failures. At least once, so handlers must tolerate repeats. Mail is sent with no transaction open and a 30-second limit: its event is hidden for two minutes meanwhile, and the result counts only if nobody cancelled the delivery or took it over |
 | Idempotency | Optional `Idempotency-Key` header on writes. Key and work commit together; a repeat replays the response; reuse for a different request is rejected |
 | Concurrency | Integer `version` on records; stale updates return 409 |
 | Tenancy | `tenant_id` comes from the signed-in account; `activeInTenant()` starts tenant queries |
@@ -41,7 +41,7 @@ route → application service → repository interface
 
 | Item | Design |
 |---|---|
-| Access token | JWT, 15 minutes, names only the account and audience (`agency` or `platform`) |
+| Access token | JWT, 15 minutes, identifies the account and audience (`agency` or `platform`). Agency tokens also identify the issuing session for revocation checks |
 | Per request | Account status, agency status and permissions are read from the database |
 | Refresh token | Random value in an `httpOnly`, `SameSite=Strict` cookie; only its hash is stored. Rotated on use; 14 idle days. Reuse after 10 seconds revokes the whole sign-in |
 | Cookie routes | Refuse origins other than the apps |
@@ -56,7 +56,7 @@ Deployment constraint: the apps and API must be on the same site, or the cookie 
 
 ### Roles
 
-Defined in `modules/identity/domain/roles.ts`. Effective permissions are all role permissions plus personal extras. There are no removals.
+Defined in `modules/identity/domain/roles.ts`. Effective permissions combine all assigned roles with permitted extras. Credential overrides, timesheet approval and linking a caregiver account require Owner or Admin membership. The API excludes those actions from extras, including old stored grants. There are no deny lists.
 
 | Role | Holds |
 |---|---|
@@ -104,7 +104,7 @@ Next.js App Router, React 19, Tailwind 4, TanStack Query, Zustand, React Hook Fo
 | `auth` | In-memory session store and auth client; refreshes are shared across calls and tabs |
 | `permissions` | Permission catalog, `useCan`, `<Can>`; platform catalog for the admin app only |
 
-Agency app pages: `/login`, `/accept-invite`, `/forgot-password`, `/reset-password`, `/`, `/staff`, `/staff/[id]`. Other navigation entries have no pages yet. Hiding in the interface is convenience; the API enforces every rule.
+Agency app pages: `/login`, `/accept-invite`, `/forgot-password`, `/reset-password`, `/`, `/staff`, `/staff/[id]`. The API enforces every rule. See [staff access](STEP_2.md) for grant eligibility, lifecycle and session handling.
 
 ## CI
 
@@ -124,3 +124,30 @@ Agency app pages: `/login`, `/accept-invite`, `/forgot-password`, `/reset-passwo
 | Evidence | `clock_events` is append-only, keeps what was scheduled, and has no location columns |
 
 Wiring for these modules is in `src/modules/operations.ts`.
+
+### Staff integrity migration 0018
+
+Before upgrade, verify that each non-null user reference in `user_roles`, `user_permissions`, `one_time_tokens`, `login_codes` and `caregivers` matches a user by both tenant and ID. For each table, substitute its name for `user_roles` below. Stop on a nonzero count and investigate ownership before retrying.
+
+```sql
+SELECT count(*) AS incompatible
+FROM user_roles r LEFT JOIN users u ON (u.tenant_id, u.id) = (r.tenant_id, r.user_id)
+WHERE r.user_id IS NOT NULL AND u.id IS NULL;
+```
+
+Run the normal migrator in a low-traffic window. PostgreSQL builds a unique index and locks tables while validating the five new foreign keys. The migration does not rewrite accounts or grants. Failure rolls back the entire migration including its ledger entry. On an application rollback, leave the additive constraints in place. If a constraint ever needs revision, use a reviewed forward migration and a verified backup. Keep applied SQL and migration history intact.
+
+The caregiver module maps `user_id` as a nullable UUID. SQL owns both references to the identity module's `users` table so the caregiver ORM can stay independent of identity persistence. Migration 0006 references the user ID and 0018 also enforces the pair `(tenant_id, user_id)`. Neither caregiver reference cascades deletes. An unlinked profile can have a null user ID.
+
+The partial unique index `caregivers_user_uidx` from 0006 covers live links by globally unique user ID. A lookup by tenant and user with `deleted_at IS NULL` can use it and check the tenant on at most one row. A foreign-key check on physical user deletion or a user key change would also need to consider soft-deleted caregivers, so the partial index cannot cover that check. Account deactivation changes status and leaves both keys intact. The current workflows do not justify a second index. Revisit a full index in a forward migration if physical deletion or key changes become routine.
+
+### Deploying the Step 2 invitation and reset changes
+
+Follow [UPGRADE_STEP_2.md](../deploy/UPGRADE_STEP_2.md). Deploy the API and the web apps together: old caregiver invitation forms omit the required profile version and must be reloaded.
+
+The cancellation rules take effect during deactivation and password reset. They cannot retroactively cancel mail queued, or links already emailed, by an older version. `src/database/upgrade-check.ts` finds both, together with rows migration 0018 would refuse, and prints counts only. Two places use it:
+
+- `deploy/scripts/deploy.sh` stops the old API and its mail worker, backs up, and runs the check before the new version may migrate or start.
+- `src/server.ts` starts the outbox worker only once no stale delivery is queued, however the API was started. Until then the API answers requests, and it looks again every minute.
+
+A deactivation ends both invitations and resets. A password reset ends only earlier resets. This version cancels both in the same transaction as the audit entry, so in normal running the check finds nothing.

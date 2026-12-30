@@ -14,6 +14,7 @@ export type Profile = {
   name: string;
   permissions: readonly string[];
   tenantId?: string;
+  roles?: readonly string[];
   agencyName?: string;
 };
 

@@ -2,6 +2,12 @@
 
 This handover summarizes the implementation currently present in the repository. It does not establish deployment, manual acceptance, or pilot readiness. Earlier project notes remain in [history](./history/HANDOVER-2026-11-30.md). `SUBPHASE_15_IMPLEMENTATION_BRIEF.txt` is a historical pre-implementation snapshot; use current source for present behavior.
 
+## Staff, roles and permissions · 30 December 2026
+
+[Step 2](STEP_2.md) extends the existing staff and permissions implementation on `fixes`. Follow [UPGRADE_STEP_2.md](../deploy/UPGRADE_STEP_2.md) to upgrade another server; it stops for a review if old invitations or resets are still queued, and covers old logs. See also the [0018 checks and rollback guidance](ARCHITECTURE.md#staff-integrity-migration-0018). Deploy the API and agency web changes together. Existing agency access tokens without a session ID require renewal through the existing refresh cookie. No operator, login-code or lockout policy changes are required.
+
+Clients sending caregiver invitations must submit the reviewed profile version. Reload older portal tabs before sending. If a staff invitation was already accepted without a caregiver link, an Owner or Admin can link that existing account from the caregiver profile. Verify the intended person and email first. See [Caregiver sign-in and My schedule](STEP_2.md#caregiver-sign-in-and-my-schedule).
+
 ## Current status
 
 Subphases 0–15 are implemented locally. Subphase 16 hardening and pilot readiness remain outstanding, so Phase 1 is not complete. Automated checks and implementation status do not replace manual acceptance or deployed-environment validation.

@@ -8,6 +8,7 @@ export type Audience = 'agency' | 'platform';
 /** Identity only. Permissions are read from the database on every request. */
 export type AccessClaims = {
   subject: string;
+  sessionId?: string;
   audience: Audience;
 };
 
@@ -26,8 +27,8 @@ export class JwtAccessTokens implements AccessTokens {
     this.secret = new TextEncoder().encode(secret);
   }
 
-  issue({ subject, audience }: AccessClaims): Promise<string> {
-    return new SignJWT({})
+  issue({ subject, audience, sessionId }: AccessClaims): Promise<string> {
+    return new SignJWT(sessionId ? { sid: sessionId } : {})
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(subject)
       .setAudience(audience)
@@ -43,7 +44,11 @@ export class JwtAccessTokens implements AccessTokens {
         audience,
         requiredClaims: ['sub', 'exp'],
       });
-      return { subject: String(payload.sub), audience };
+      return {
+        subject: String(payload.sub),
+        audience,
+        ...(typeof payload.sid === 'string' ? { sessionId: payload.sid } : {}),
+      };
     } catch (error) {
       throw new AuthenticationError('Invalid or expired token', { cause: error });
     }

@@ -1,5 +1,6 @@
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
+import type { AuthorizeSensitive } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
 import { AreaService } from './application/area-service.js';
 import { prefixOf, type Area, type AreaTravel } from './domain/area.js';
@@ -8,7 +9,7 @@ import { areaTravelTable, serviceAreasTable } from './infrastructure/tables.js';
 export function createAreasModule(deps: {
   database: DatabaseContext;
   records: Records;
-  lockAgency: (tenantId: string) => Promise<void>;
+  authorizeSensitive: AuthorizeSensitive;
 }) {
   const areas = {
     store: new DrizzleRecordStore<Area>(deps.database, serviceAreasTable, 'Area'),
@@ -21,7 +22,7 @@ export function createAreasModule(deps: {
     audit: 'agency.areaTravel',
   };
   return {
-    areas: new AreaService(areas, travel, deps.records, deps.lockAgency),
+    areas: new AreaService(areas, travel, deps.records, deps.authorizeSensitive),
     lookup: {
       areas: (tenantId: string) => areas.store.list(tenantId),
       pairs: (tenantId: string) => travel.store.list(tenantId),

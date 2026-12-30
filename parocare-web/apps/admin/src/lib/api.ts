@@ -13,6 +13,7 @@ export const authClient = createAuthClient({
 
 export const api = createApiClient({
   baseUrl: API_BASE_URL,
+  getRequestScope: () => sessionStore.getState().user?.id ?? null,
   getToken: () => sessionStore.getState().token,
   credentials: 'include',
   onUnauthorized: () => authClient.restoreForRequest(),

@@ -1,6 +1,8 @@
-import { createTransport, type Transporter } from 'nodemailer';
+import { Socket } from 'node:net';
 
-import type { Mail, Mailer } from './mailer.js';
+import { createTransport } from 'nodemailer';
+
+import { MAIL_DEADLINE_MS, type Mail, type Mailer } from './mailer.js';
 
 export type SmtpSettings = {
   host: string;
@@ -10,14 +12,20 @@ export type SmtpSettings = {
   from: string;
 };
 
-/** Mail is sent while the delivery row is locked, so a slow server must not hold it long. */
+/** For finding the server, connecting, the greeting, and each silence after that. */
 const TIMEOUT_MS = 10_000;
 
 export class SmtpMailer implements Mailer {
-  private readonly transport: Transporter;
+  constructor(
+    private readonly settings: SmtpSettings,
+    private readonly deadlineMs = MAIL_DEADLINE_MS,
+  ) {}
 
-  constructor(private readonly settings: SmtpSettings) {
-    this.transport = createTransport({
+  async send(mail: Mail): Promise<void> {
+    const { settings } = this;
+    // Our own socket, so that a send past its deadline can be cut off rather than left running.
+    const socket = new Socket();
+    const transport = createTransport({
       host: settings.host,
       port: settings.port,
       // Port 465 starts encrypted; other ports must upgrade before signing in.
@@ -27,10 +35,22 @@ export class SmtpMailer implements Mailer {
       connectionTimeout: TIMEOUT_MS,
       greetingTimeout: TIMEOUT_MS,
       socketTimeout: TIMEOUT_MS,
+      socket,
     });
-  }
-
-  async send(mail: Mail): Promise<void> {
-    await this.transport.sendMail({ from: this.settings.from, ...mail });
+    // The timeouts above restart with every byte, so a server that drips could last for ever.
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        socket.destroy();
+        // Named as Nodemailer names its own timeouts, so that `errorCode` treats it the same.
+        const code = { code: 'ETIMEDOUT', command: 'CONN' };
+        reject(Object.assign(new Error('The mail deadline passed'), code));
+      }, this.deadlineMs);
+    });
+    try {
+      await Promise.race([transport.sendMail({ from: settings.from, ...mail }), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }

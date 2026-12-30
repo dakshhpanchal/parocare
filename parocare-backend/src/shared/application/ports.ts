@@ -1,6 +1,10 @@
 /** Questions one module asks about another's records. */
 import type { EligibilityInput, EngagementPeriod } from '../eligibility/policy.js';
 import type { Travel } from '../eligibility/travel.js';
+import type { ActorContext } from '../http/actor.js';
+
+/** Recheck current authority within the transaction, before taking operational row locks. */
+export type AuthorizeSensitive = (actor: ActorContext, permission: string) => Promise<void>;
 
 export type AffectedVisit = {
   visitId: string;
