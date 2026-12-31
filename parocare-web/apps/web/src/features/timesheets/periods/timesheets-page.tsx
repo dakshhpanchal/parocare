@@ -29,11 +29,22 @@ function Periods() {
               ),
             },
             { header: 'Caregivers', numeric: true, cell: (period) => period.caregivers },
+            { header: 'Visits', numeric: true, cell: (period) => period.visits },
             { header: 'Worked', numeric: true, cell: (period) => hoursText(period.actualMinutes) },
+            {
+              header: 'Payable',
+              numeric: true,
+              cell: (period) => hoursText(period.payableMinutes),
+            },
+            {
+              header: 'Overtime (estimate)',
+              numeric: true,
+              cell: (period) => (period.overtimeMinutes ? hoursText(period.overtimeMinutes) : '—'),
+            },
             {
               header: 'To review',
               numeric: true,
-              cell: (period) => period.needsReview || '—',
+              cell: (period) => period.needsReview + period.pending || '—',
             },
             {
               header: 'Status',
@@ -63,6 +74,12 @@ export function TimesheetsPage() {
         title="Timesheets"
         description="Hours worked in each pay period. Submit a period once every visit in it has been checked, then an owner or admin approves it."
       />
+      <p className="text-muted-foreground">
+        Visits counts every visit in the period. To review counts only those that still need a
+        decision or have not finished. Payable is worked time plus paid travel between visits.
+        Overtime is an estimate for employees under the BC rule (over 8 hours a day or 40 a week);
+        your payroll provider decides what is owed. Billable time is on each invoice draft.
+      </p>
       {canRead ? <Periods /> : <NoAccessState />}
     </>
   );

@@ -829,6 +829,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       rateCents: null,
       minimumMinutes: name === 'Doris Campbell' ? 60 : null,
       roundingMinutes: name === 'Margaret Chen' ? 15 : null,
+      roundingMethod: 'up',
       taxBasisPoints: null,
       startsOn: addDays(start, -30),
       endsOn: null,

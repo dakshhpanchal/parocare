@@ -35,6 +35,7 @@ function show(status: 'open' | 'submitted' | 'approved', drives: number, more: o
     approvedAt: null,
     rows: [],
     unknownDrives: Array.from({ length: drives }, (_, index) => drive(index)),
+    toDecide: [],
     travelReview: null,
     ...more,
   });

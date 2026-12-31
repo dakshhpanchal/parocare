@@ -5,7 +5,14 @@ import Link from 'next/link';
 
 import { useRecord } from '../../records/api';
 import { Loaded } from '../../records/query-state';
-import { AddAgreement, EditAgreement, dates, terms, type Agreement } from './agreement-form';
+import {
+  AddAgreement,
+  ChangeAgreement,
+  EditAgreement,
+  dates,
+  terms,
+  type Agreement,
+} from './agreement-form';
 
 /** All agreements, or one client's with a button to add more. */
 export function AgreementsTable({ clientId }: { clientId?: string }) {
@@ -50,7 +57,15 @@ export function AgreementsTable({ clientId }: { clientId?: string }) {
                 { header: 'Dates', cell: dates },
                 { header: 'Terms', cell: terms },
                 { header: 'Notes', cell: (item) => item.notes ?? '—' },
-                { header: 'Actions', cell: (item) => <EditAgreement agreement={item} /> },
+                {
+                  header: 'Actions',
+                  cell: (item) => (
+                    <span className="inline-flex flex-wrap gap-2">
+                      <EditAgreement agreement={item} />
+                      {item.endsOn === null ? <ChangeAgreement agreement={item} /> : null}
+                    </span>
+                  ),
+                },
               ]}
             />
           )

@@ -29,7 +29,9 @@ describe('visit exceptions', () => {
     ['early by a minute more', clock('09:00', '10:44'), ['earlyFinish']],
     ['a little late and a little early, so short', clock('09:12', '10:55'), ['short']],
     ['late, and too early', clock('09:12', '10:40'), ['earlyFinish']],
-    ['much longer', clock('08:30', '11:30'), ['long']],
+    ['much longer', clock('08:30', '11:30'), ['earlyStart', 'long']],
+    ['clocked in hours before the start', clock('03:47', '11:00'), ['earlyStart', 'long']],
+    ['clocked in early by the tolerance exactly', clock('08:45', '11:00'), []],
     ['never clocked in', clock(null), ['missed']],
     ['never clocked out', clock('09:00'), ['missingClockOut']],
     ['late and never clocked out', clock('09:30'), ['lateStart', 'missingClockOut']],
@@ -40,6 +42,20 @@ describe('visit exceptions', () => {
   it('says nothing until the visit has ended, or about a cancelled one', () => {
     expect(codes(clock(null), {}, at('10:59'))).toEqual([]);
     expect(codes(clock(null), { status: 'cancelled' })).toEqual([]);
+  });
+
+  it('checks a visit clocked out before its end at once (9.4)', () => {
+    // A 15:00 visit, clocked in at 03:47 and out a minute later, is not "Completed" unremarked.
+    const afternoon = { start: at('15:00'), end: at('17:00') };
+    const found = findExceptions(
+      { ...planned, ...afternoon },
+      clock('03:47', '03:48'),
+      at('03:50'),
+      15,
+    );
+    expect(found.map((item) => item.code)).toEqual(['earlyStart', 'earlyFinish']);
+    expect(found[0]?.message).toBe('Clocked in 11 h 13 min before the scheduled start');
+    expect(found[1]?.message).toBe('Left 13 h 12 min early');
   });
 
   it('waits out the tolerance before calling a clock-out missing', () => {

@@ -2278,10 +2278,9 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
       const url = '/verification/visits/' + made.id;
       const missed = { version, action: 'notWorked', reason: 'No time recorded' };
       if (evidence === 'clock') {
-        expect((await refusal(w.owner, 'POST', url + '/review', missed)).message).toMatch(
-          /clocked in/,
-        );
-        expect((await ok(w.owner, 'GET', url)).history).toEqual([]);
+        // A clock-in by mistake may be marked not worked (review 9.1); the clock record stays.
+        await ok(w.owner, 'POST', url + '/review', missed);
+        expect((await ok(w.owner, 'GET', url)).history).toMatchObject([{ action: 'notWorked' }]);
       } else {
         await ok(w.owner, 'POST', url + '/review', missed);
         await ok(w.owner, 'POST', url + '/review', {

@@ -19,6 +19,7 @@ export type Review = RecordMeta & {
 export const EXCEPTION_CODES = [
   'notCovered',
   'missed',
+  'earlyStart',
   'missingClockOut',
   'lateStart',
   'earlyFinish',
@@ -43,6 +44,14 @@ function minutes(from: Date, to: Date): number {
   return Math.round((to.getTime() - from.getTime()) / MINUTE);
 }
 
+/** "45 min", or "13 h 12 min" once it is an hour or more. */
+export function durationText(total: number): string {
+  const value = Math.abs(total);
+  if (value < 60) return `${value} min`;
+  const rest = value % 60;
+  return rest === 0 ? `${Math.floor(value / 60)} h` : `${Math.floor(value / 60)} h ${rest} min`;
+}
+
 /**
  * What a person should look at, from the schedule and the clock alone. Nothing here is
  * stored, so a different tolerance applies to every visit at once.
@@ -53,12 +62,13 @@ export function findExceptions(
   now: Date,
   tolerance: number,
 ): Exception[] {
-  if (planned.status === 'cancelled' || now < planned.end) {
+  const clockIn = events.find((event) => event.type === 'in')?.occurredAt;
+  const clockOut = events.find((event) => event.type === 'out')?.occurredAt;
+  // A visit clocked out before its scheduled end is checked at once, not at the end.
+  if (planned.status === 'cancelled' || (now < planned.end && !(clockIn && clockOut))) {
     return [];
   }
   const found: Exception[] = [];
-  const clockIn = events.find((event) => event.type === 'in')?.occurredAt;
-  const clockOut = events.find((event) => event.type === 'out')?.occurredAt;
   const scheduled = minutes(planned.start, planned.end);
   if (!planned.assigned && !clockIn) {
     return [{ code: 'notCovered', message: 'Nobody was assigned' }];
@@ -68,7 +78,12 @@ export function findExceptions(
   }
   const late = minutes(planned.start, clockIn);
   if (late > tolerance) {
-    found.push({ code: 'lateStart', message: `Started ${late} min late` });
+    found.push({ code: 'lateStart', message: `Started ${durationText(late)} late` });
+  } else if (-late > tolerance) {
+    found.push({
+      code: 'earlyStart',
+      message: `Clocked in ${durationText(-late)} before the scheduled start`,
+    });
   }
   if (!clockOut) {
     if (minutes(planned.end, now) > tolerance) {
@@ -78,15 +93,16 @@ export function findExceptions(
   }
   const early = minutes(clockOut, planned.end);
   if (early > tolerance) {
-    found.push({ code: 'earlyFinish', message: `Left ${early} min early` });
+    found.push({ code: 'earlyFinish', message: `Left ${durationText(early)} early` });
   }
   const actual = minutes(clockIn, clockOut);
+  const worked = `Worked ${durationText(actual)} of ${durationText(scheduled)} scheduled`;
   // Short means small lateness and early leaving that add up; each alone is named above.
-  const explained = found.length > 0;
+  const explained = found.some((item) => item.code === 'lateStart' || item.code === 'earlyFinish');
   if (actual < scheduled - tolerance && !explained) {
-    found.push({ code: 'short', message: `${actual} of ${scheduled} min` });
+    found.push({ code: 'short', message: worked });
   } else if (actual > scheduled + tolerance) {
-    found.push({ code: 'long', message: `${actual} of ${scheduled} min` });
+    found.push({ code: 'long', message: worked });
   }
   return found;
 }

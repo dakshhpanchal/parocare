@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { hoursText, timeText } from '../../records/clock-text';
+import { dayLabel, hoursText, timeRange, timeText } from '../../records/clock-text';
+import { downloadCsv } from '../../records/download';
 import { moneyText } from '../../records/money';
 import { Loaded } from '../../records/query-state';
 import { formatDate } from '../../records/values';
@@ -147,16 +148,52 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
                 {STATUSES[period.status].label}
               </StatusBadge>
             </div>
-            {unresolved > 0 && period.status === 'open' ? (
-              <Alert>
-                {unresolved} visit{unresolved === 1 ? '' : 's'} still need a decision or completion
-                on the{' '}
-                <Link href="/visits" className="underline">
-                  Visits page
-                </Link>{' '}
-                before this period can be submitted.
-              </Alert>
+            {period.toDecide.length > 0 && period.status === 'open' ? (
+              <>
+                <Alert>
+                  {period.toDecide.length === 1
+                    ? '1 visit still needs'
+                    : `${period.toDecide.length} visits still need`}{' '}
+                  a decision or completion on the{' '}
+                  <Link href="/visits" className="underline">
+                    Visits page
+                  </Link>{' '}
+                  before this period can be submitted.
+                </Alert>
+                <DataTable
+                  caption="Visits stopping this period"
+                  rows={period.toDecide}
+                  rowKey={(item) => item.visitId}
+                  columns={[
+                    {
+                      header: 'Visit',
+                      cell: (item) =>
+                        `${dayLabel(item.date)} · ${timeRange(item)} · ${item.clientName}`,
+                    },
+                    { header: 'Caregiver', cell: (item) => item.caregiverName ?? 'Nobody' },
+                    {
+                      header: 'Why',
+                      cell: (item) =>
+                        item.state === 'pending' ? 'Not finished yet' : 'Needs a decision',
+                    },
+                  ]}
+                />
+              </>
             ) : null}
+            <div>
+              <Button
+                variant="outline"
+                size="small"
+                onClick={() =>
+                  void downloadCsv(
+                    `/api/v1/timesheets/period/export?startsOn=${period.startsOn}&endsOn=${period.endsOn}`,
+                    `timesheet-${period.startsOn}-to-${period.endsOn}.csv`,
+                  ).catch(() => toast.error('The file could not be downloaded. Try again.'))
+                }
+              >
+                Download for payroll (CSV)
+              </Button>
+            </div>
             {period.status === 'submitted' && period.unknownDrives.length > 0 ? (
               <>
                 <Alert>
@@ -216,6 +253,11 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
                     header: 'Travel (paid)',
                     numeric: true,
                     cell: (row) => hoursText(row.travelMinutes),
+                  },
+                  {
+                    header: 'Overtime (estimate)',
+                    numeric: true,
+                    cell: (row) => (row.overtimeMinutes ? hoursText(row.overtimeMinutes) : '—'),
                   },
                   ...(canPay
                     ? [

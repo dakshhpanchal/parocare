@@ -107,6 +107,40 @@ describe.each(engines)('review steps 8 to 12 on $engine', ({ open }) => {
     });
   const publish = (w: World, date = MONDAY) =>
     ok(w.owner, 'POST', '/schedule/publication', { date });
+  /** Vancouver wall time on a February 2026 day. */
+  const feb = (day: number, hour: number, minute = 0) =>
+    new Date(Date.UTC(2026, 1, day, hour + 8, minute));
+  const press = (actor: SignedIn, id: string, which: 'in' | 'out', time: Date, body?: object) => {
+    h.clock.set(time);
+    return ok(actor, 'POST', `/me/visits/${id}/clock-${which}`, body);
+  };
+  const agreement = (over: object = {}) => ({
+    basis: 'actual',
+    rateCents: 3600,
+    minimumMinutes: null,
+    roundingMinutes: null,
+    roundingMethod: 'up',
+    taxBasisPoints: null,
+    startsOn: '2026-01-01',
+    endsOn: null,
+    notes: null,
+    ...over,
+  });
+  /** Asha works Monday 9:00 to 11:00 and Tuesday 9:00 to 11:00, both clocked cleanly. */
+  const workedTwoDays = async () => {
+    const w = await setup();
+    const asha = await carer(w, 'Asha');
+    const me = await login(w, asha);
+    const monday = await visit(w, { caregiverId: asha.id });
+    const tuesday = await visit(w, { caregiverId: asha.id, date: '2026-02-03' });
+    await publish(w);
+    await press(me, monday.id, 'in', feb(2, 9));
+    await press(me, monday.id, 'out', feb(2, 11));
+    await press(me, tuesday.id, 'in', feb(3, 9));
+    await press(me, tuesday.id, 'out', feb(3, 11));
+    h.clock.set(feb(5, 12));
+    return { w, asha, me, monday, tuesday };
+  };
 
   beforeAll(async () => {
     h = await createHarness(() => open(6));
@@ -161,6 +195,176 @@ describe.each(engines)('review steps 8 to 12 on $engine', ({ open }) => {
       const mail = h.mailer.sent.filter((item) => item.to === asha.email).at(-1);
       expect(mail?.text).toContain('Mon 2 Feb, 9:00 AM–11:00 AM');
       expect(mail?.text).not.toContain('Margaret');
+    });
+  });
+
+  describe('step 9: verification, timesheets and billing', () => {
+    it('9.1 corrects a wrong clock-in and keeps the clock record as it was', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const me = await login(w, asha);
+      const made = await visit(w, { caregiverId: asha.id, startMinute: 900, endMinute: 1020 });
+      await publish(w);
+      await press(me, made.id, 'in', feb(2, 3, 47));
+      await press(me, made.id, 'out', feb(2, 3, 48), { reason: 'Pressed by mistake' });
+      const url = `/verification/visits/${made.id}`;
+      const before = await ok(w.owner, 'GET', url);
+      expect(before.outcome.exceptions.map((item: Json) => item.code)).toEqual([
+        'earlyStart',
+        'earlyFinish',
+      ]);
+      h.clock.set(feb(2, 18));
+      const fixed = await ok(w.owner, 'POST', `${url}/review`, {
+        action: 'corrected',
+        reason: 'Called the client: 3 PM to 5 PM',
+        start: { date: MONDAY, minute: 900 },
+        end: { date: MONDAY, minute: 1020 },
+        version: before.visit.version,
+      });
+      expect(fixed.outcome).toMatchObject({ state: 'reviewed', actualMinutes: 120 });
+      const evidence = await ok(w.owner, 'GET', `/schedule/visits/${made.id}/evidence`);
+      expect(evidence.clock.map((item: Json) => item.at)).toEqual([
+        '2026-02-02 03:47',
+        '2026-02-02 03:48',
+      ]);
+      expect(evidence.notes.map((item: Json) => item.body)).toEqual([
+        'Left early: Pressed by mistake',
+      ]);
+    });
+
+    it('9.1 marks a visit not worked though someone clocked in by mistake', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const me = await login(w, asha);
+      const made = await visit(w, { caregiverId: asha.id });
+      await publish(w);
+      await press(me, made.id, 'in', feb(2, 9));
+      await press(me, made.id, 'out', feb(2, 9, 1));
+      const url = `/verification/visits/${made.id}`;
+      const { visit: current } = await ok(w.owner, 'GET', url);
+      const result = await ok(w.owner, 'POST', `${url}/review`, {
+        action: 'notWorked',
+        reason: 'Wrong client, did not happen',
+        version: current.version,
+      });
+      expect(result.outcome).toMatchObject({ state: 'reviewed', actualMinutes: 0 });
+    });
+
+    it('9.2 bills each visit at the rate of its own date', async () => {
+      const { w, tuesday } = await workedTwoDays();
+      const first: Json = await ok(
+        w.owner,
+        'POST',
+        `/clients/${w.client.id}/agreements`,
+        agreement(),
+      );
+      // The rate of an agreement that covers past visits is not changed in place.
+      const inPlace = await refusal(w.owner, 'PATCH', `/billing/agreements/${first.id}`, {
+        ...agreement({ rateCents: 4000 }),
+        version: first.version,
+      });
+      expect(inPlace.message).toMatch(/Change from a date/);
+      await ok(w.owner, 'POST', `/billing/agreements/${first.id}/change`, {
+        basis: 'actual',
+        rateCents: 4000,
+        minimumMinutes: null,
+        roundingMinutes: null,
+        roundingMethod: 'up',
+        taxBasisPoints: null,
+        notes: null,
+        effectiveFrom: '2026-02-03',
+        version: first.version,
+      });
+      const history = await ok(w.owner, 'GET', `/billing/agreements?clientId=${w.client.id}`);
+      expect(history.map((item: Json) => [item.startsOn, item.endsOn, item.rateCents])).toEqual([
+        ['2026-02-03', null, 4000],
+        ['2026-01-01', '2026-02-02', 3600],
+      ]);
+      const { draft } = await ok(w.owner, 'POST', '/billing/drafts', {
+        clientId: w.client.id,
+        startsOn: MONDAY,
+        endsOn: '2026-02-04',
+      });
+      const detail = await ok(w.owner, 'GET', `/billing/drafts/${draft.id}`);
+      expect(
+        detail.lines.map((line: Json) => [line.date, line.rateCents, line.amountCents]),
+      ).toEqual([
+        [MONDAY, 3600, 7200],
+        ['2026-02-03', 4000, 8000],
+      ]);
+      expect(detail.lines[1]).toMatchObject({
+        visitId: tuesday.id,
+        startMinute: 540,
+        endMinute: 660,
+        service: 'Personal care',
+        caregiverName: 'Asha',
+      });
+      expect(detail.leftOut).toEqual([]);
+    });
+
+    it('9.14 lists the visits a draft left out, and exports the draft with its dates', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const me = await login(w, asha);
+      const done = await visit(w, { caregiverId: asha.id });
+      const open = await visit(w, { caregiverId: asha.id, date: '2026-02-03' });
+      await publish(w);
+      await press(me, done.id, 'in', feb(2, 9));
+      await press(me, done.id, 'out', feb(2, 11));
+      h.clock.set(feb(5, 12));
+      await ok(w.owner, 'POST', `/clients/${w.client.id}/agreements`, agreement());
+      const { draft } = await ok(w.owner, 'POST', '/billing/drafts', {
+        clientId: w.client.id,
+        startsOn: MONDAY,
+        endsOn: '2026-02-04',
+      });
+      const detail = await ok(w.owner, 'GET', `/billing/drafts/${draft.id}`);
+      expect(detail.leftOut).toEqual([
+        {
+          visitId: open.id,
+          date: '2026-02-03',
+          reason: 'Still needs a decision on the Visits page',
+        },
+      ]);
+      const file = await call(w.owner, 'GET', `/billing/drafts/${draft.id}/export`);
+      expect(file.headers['content-type']).toContain('text/csv');
+      expect(file.body).toContain('Margaret Chen, 2 Feb 2026 to 4 Feb 2026');
+      expect(file.body).toContain('9:00 AM,11:00 AM,Personal care,Asha,120,120,0,36.00,72.00');
+      expect(file.body).toContain('Not included: Still needs a decision on the Visits page');
+    });
+
+    it('9.11 shows what stops a pay period, with payable hours, and exports it', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const me = await login(w, asha);
+      const done = await visit(w, { caregiverId: asha.id });
+      const missed = await visit(w, { caregiverId: asha.id, date: '2026-02-03' });
+      await publish(w);
+      await press(me, done.id, 'in', feb(2, 9));
+      await press(me, done.id, 'out', feb(2, 11));
+      h.clock.set(feb(5, 12));
+      const periods = await ok(w.owner, 'GET', '/timesheets');
+      const period = periods.find(
+        (item: { startsOn: string; endsOn: string }) =>
+          item.startsOn <= MONDAY && MONDAY <= item.endsOn,
+      );
+      expect(period).toMatchObject({ visits: 2, payableMinutes: 120, needsReview: 1 });
+      const span = `startsOn=${period.startsOn}&endsOn=${period.endsOn}`;
+      const detail = await ok(w.owner, 'GET', `/timesheets/period?${span}`);
+      expect(detail.toDecide).toEqual([
+        {
+          visitId: missed.id,
+          date: '2026-02-03',
+          startMinute: 540,
+          endMinute: 660,
+          clientName: 'Margaret Chen',
+          caregiverName: 'Asha',
+          state: 'needsReview',
+        },
+      ]);
+      const file = await call(w.owner, 'GET', `/timesheets/period/export?${span}`);
+      expect(file.body).toContain('Overtime hours (estimate)');
+      expect(file.body).toContain('Asha,Employee,2,4.00,2.00,2.00,0.00,0.00');
     });
   });
 });

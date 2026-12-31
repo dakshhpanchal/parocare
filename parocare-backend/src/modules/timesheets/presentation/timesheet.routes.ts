@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { actorFrom } from '../../../shared/http/actor-from.js';
 import { calendarDate, version } from '../../../shared/http/fields.js';
+import { csvDocument } from '../../../shared/csv/csv.js';
 import { success } from '../../../shared/http/response.js';
 import { successSchema } from '../../../shared/http/schemas.js';
 import type { TimesheetService } from '../application/timesheet-service.js';
@@ -20,6 +21,9 @@ const period = z.object({
   actualMinutes: z.number().int(),
   needsReview: z.number().int(),
   pending: z.number().int(),
+  visits: z.number().int(),
+  payableMinutes: z.number().int(),
+  overtimeMinutes: z.number().int(),
   /** Extra travel is not billed for this period until someone verifies what was paid. */
   travelToReview: z.boolean(),
 });
@@ -37,6 +41,7 @@ const row = z.object({
   travelMinutes: z.number().int(),
   payRateCents: z.number().int().nullable(),
   payCents: z.number().int().nullable(),
+  overtimeMinutes: z.number().int(),
 });
 const detail = z.object({
   startsOn: z.string(),
@@ -47,6 +52,18 @@ const detail = z.object({
   submittedAt: z.string().nullable(),
   approvedAt: z.string().nullable(),
   rows: z.array(row),
+  /** Visits that stop the period being submitted. */
+  toDecide: z.array(
+    z.object({
+      visitId: z.uuid(),
+      date: z.string(),
+      startMinute: z.number().int(),
+      endMinute: z.number().int(),
+      clientName: z.string(),
+      caregiverName: z.string().nullable(),
+      state: z.enum(['needsReview', 'pending']),
+    }),
+  ),
   /** Drives with no estimate, which are paid as no travel. Empty once approved. */
   unknownDrives: z.array(
     z.object({
@@ -95,6 +112,17 @@ export function registerTimesheetRoutes(app: FastifyInstance, timesheets: Timesh
     { schema: { querystring: z.object(span), response: one(detail) } },
     async (request) =>
       success(request.id, await timesheets.detail(actorFrom(request), request.query)),
+  );
+
+  routes.get(
+    `${base}/period/export`,
+    { schema: { querystring: z.object(span) } },
+    async (request, reply) => {
+      const { filename, headers, rows } = await timesheets.csv(actorFrom(request), request.query);
+      reply.header('Content-Type', 'text/csv; charset=utf-8');
+      reply.header('Content-Disposition', `attachment; filename="${filename}"`);
+      return reply.send(csvDocument(headers, rows));
+    },
   );
 
   routes.post(

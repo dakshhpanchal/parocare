@@ -104,9 +104,18 @@ export function registerMeRoutes(
 
   routes.post(
     `${base}/visits/:id/clock-out`,
-    { schema: { params, response: one(detail) } },
+    {
+      schema: {
+        params,
+        body: z.strictObject({ reason: optionalText(500).optional() }).nullish(),
+        response: one(detail),
+      },
+    },
     async (request) =>
-      success(request.id, await work.clockOut(actorFrom(request), request.params.id)),
+      success(
+        request.id,
+        await work.clockOut(actorFrom(request), request.params.id, request.body?.reason ?? null),
+      ),
   );
 
   routes.post(

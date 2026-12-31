@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite, type Data } from '../../records/api';
-import { addDays, dayLabel, timeRange } from '../../records/clock-text';
+import { addDays, dayLabel, durationText, timeRange } from '../../records/clock-text';
 import { Loaded } from '../../records/query-state';
 import { ACTIONS, type Detail } from './model';
 
@@ -26,6 +26,14 @@ const toMinute = (time: string) => {
   return hour * 60 + minute;
 };
 
+/** Minutes between two wall times, or null while either is incomplete. */
+function span(startDate: string, start: string, endDate: string, end: string): number | null {
+  if (!startDate || !start || !endDate || !end) return null;
+  const at = (date: string, time: string) =>
+    Date.parse(`${date}T00:00:00Z`) / 60_000 + toMinute(time);
+  return at(endDate, end) - at(startDate, start);
+}
+
 function Form({ detail, close }: { detail: Detail; close: () => void }) {
   const evidence = useRecord<Evidence>(`/schedule/visits/${detail.visit.id}/evidence`);
   const canCorrect = useCan(Permission.verification.clock.correct);
@@ -33,37 +41,49 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
   const { visit } = detail;
   const clocked = (type: 'in' | 'out') =>
     evidence.data?.clock.find((item) => item.type === type)?.at;
-  const both = Boolean(clocked('in') && clocked('out'));
-  const actions = [
-    ...(canCorrect ? [{ value: 'corrected', label: 'Record the actual times' }] : []),
-    ...(both ? [{ value: 'accepted', label: 'Accept the clocked times' }] : []),
-    ...(!clocked('in') ? [{ value: 'notWorked', label: 'Not worked' }] : []),
-  ];
-  const [action, setAction] = useState(actions[0]?.value ?? '');
   const recordedIn = clocked('in');
   const recordedOut = clocked('out');
+  const assigned = visit.caregiverId !== null;
+  const actions = [
+    ...(canCorrect && assigned ? [{ value: 'corrected', label: 'Record the actual times' }] : []),
+    ...(recordedIn && recordedOut
+      ? [{ value: 'accepted', label: 'Accept the clocked times' }]
+      : []),
+    // A clock-in by mistake may still be marked not worked by someone who may correct times.
+    ...(!recordedIn || canCorrect ? [{ value: 'notWorked', label: 'Not worked' }] : []),
+  ];
+  const [action, setAction] = useState(actions[0]?.value ?? '');
   const startText =
     recordedIn ??
     `${visit.date} ${String(Math.floor(visit.startMinute / 60)).padStart(2, '0')}:${String(visit.startMinute % 60).padStart(2, '0')}`;
   const [startDate, setStartDate] = useState(startText.slice(0, 10));
   const [start, setStart] = useState(startText.slice(11, 16));
-  const endDefault = recordedOut;
   const [endDate, setEndDate] = useState(
-    endDefault?.slice(0, 10) ?? (visit.endMinute > 1440 ? addDays(visit.date, 1) : visit.date),
+    recordedOut?.slice(0, 10) ?? (visit.endMinute > 1440 ? addDays(visit.date, 1) : visit.date),
   );
-  const [end, setEnd] = useState(endDefault?.slice(11, 16) ?? '');
+  const [end, setEnd] = useState(recordedOut?.slice(11, 16) ?? '');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
+  const changed = (recorded: string | undefined, date: string, time: string) =>
+    Boolean(time) && (!recorded || recorded !== `${date} ${time}`);
+  const startChanged = changed(recordedIn, startDate, start);
+  const endChanged = changed(recordedOut, endDate, end);
+  const minutes = span(startDate, start, endDate, end);
+  const scheduled = visit.endMinute - visit.startMinute;
+  const longer = minutes !== null && minutes > scheduled ? minutes - scheduled : 0;
+
   async function save() {
-    if (!reason.trim()) {
-      setProblem('Give a reason');
+    if (action !== 'accepted' && reason.trim().length < 3) {
+      setProblem('Say why, in a few words, so the change can be checked later.');
       return;
     }
-    const effectiveStartDate = recordedIn ? recordedIn.slice(0, 10) : startDate;
-    const effectiveStart = recordedIn ? recordedIn.slice(11, 16) : start;
-    if (action === 'corrected' && (!effectiveStart || !end)) {
+    if (action === 'corrected' && (!start || !end)) {
       setProblem('Enter both times');
+      return;
+    }
+    if (action === 'corrected' && minutes !== null && minutes <= 0) {
+      setProblem('The end must be after the start.');
       return;
     }
     setProblem(null);
@@ -76,11 +96,11 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
             ? {
                 action,
                 reason,
-                start: { date: effectiveStartDate, minute: toMinute(effectiveStart) },
+                start: { date: startDate, minute: toMinute(start) },
                 end: { date: endDate, minute: toMinute(end) },
                 version: visit.version,
               }
-            : { action, reason, version: visit.version },
+            : { action, reason: reason.trim() || 'Accepted as clocked', version: visit.version },
       });
       toast.success('Decision recorded');
       close();
@@ -88,6 +108,13 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
       // Shown below.
     }
   }
+
+  const badge = (isChanged: boolean, recorded: string | undefined) =>
+    isChanged ? (
+      <StatusBadge tone="warning">Corrected</StatusBadge>
+    ) : recorded ? (
+      <StatusBadge tone="success">As clocked</StatusBadge>
+    ) : null;
 
   return (
     <form
@@ -103,11 +130,17 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
       <Details
         items={[
           ['Scheduled', `${dayLabel(visit.date)} · ${timeRange(visit)}`],
-          ['Clocked in', clocked('in') ?? 'No clock-in'],
-          ['Clocked out', clocked('out') ?? 'No clock-out'],
+          ['Clocked in', recordedIn ?? 'No clock-in'],
+          ['Clocked out', recordedOut ?? 'No clock-out'],
           ['Issues', detail.outcome.exceptions.map((item) => item.message).join('. ')],
         ]}
       />
+      {!assigned ? (
+        <Alert>
+          Nobody was assigned to this visit. To record times, first assign the caregiver who did it
+          on the schedule.
+        </Alert>
+      ) : null}
       {actions.length === 0 ? (
         <Alert>You may not record a decision for this visit.</Alert>
       ) : (
@@ -118,59 +151,44 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
             onChange={(event) => setAction(event.target.value)}
             options={actions}
           />
+          {action === 'notWorked' && recordedIn ? (
+            <p className="text-muted-foreground">
+              The clock-in stays on record as evidence. The visit will count as not worked: no pay
+              and no billing.
+            </p>
+          ) : null}
           {action === 'corrected' ? (
             <div className="flex flex-col gap-3">
-              {recordedIn ? (
-                <div className="flex items-center justify-between rounded-md border bg-muted p-3">
-                  <div>
-                    <p className="text-sm font-medium">Actual start</p>
-                    <p className="text-sm tabular-nums">{recordedIn}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Recorded from caregiver phone; locked.
-                    </p>
-                  </div>
-                  <StatusBadge tone="success">Verified</StatusBadge>
+              <div className="flex flex-col gap-2 rounded-md border p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Start time</span>
+                  {badge(startChanged, recordedIn)}
                 </div>
-              ) : (
-                <div className="flex flex-col gap-2 rounded-md border p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Start time</span>
-                    <StatusBadge tone="warning">Corrected</StatusBadge>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <TextField
-                      label="Start date"
-                      type="date"
-                      value={startDate}
-                      onChange={(event) => setStartDate(event.target.value)}
-                    />
-                    <TextField
-                      label="Actual start"
-                      type="time"
-                      value={start}
-                      onChange={(event) => setStart(event.target.value)}
-                    />
-                  </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <TextField
+                    label="Start date"
+                    type="date"
+                    value={startDate}
+                    onChange={(event) => setStartDate(event.target.value)}
+                  />
+                  <TextField
+                    label="Actual start"
+                    type="time"
+                    value={start}
+                    onChange={(event) => setStart(event.target.value)}
+                  />
                 </div>
-              )}
+                {recordedIn && startChanged ? (
+                  <p className="text-xs text-muted-foreground">
+                    The phone recorded {recordedIn}. That record is kept; this correction is added
+                    beside it.
+                  </p>
+                ) : null}
+              </div>
               <div className="flex flex-col gap-2 rounded-md border p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">End time</span>
-                  <StatusBadge
-                    tone={
-                      recordedOut &&
-                      endDate === recordedOut.slice(0, 10) &&
-                      end === recordedOut.slice(11, 16)
-                        ? 'success'
-                        : 'warning'
-                    }
-                  >
-                    {recordedOut &&
-                    endDate === recordedOut.slice(0, 10) &&
-                    end === recordedOut.slice(11, 16)
-                      ? 'Verified'
-                      : 'Corrected'}
-                  </StatusBadge>
+                  {badge(endChanged, recordedOut)}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <TextField
@@ -187,10 +205,21 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
                   />
                 </div>
               </div>
+              {minutes !== null && minutes > 0 ? (
+                <p className="text-sm">
+                  {durationText(minutes)} worked, {durationText(scheduled)} scheduled.
+                </p>
+              ) : null}
+              {longer > 0 ? (
+                <Alert>
+                  This is {durationText(longer)} longer than scheduled. Pay and the client&apos;s
+                  invoice will use these times.
+                </Alert>
+              ) : null}
             </div>
           ) : null}
           <TextAreaField
-            label="Reason (required)"
+            label={action === 'accepted' ? 'Note (optional)' : 'Reason (required)'}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />

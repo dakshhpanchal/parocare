@@ -13,7 +13,7 @@ import {
 } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import { addDays } from '../../../shared/eligibility/dates.js';
-import { dayText } from '../../../shared/time/zoned.js';
+import { clockText, dayText } from '../../../shared/time/zoned.js';
 import {
   ConflictError,
   NotFoundError,
@@ -26,6 +26,22 @@ import type { ReviewService } from '../../verification/application/review-servic
 import { billedMinutes, type Agreement, type Draft, type DraftLine } from '../domain/billing.js';
 
 export type AgreementInput = Omit<NewRecord<Agreement>, 'clientId'>;
+
+/** New terms from a date. Earlier visits keep the terms they were worked under. */
+export type AgreementChange = Omit<AgreementInput, 'startsOn' | 'endsOn'> & {
+  effectiveFrom: string;
+  version: number;
+};
+
+/** What decides an amount. Changing one of these for past dates would re-price old visits. */
+const TERMS = [
+  'basis',
+  'rateCents',
+  'minimumMinutes',
+  'roundingMinutes',
+  'roundingMethod',
+  'taxBasisPoints',
+] as const;
 
 export type Excluded = { visitId: string; date: string; reason: string };
 
@@ -85,10 +101,67 @@ export class BillingService {
       await this.authorizeSensitive(actor, P.billing.agreements.update);
       const current = await this.records.require(this.agreements, actor.tenantId, id);
       await this.clients.lock(actor.tenantId, current.clientId);
+      const { date: today } = await this.clock.now(actor.tenantId);
+      const repriced = TERMS.some((key) => values[key] !== current[key]);
+      if (repriced && current.startsOn < today) {
+        throw new ValidationError(
+          'This agreement already covers past visits, so its rate and rules can’t be changed in place. Use “Change from a date” so earlier visits keep the terms they were worked under.',
+        );
+      }
       const changed = await this.records
         .change(this.agreements, actor, id, version, values)
         .catch(this.overlap);
       return this.one(actor.tenantId, changed);
+    });
+  }
+
+  /**
+   * Ends the agreement the day before and starts a copy with the new terms. Both stay listed,
+   * which is the history of the client's rates.
+   */
+  changeAgreement(actor: ActorContext, id: string, input: AgreementChange) {
+    authorize(actor, P.billing.agreements.update);
+    const { effectiveFrom, version, ...terms } = input;
+    return this.records.run(async () => {
+      await this.authorizeSensitive(actor, P.billing.agreements.update);
+      const current = await this.records.require(this.agreements, actor.tenantId, id);
+      await this.clients.lock(actor.tenantId, current.clientId);
+      if (effectiveFrom <= current.startsOn) {
+        throw new ValidationError(
+          `The new terms must start after ${dayText(current.startsOn)}, when this agreement starts. To replace it entirely, edit it instead.`,
+        );
+      }
+      if (current.endsOn !== null && effectiveFrom > current.endsOn) {
+        throw new ValidationError(
+          `This agreement ends on ${dayText(current.endsOn)}. Add a new agreement for later dates instead.`,
+        );
+      }
+      const drafts = await this.drafts.store.list(actor.tenantId, {
+        where: { clientId: current.clientId },
+      });
+      const live = drafts.filter((d) => d.status !== 'void').map((d) => d.id);
+      const billed =
+        live.length > 0
+          ? await this.lines.store.list(actor.tenantId, { where: { draftId: live, live: true } })
+          : [];
+      const late = billed.find((line) => line.date >= effectiveFrom);
+      if (late) {
+        throw new ValidationError(
+          `A visit on ${dayText(late.date)} is already on an invoice draft at the old terms. Void that draft first, or pick a later date.`,
+        );
+      }
+      await this.records.change(this.agreements, actor, id, version, {
+        endsOn: addDays(effectiveFrom, -1),
+      });
+      const created = await this.records
+        .create(this.agreements, actor, {
+          ...terms,
+          clientId: current.clientId,
+          startsOn: effectiveFrom,
+          endsOn: current.endsOn,
+        })
+        .catch(this.overlap);
+      return this.one(actor.tenantId, created);
     });
   }
 
@@ -109,7 +182,97 @@ export class BillingService {
       where: { draftId: id },
       orderBy: 'date',
     });
-    return { ...(view as Draft & { clientName: string }), lines };
+    const worked = (await this.reviews.worked(actor.tenantId, draft.startsOn, draft.endsOn)).filter(
+      (visit) => visit.clientId === draft.clientId,
+    );
+    const about = new Map(worked.map((visit) => [visit.visitId, visit]));
+    const detailed = lines
+      .map((line) => {
+        const visit = about.get(line.visitId);
+        return {
+          ...line,
+          startMinute: visit?.startMinute ?? null,
+          endMinute: visit?.endMinute ?? null,
+          service: visit?.service ?? null,
+          caregiverName: visit?.caregiverName ?? null,
+        };
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.startMinute ?? 0) - (b.startMinute ?? 0));
+    return {
+      ...(view as Draft & { clientName: string }),
+      lines: detailed,
+      leftOut: draft.status === 'void' ? [] : await this.leftOut(actor.tenantId, id, worked),
+    };
+  }
+
+  /** Visits in the draft's dates that are not on it, and why. Worked out again each time. */
+  private async leftOut(
+    tenantId: string,
+    draftId: string,
+    worked: Awaited<ReturnType<ReviewService['worked']>>,
+  ): Promise<Excluded[]> {
+    const others = await this.lines.store.list(tenantId, {
+      where: { visitId: worked.map((visit) => visit.visitId), live: true },
+    });
+    const elsewhere = new Set(others.filter((l) => l.draftId !== draftId).map((l) => l.visitId));
+    const here = new Set(others.filter((l) => l.draftId === draftId).map((l) => l.visitId));
+    const out: Excluded[] = [];
+    for (const visit of worked) {
+      if (here.has(visit.visitId)) continue;
+      const reason = elsewhere.has(visit.visitId)
+        ? 'On another draft'
+        : visit.state !== 'clean' && visit.state !== 'reviewed'
+          ? 'Still needs a decision on the Visits page'
+          : visit.actualMinutes === 0
+            ? 'Marked as not worked'
+            : 'Not billable under the agreement for this date';
+      out.push({ visitId: visit.visitId, date: visit.date, reason });
+    }
+    return out;
+  }
+
+  /** The draft as a spreadsheet, with the dates it covers in the file. */
+  async draftCsv(actor: ActorContext, id: string) {
+    const draft = await this.draft(actor, id);
+    const money = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2));
+    const clock = (minute: number | null) => (minute === null ? '' : clockText(minute));
+    const rows: unknown[][] = draft.lines
+      .filter((line) => line.live || draft.status === 'void')
+      .map((line) => [
+        line.date,
+        clock(line.startMinute),
+        clock(line.endMinute),
+        line.service ?? '',
+        line.caregiverName ?? '',
+        line.actualMinutes ?? '',
+        line.billedMinutes,
+        line.travelMinutes,
+        money(line.rateCents),
+        money(line.amountCents),
+      ]);
+    rows.push([]);
+    rows.push(['Subtotal', '', '', '', '', '', '', '', '', money(draft.subtotalCents)]);
+    rows.push(['Tax', '', '', '', '', '', '', '', '', money(draft.taxCents)]);
+    rows.push(['Total', '', '', '', '', '', '', '', '', money(draft.totalCents)]);
+    for (const item of draft.leftOut) {
+      rows.push([item.date, '', '', '', '', '', '', '', '', '', `Not included: ${item.reason}`]);
+    }
+    return {
+      filename: `invoice-draft-${draft.number}-${draft.startsOn}-to-${draft.endsOn}.csv`,
+      headers: [
+        `Date (${draft.clientName}, ${dayText(draft.startsOn)} to ${dayText(draft.endsOn)})`,
+        'Start',
+        'End',
+        'Service',
+        'Caregiver',
+        'Actual minutes',
+        'Billed minutes',
+        'Extra travel minutes',
+        'Rate per hour',
+        'Amount',
+      ],
+      rows,
+    };
   }
 
   /**

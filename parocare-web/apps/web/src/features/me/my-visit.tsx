@@ -1,19 +1,36 @@
 'use client';
 
 import { Permission, useCan } from '@parocare/permissions';
-import { Alert, Button, Details, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
+import {
+  Alert,
+  Button,
+  Details,
+  Dialog,
+  NoAccessState,
+  PageHeader,
+  StatusBadge,
+  TextAreaField,
+} from '@parocare/ui';
+import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { useOwnRecord, useWrite, type Data } from '../records/api';
-import { dayLabel, timeRange } from '../records/clock-text';
+import { dayLabel, timeRange, timeText } from '../records/clock-text';
 import { FormDialog } from '../records/form-dialog';
 import { Loaded } from '../records/query-state';
 import { required } from '../records/values';
 import { VISIT_STATUS } from './my-schedule';
 
 type Visit = Data<'/api/v1/me/visits/{id}'>;
+
+/** More than 15 minutes before the booked end, by this phone's clock. Called on a press only. */
+function early(visit: Visit): boolean {
+  const end = new Date(`${visit.date}T00:00:00`);
+  end.setMinutes(end.getMinutes() + visit.endMinute);
+  return end.getTime() - Date.now() > 15 * 60_000;
+}
 
 const noteSchema = z.object({ body: required('a note', 5000) });
 
@@ -23,10 +40,17 @@ function Detail({ id }: { id: string }) {
   const write = useWrite();
   const canClock = useCan(Permission.selfService.visits.clock);
   const canNote = useCan(Permission.selfService.notes.create);
-  const press = async (action: 'clock-in' | 'clock-out') => {
+  const [leaving, setLeaving] = useState(false);
+  const [why, setWhy] = useState('');
+  const press = async (action: 'clock-in' | 'clock-out', reason?: string) => {
     try {
-      await write.mutateAsync({ method: 'POST', path: `${path}/${action}` });
+      await write.mutateAsync({
+        method: 'POST',
+        path: `${path}/${action}`,
+        ...(reason ? { body: { reason } } : {}),
+      });
       toast.success(action === 'clock-in' ? 'Clocked in' : 'Clocked out');
+      setLeaving(false);
     } catch {
       // Shown below. Pressing again is safe.
     }
@@ -64,11 +88,37 @@ function Detail({ id }: { id: string }) {
                   <Button
                     className="h-14 text-base"
                     loading={write.isPending}
-                    onClick={() => void press('clock-out')}
+                    onClick={() => (early(data) ? setLeaving(true) : void press('clock-out'))}
                   >
                     Clock out
                   </Button>
                 ) : null}
+                <Dialog
+                  title="Leaving before the visit ends?"
+                  description={`This visit is booked until ${timeText(data.endMinute)}. Tell the office why, so they don’t have to call you.`}
+                  open={leaving}
+                  onOpenChange={setLeaving}
+                >
+                  <div className="flex flex-col gap-3">
+                    <TextAreaField
+                      label="Reason"
+                      value={why}
+                      onChange={(event) => setWhy(event.target.value)}
+                      hint="For example: the client asked me to leave early"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setLeaving(false)}>
+                        Cancel
+                      </Button>
+                      <Button
+                        loading={write.isPending}
+                        onClick={() => void press('clock-out', why.trim() || undefined)}
+                      >
+                        Clock out
+                      </Button>
+                    </div>
+                  </div>
+                </Dialog>
                 {data.status === 'scheduled' && !data.canClockIn ? (
                   <p className="text-muted-foreground">
                     You can clock in on the day of the visit, until it ends.

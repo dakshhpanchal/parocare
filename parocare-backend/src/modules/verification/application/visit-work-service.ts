@@ -100,8 +100,9 @@ export class VisitWorkService {
     return this.press(actor, id, 'in');
   }
 
-  clockOut(actor: ActorContext, id: string): Promise<OwnVisitDetail> {
-    return this.press(actor, id, 'out');
+  /** A reason for leaving before the scheduled end is kept as a note on the visit. */
+  clockOut(actor: ActorContext, id: string, reason: string | null = null): Promise<OwnVisitDetail> {
+    return this.press(actor, id, 'out', reason?.trim() || null);
   }
 
   async addNote(actor: ActorContext, id: string, body: string): Promise<OwnVisitDetail> {
@@ -143,7 +144,12 @@ export class VisitWorkService {
     };
   }
 
-  private press(actor: ActorContext, id: string, type: 'in' | 'out'): Promise<OwnVisitDetail> {
+  private press(
+    actor: ActorContext,
+    id: string,
+    type: 'in' | 'out',
+    earlyReason: string | null = null,
+  ): Promise<OwnVisitDetail> {
     authorize(actor, P.selfService.visits.clock);
     return this.records.run(async () => {
       const me = await this.self(actor);
@@ -167,6 +173,14 @@ export class VisitWorkService {
       const reason = type === 'in' ? this.whyNotIn(visit, now) : this.whyNotOut(visit, now.date);
       if (reason) {
         throw new ValidationError(reason);
+      }
+      if (type === 'out' && earlyReason) {
+        // The office sees an early finish anyway; the caregiver's reason goes with it.
+        await this.records.create(this.notes, actor, {
+          visitId: id,
+          caregiverId: me.id,
+          body: `Left early: ${earlyReason}`.slice(0, 5000),
+        });
       }
       await this.records.create(this.clocks, actor, {
         visitId: id,

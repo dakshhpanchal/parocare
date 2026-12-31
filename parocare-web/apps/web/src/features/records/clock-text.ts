@@ -79,3 +79,11 @@ export function dayLabel(date: string): string {
 export function hoursText(minutes: number): string {
   return `${Math.round((minutes / 60) * 100) / 100}h`;
 }
+
+/** "45 min", or "13 h 12 min" once it is an hour or more. */
+export function durationText(total: number): string {
+  const value = Math.abs(total);
+  if (value < 60) return `${value} min`;
+  const rest = value % 60;
+  return rest === 0 ? `${Math.floor(value / 60)} h` : `${Math.floor(value / 60)} h ${rest} min`;
+}

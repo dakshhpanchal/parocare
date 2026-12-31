@@ -3376,6 +3376,9 @@ export interface paths {
                                 actualMinutes: number;
                                 needsReview: number;
                                 pending: number;
+                                visits: number;
+                                payableMinutes: number;
+                                overtimeMinutes: number;
                                 travelToReview: boolean;
                             }[];
                             message: string;
@@ -3450,6 +3453,18 @@ export interface paths {
                                     travelMinutes: number;
                                     payRateCents: number | null;
                                     payCents: number | null;
+                                    overtimeMinutes: number;
+                                }[];
+                                toDecide: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    date: string;
+                                    startMinute: number;
+                                    endMinute: number;
+                                    clientName: string;
+                                    caregiverName: string | null;
+                                    /** @enum {string} */
+                                    state: "needsReview" | "pending";
                                 }[];
                                 unknownDrives: {
                                     /** Format: uuid */
@@ -3484,6 +3499,42 @@ export interface paths {
                             };
                         };
                     };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timesheets/period/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    startsOn: string;
+                    endsOn: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -3759,6 +3810,8 @@ export interface paths {
                                 rateCents: number | null;
                                 minimumMinutes: number | null;
                                 roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
                                 taxBasisPoints: number | null;
                                 startsOn: string;
                                 endsOn: string | null;
@@ -3809,6 +3862,11 @@ export interface paths {
                         rateCents: number | null;
                         minimumMinutes: number | null;
                         roundingMinutes: number | null;
+                        /**
+                         * @default up
+                         * @enum {string}
+                         */
+                        roundingMethod?: "up" | "nearest" | "down";
                         taxBasisPoints: number | null;
                         /** Format: date */
                         startsOn: string;
@@ -3840,6 +3898,8 @@ export interface paths {
                                 rateCents: number | null;
                                 minimumMinutes: number | null;
                                 roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
                                 taxBasisPoints: number | null;
                                 startsOn: string;
                                 endsOn: string | null;
@@ -3892,6 +3952,11 @@ export interface paths {
                         rateCents: number | null;
                         minimumMinutes: number | null;
                         roundingMinutes: number | null;
+                        /**
+                         * @default up
+                         * @enum {string}
+                         */
+                        roundingMethod?: "up" | "nearest" | "down";
                         taxBasisPoints: number | null;
                         /** Format: date */
                         startsOn: string;
@@ -3924,6 +3989,8 @@ export interface paths {
                                 rateCents: number | null;
                                 minimumMinutes: number | null;
                                 roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
                                 taxBasisPoints: number | null;
                                 startsOn: string;
                                 endsOn: string | null;
@@ -3940,6 +4007,126 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/billing/agreements/{id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        basis: "actual" | "scheduled";
+                        rateCents: number | null;
+                        minimumMinutes: number | null;
+                        roundingMinutes: number | null;
+                        /**
+                         * @default up
+                         * @enum {string}
+                         */
+                        roundingMethod?: "up" | "nearest" | "down";
+                        taxBasisPoints: number | null;
+                        notes: string | null;
+                        /** Format: date */
+                        effectiveFrom: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                clientId: string;
+                                clientName: string;
+                                /** @enum {string} */
+                                basis: "actual" | "scheduled";
+                                rateCents: number | null;
+                                minimumMinutes: number | null;
+                                roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
+                                taxBasisPoints: number | null;
+                                startsOn: string;
+                                endsOn: string | null;
+                                notes: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/drafts/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/billing/drafts": {
@@ -4130,6 +4317,16 @@ export interface paths {
                                     rateCents: number | null;
                                     amountCents: number | null;
                                     live: boolean;
+                                    startMinute: number | null;
+                                    endMinute: number | null;
+                                    service: string | null;
+                                    caregiverName: string | null;
+                                }[];
+                                leftOut: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    date: string;
+                                    reason: string;
                                 }[];
                             };
                             message: string;
@@ -10506,7 +10703,7 @@ export interface paths {
                                     actualMinutes: number | null;
                                     exceptions: {
                                         /** @enum {string} */
-                                        code: "notCovered" | "missed" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
+                                        code: "notCovered" | "missed" | "earlyStart" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
                                         message: string;
                                     }[];
                                     review: {
@@ -10612,7 +10809,7 @@ export interface paths {
                                     actualMinutes: number | null;
                                     exceptions: {
                                         /** @enum {string} */
-                                        code: "notCovered" | "missed" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
+                                        code: "notCovered" | "missed" | "earlyStart" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
                                         message: string;
                                     }[];
                                     review: {
@@ -10754,7 +10951,7 @@ export interface paths {
                                     actualMinutes: number | null;
                                     exceptions: {
                                         /** @enum {string} */
-                                        code: "notCovered" | "missed" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
+                                        code: "notCovered" | "missed" | "earlyStart" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
                                         message: string;
                                     }[];
                                     review: {
@@ -11027,7 +11224,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string | null;
+                    } | null;
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {

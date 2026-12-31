@@ -1,5 +1,8 @@
 import type { RecordMeta } from '../../../shared/persistence/record-store.js';
 
+export const ROUNDING_METHODS = ['up', 'nearest', 'down'] as const;
+export type RoundingMethod = (typeof ROUNDING_METHODS)[number];
+
 export type Agreement = RecordMeta & {
   clientId: string;
   /** Bill what was worked, or what was scheduled. */
@@ -7,8 +10,10 @@ export type Agreement = RecordMeta & {
   /** Per hour. Blank until agreed: hours are still drafted, without amounts. */
   rateCents: number | null;
   minimumMinutes: number | null;
-  /** Round each visit up to a multiple of this. */
+  /** Round each visit to a multiple of this. */
   roundingMinutes: number | null;
+  /** Which way to round, as the signed agreement says. */
+  roundingMethod: RoundingMethod;
   taxBasisPoints: number | null;
   startsOn: string;
   endsOn: string | null;
@@ -43,14 +48,19 @@ export type DraftLine = RecordMeta & {
 
 /** Minutes to bill for one visit under an agreement. */
 export function billedMinutes(
-  agreement: Pick<Agreement, 'minimumMinutes' | 'roundingMinutes'>,
+  agreement: Pick<Agreement, 'minimumMinutes' | 'roundingMinutes'> & {
+    roundingMethod?: RoundingMethod;
+  },
   minutes: number,
 ): number {
   if (minutes <= 0) {
     return 0;
   }
-  const rounded = agreement.roundingMinutes
-    ? Math.ceil(minutes / agreement.roundingMinutes) * agreement.roundingMinutes
-    : minutes;
+  const step = agreement.roundingMinutes;
+  const round = { up: Math.ceil, nearest: Math.round, down: Math.floor }[
+    agreement.roundingMethod ?? 'up'
+  ];
+  // Rounding down never takes a visit that happened to nothing.
+  const rounded = step ? Math.max(round(minutes / step) * step, step) : minutes;
   return Math.max(rounded, agreement.minimumMinutes ?? 0);
 }

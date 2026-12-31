@@ -34,6 +34,10 @@ export type WorkedVisit = {
   locationId: string;
   date: string;
   startMinute: number;
+  endMinute: number;
+  service: string | null;
+  caregiverName: string | null;
+  clientName: string;
   extraTravelAgreed: boolean;
   status: Visit['status'];
   verificationAction: Review['action'] | null;
@@ -105,6 +109,9 @@ export class ReviewService {
       if (visit.version !== input.version) {
         throw new ValidationError('The visit changed. Reload it and look again.');
       }
+      if (input.action !== 'accepted' && input.reason.trim().length < 3) {
+        throw new ValidationError('Say why, in a few words, so the change can be checked later.');
+      }
       await this.clock.holdTimezone(actor.tenantId);
       const [checked] = await this.checkVisits(actor.tenantId, [visit]);
       const outcome = (checked as CheckedVisit).outcome;
@@ -120,15 +127,15 @@ export class ReviewService {
       let actualStart: Date | null = null;
       let actualEnd: Date | null = null;
       if (input.action === 'corrected') {
-        const clockIn = events.find((e) => e.type === 'in');
-        [actualStart, actualEnd] = await this.correctedTimes(actor.tenantId, visit, input, clockIn);
+        [actualStart, actualEnd] = await this.correctedTimes(actor.tenantId, visit, input);
       } else if (
         input.action === 'accepted' &&
         !(events.some((e) => e.type === 'in') && events.some((e) => e.type === 'out'))
       ) {
         throw new ValidationError('Without both clock times, record the actual times instead');
       } else if (input.action === 'notWorked' && events.length > 0) {
-        throw new ValidationError('The caregiver clocked in, so correct the times instead');
+        // A clock-in by mistake: the clock record stays as evidence, the visit counts as not worked.
+        authorize(actor, P.verification.clock.correct);
       }
       await this.records.create(this.reviews, actor, {
         visitId,
@@ -190,6 +197,10 @@ export class ReviewService {
       locationId: visit.locationId,
       date: visit.date,
       startMinute: visit.startMinute,
+      endMinute: visit.endMinute,
+      service: visit.service,
+      caregiverName: visit.caregiverName,
+      clientName: visit.clientName,
       extraTravelAgreed: visit.extraTravelAgreed,
       status: visit.status,
       verificationAction: outcome.review?.action ?? null,
@@ -243,28 +254,26 @@ export class ReviewService {
     });
   }
 
+  /**
+   * The times the office stands behind. A wrong clock-in may be corrected too: the clock record
+   * itself is never changed, and the correction keeps who, when and why.
+   */
   private async correctedTimes(
     tenantId: string,
     visit: Visit,
     input: { start: WallTime; end: WallTime },
-    clockIn?: ClockEvent,
   ): Promise<[Date, Date]> {
+    if (!visit.caregiverId) {
+      throw new ValidationError(
+        'Nobody was assigned. Assign the caregiver who did the visit first.',
+      );
+    }
     const near = (wall: WallTime) =>
       wall.date >= addDays(visit.date, -1) && wall.date <= addDays(visit.date, 2);
     if (!near(input.start) || !near(input.end)) {
       throw new ValidationError('The times must be close to the visit date');
     }
-    const inputStart = await this.clock.toInstant(tenantId, input.start);
-    if (clockIn) {
-      const [recordedText, inputText] = await Promise.all([
-        this.clock.text(tenantId, clockIn.occurredAt),
-        this.clock.text(tenantId, inputStart),
-      ]);
-      if (recordedText !== inputText) {
-        throw new ValidationError('The recorded clock-in time cannot be changed');
-      }
-    }
-    const start = clockIn ? clockIn.occurredAt : inputStart;
+    const start = await this.clock.toInstant(tenantId, input.start);
     const end = await this.clock.toInstant(tenantId, input.end);
     const length = (end.getTime() - start.getTime()) / 60_000;
     if (length <= 0 || length > LONGEST_MINUTES) {
