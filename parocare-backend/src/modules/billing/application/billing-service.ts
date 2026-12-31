@@ -103,7 +103,8 @@ export class BillingService {
       await this.clients.lock(actor.tenantId, current.clientId);
       const { date: today } = await this.clock.now(actor.tenantId);
       const repriced = TERMS.some((key) => values[key] !== current[key]);
-      if (repriced && current.startsOn < today) {
+      // Without a rate nothing was billed yet, so the first rate may be set in place.
+      if (repriced && current.rateCents !== null && current.startsOn < today) {
         throw new ValidationError(
           'This agreement already covers past visits, so its rate and rules can’t be changed in place. Use “Change from a date” so earlier visits keep the terms they were worked under.',
         );

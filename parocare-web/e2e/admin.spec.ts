@@ -35,6 +35,6 @@ test('platform operator creates an agency and queues its owner invitation', asyn
 
   await expect(page).toHaveURL(/\/agencies\/[^/?]+\?created=1$/);
   await expect(page.getByRole('heading', { name: agencyName })).toBeVisible();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Active', { exact: true })).toBeVisible();
   expect(await mailedLink(ownerEmail)).toContain('http://localhost:3001/');
 });

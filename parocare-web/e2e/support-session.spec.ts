@@ -16,7 +16,7 @@ test('operator enters a suspended agency read-only and termination clears its co
 
   await page.getByRole('button', { name: 'Suspend agency' }).click();
   await page.getByRole('button', { name: 'Confirm suspend' }).click();
-  await expect(page.getByText('suspended', { exact: true })).toBeVisible();
+  await expect(page.getByText('Suspended', { exact: true })).toBeVisible();
 
   const normalTab = await page.context().newPage();
   await normalTab.goto('http://localhost:3001/login');

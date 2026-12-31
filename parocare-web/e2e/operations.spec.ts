@@ -290,6 +290,12 @@ test('schedules a visit, publishes it, and the caregiver works it on a phone', a
   await dialog(phone, 'Add note').getByLabel('Note').fill('Arrived, all well');
   await dialog(phone, 'Add note').getByRole('button', { name: 'Save' }).click();
   await phone.getByRole('button', { name: 'Clock out' }).click();
+  // Before the booked end, the phone asks why; the reason is optional.
+  const leaving = phone.getByRole('dialog', { name: 'Leaving before the visit ends?' });
+  if (await leaving.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await leaving.getByLabel('Reason').fill('Client asked me to leave early');
+    await leaving.getByRole('button', { name: 'Clock out' }).click();
+  }
   await expect(phone.getByText('Completed')).toBeVisible();
   await expect(phone.getByText('Key under mat')).toHaveCount(0);
 

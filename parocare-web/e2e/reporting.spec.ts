@@ -75,7 +75,7 @@ test('an authorized agency user can open the reporting dashboard', async ({ page
   await page.goto(`${WEB}/login`);
   await signIn(page, owner.email);
   await expect(page.getByRole('heading', { name: 'Operations home' })).toBeVisible();
-  await expect(page.getByText('Visits requiring verification')).toBeVisible();
+  await expect(page.getByText(/^Visits? to verify$/)).toBeVisible();
 });
 
 test('an authorized agency user can open a report and see its rows', async ({ page }) => {
@@ -108,13 +108,13 @@ test('an authorized agency user can open a report and see its rows', async ({ pa
     });
   });
   await mainNav(page).getByRole('link', { name: 'Reports' }).click();
-  await page.getByRole('tab', { name: 'Visit counts' }).click();
-  const table = page.getByRole('table', { name: 'visit-counts' });
+  await page.getByRole('tab', { name: 'Visits by status' }).click();
+  const table = page.getByRole('table', { name: 'Visits by status' });
   await expect(table).toBeVisible();
   await expect(table.getByRole('row').nth(1)).toBeVisible();
-  await page.getByRole('tab', { name: 'Continuity' }).click();
-  await expect(page.getByText('Provisional methodology: most_frequent_caregiver v1')).toBeVisible();
-  await expect(page.getByRole('table', { name: 'continuity' })).toContainText('Continuity test client');
+  await page.getByRole('tab', { name: 'Continuity of care' }).click();
+  await expect(page.getByText(/the share done by the caregiver who did the most/)).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Continuity of care' })).toContainText('Continuity test client');
   expect(continuityRequests).toBe(1);
 });
 
@@ -148,7 +148,7 @@ test('report pagination loads a distinct next page', async ({ page }) => {
   });
 
   await mainNav(page).getByRole('link', { name: 'Reports' }).click();
-  const table = page.getByRole('table', { name: 'visit-counts' });
+  const table = page.getByRole('table', { name: 'Visits by status' });
   await expect(table.getByRole('cell', { name: 'first-page-1', exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Pagination' }).getByRole('button', { name: 'Next' }).click();
   await expect(table.getByRole('cell', { name: 'second-page-only', exact: true })).toBeVisible();
