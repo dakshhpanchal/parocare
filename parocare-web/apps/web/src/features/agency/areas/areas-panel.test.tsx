@@ -11,11 +11,30 @@ import { AreasPanel } from './areas-panel';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), request: vi.fn(), getPage: vi.fn() }));
 vi.mock('../../../lib/api', () => ({ api }));
+const toast = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
 
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
+
+function showPanel() {
+  const store = createSessionStore();
+  store.getState().setSession('session', {
+    id: 'owner',
+    name: 'Owner',
+    email: 'owner@example.test',
+    permissions: [Permission.agency.settings.read, Permission.agency.settings.update],
+  });
+  render(
+    <SessionProvider store={store}>
+      <QueryClientProvider client={new QueryClient()}>
+        <AreasPanel />
+      </QueryClientProvider>
+    </SessionProvider>,
+  );
+}
 
 it('shows what removing an area touches, and new numbers when they change', async () => {
   let addresses = 3;
@@ -40,20 +59,7 @@ it('shows what removing an area touches, and new numbers when they change', asyn
     throw new ApiError('AREA_IMPACT_CHANGED', 'What uses this area has changed', null, 409);
   });
   api.request.mockResolvedValue({});
-  const store = createSessionStore();
-  store.getState().setSession('session', {
-    id: 'owner',
-    name: 'Owner',
-    email: 'owner@example.test',
-    permissions: [Permission.agency.settings.read, Permission.agency.settings.update],
-  });
-  render(
-    <SessionProvider store={store}>
-      <QueryClientProvider client={new QueryClient()}>
-        <AreasPanel />
-      </QueryClientProvider>
-    </SessionProvider>,
-  );
+  showPanel();
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Remove West' }));
   const box = within(await screen.findByRole('dialog', { name: 'Remove West?' }));
@@ -72,4 +78,37 @@ it('shows what removing an area touches, and new numbers when they change', asyn
     '/api/v1/agency/areas/west?confirmed=1-3',
     '/api/v1/agency/areas/west?confirmed=1-4',
   ]);
+});
+
+it('says an area was removed even when the refreshed list has already dropped its row', async () => {
+  const impact = {
+    addresses: 0,
+    caregivers: 0,
+    driveTimes: 0,
+    upcomingVisits: 0,
+    unsettledVisits: 0,
+    token: '1',
+  };
+  let areas = [{ id: 'west', name: 'West', postalPrefixes: [], version: 1 }];
+  api.get.mockImplementation(async (path: string) =>
+    path.endsWith('/impact') ? impact : path.endsWith('/areas') ? { areas, travel: [] } : [],
+  );
+  api.request.mockImplementation(async () => {
+    areas = [];
+    return {};
+  });
+  showPanel();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Remove West' }));
+  const box = within(await screen.findByRole('dialog', { name: 'Remove West?' }));
+  await box.findByRole('list', { name: 'What this affects' });
+  // The dialog's own refresh is slow, so the row goes while the removal is still settling.
+  api.get.mockImplementation((path: string) =>
+    path.endsWith('/impact')
+      ? new Promise((resolve) => setTimeout(() => resolve(impact), 200))
+      : Promise.resolve(path.endsWith('/areas') ? { areas, travel: [] } : []),
+  );
+  await user.click(box.getByRole('button', { name: 'Remove area' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove West' })).toBeNull());
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Area removed'));
 });

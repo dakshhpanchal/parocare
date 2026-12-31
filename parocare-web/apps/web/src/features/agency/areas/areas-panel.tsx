@@ -237,18 +237,18 @@ function RemoveArea({ area }: { area: Area }) {
         <Button
           disabled={!found || impact.isFetching}
           loading={write.isPending}
-          onClick={() => {
-            if (found) {
-              const path = `/agency/areas/${area.id}?confirmed=${encodeURIComponent(found.token)}`;
-              write.mutate(
-                { method: 'DELETE', path },
-                {
-                  onSuccess: () => {
-                    setOpen(false);
-                    toast.success('Area removed');
-                  },
-                },
-              );
+          onClick={async () => {
+            if (!found) {
+              return;
+            }
+            const path = `/agency/areas/${area.id}?confirmed=${encodeURIComponent(found.token)}`;
+            try {
+              // Awaited: the refreshed list takes this dialog away, and a `mutate` callback with it.
+              await write.mutateAsync({ method: 'DELETE', path });
+              toast.success('Area removed');
+              setOpen(false);
+            } catch {
+              // Shown above.
             }
           }}
         >

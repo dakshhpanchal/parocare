@@ -111,7 +111,7 @@ Run on 31 December 2026 from a copy of the working tree, against throwaway datab
 
 Type checks, lint and production builds passed for the backend and the web workspace. Every suite ran on the final source and tests.
 
-The Playwright failure is `matching.spec.ts`, "a postal prefix fills the area…". It waits for the "Area removed" message, which is sometimes not shown (see [Known limitations](#known-limitations)). Run 8 more times by itself, it failed twice.
+The Playwright failure is `matching.spec.ts`, "a postal prefix fills the area…". It waits for the "Area removed" message, which was sometimes not shown. Run 8 more times by itself, it failed twice. The message was a `mutate` callback, dropped when the refreshed list closed the dialog first. Fixed on 31 December 2026 in `areas-panel.tsx`.
 
 | Topic | File |
 |---|---|
@@ -130,7 +130,6 @@ The Playwright failure is `matching.spec.ts`, "a postal prefix fills the area…
 - A draft doesn't show later that extra travel was held back; the person making it is told once. The flag on the period stays until it is verified.
 - Pay rates still follow the caregiver's engagement until approval, also in a submitted period. Only drives are stored at submission.
 - References left by areas removed before this change stay in the database. They are ignored everywhere they matter, and dropped when the record is next saved.
-- After an area is removed, the "Area removed" message sometimes doesn't appear. The removal itself works. In `areas-panel.tsx` the message is a `mutate` callback, which is dropped when the refreshed list closes the dialog first. Not fixed yet.
 - An agency seeded earlier keeps its old sample addresses.
 - The letters after the first three in sample postal codes were not checked against Canada Post.
 - Addresses that no longer match after an area's prefixes change are not listed anywhere.
