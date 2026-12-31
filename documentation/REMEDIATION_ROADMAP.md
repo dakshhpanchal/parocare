@@ -171,7 +171,7 @@ Status: **AWAITING INDEPENDENT RE-REVIEW after RR1–RR7.** Built together with 
 - Useful, human-readable notifications.
 - User session isolation after sign-out and account switching.
 
-Status: NOT STARTED.
+Status: **IMPLEMENTED 1 January 2027, awaiting review.** See [STEP_8_12.md](./STEP_8_12.md#step-8--caregiver-app).
 
 ### Step 9 — Verification, Timesheets and Billing
 
@@ -194,7 +194,7 @@ Status: NOT STARTED.
 - Early clock-out reason.
 - GST/PST tax treatment requires accountant/product confirmation.
 
-Status: NOT STARTED.
+Status: **IMPLEMENTED 1 January 2027, awaiting review.** See [STEP_8_12.md](./STEP_8_12.md#step-9--verification-timesheets-and-billing).
 
 ### Step 10 — Incidents and Reports
 
@@ -213,7 +213,7 @@ Status: NOT STARTED.
 - Incident improvements.
 - Import test verification.
 
-Status: NOT STARTED.
+Status: **IMPLEMENTED 1 January 2027, awaiting review.** See [STEP_8_12.md](./STEP_8_12.md#step-10--incidents-and-reports). 10.9 (import test) waits for Meri's sample file.
 
 ### Step 11 — Admin Portal
 
@@ -230,7 +230,7 @@ Status: NOT STARTED.
 - Server-enforced read-only support access.
 - Agency suspension and duplicate-name validation.
 
-Status: NOT STARTED.
+Status: **IMPLEMENTED 1 January 2027, awaiting review.** See [STEP_8_12.md](./STEP_8_12.md#step-11--admin-portal). Session recording is not built; test agencies are not removed.
 
 ### Step 12 — Whole-Application Audit and Acceptance
 
@@ -243,7 +243,7 @@ Status: NOT STARTED.
 - Decide whether lift/special skills require credentials.
 - Full end-to-end founder acceptance testing.
 
-Status: NOT STARTED.
+Status: **PARTLY IMPLEMENTED 1 January 2027.** Audit log, demo data and isolation tests done; see [STEP_8_12.md](./STEP_8_12.md#step-12--whole-application). One date format everywhere and the founder acceptance run remain.
 
 ## OPEN / DECISION REQUIRED
 
@@ -253,20 +253,20 @@ Items the roadmap or Meri's review already marks as undecided. Each step's audit
 |---|---|---|
 | 1 | Server region (Canada). Still open question 3 in DECISIONS.md, although the step is complete | OPEN / DECISION REQUIRED |
 | 3 | Contractor location: whether to collect it at all. OFF until approved | OPEN / DECISION REQUIRED |
-| 3 | Employee location and geofencing: enablement, accuracy, radius, privacy review | OPEN / DECISION REQUIRED |
+| 3 | Employee location and geofencing | DECIDED 1 Jan 2027: built, OFF by default per agency, employees only, radius setting, disclosure, outside or missing goes to review |
 | 3 | Whether prefix changes affect existing addresses. DECISIONS.md already says they never do in bulk; confirm or change it | OPEN / DECISION REQUIRED |
 | 5 | Certificate files: where they are stored, which types and sizes, how long they are kept, who may open them | OPEN / DECISION REQUIRED |
 | 5 | What the availability scenarios in item 5.12 of Meri's review are | OPEN / DECISION REQUIRED |
 | 7 | FD-6, cited by Meri's review next to the eligibility list: what it says | OPEN / DECISION REQUIRED |
-| 7 | FD-7, cited next to employee assignment: what it says | OPEN / DECISION REQUIRED |
+| 7 | FD-7 | DECIDED 1 Jan 2027: employees may be assigned or offered; contractors offered only |
 | 7 | Whether an uncovered visit should also escalate after a set time, and after how long | OPEN / DECISION REQUIRED |
 | 9 | GST/PST on home care: ask an accountant | OPEN / DECISION REQUIRED |
-| 9 | Rounding policy: the review notes that only rounding up is offered | OPEN / DECISION REQUIRED |
-| 11 | Support sessions: agency approval, or notification only. The approved policy stands until changed | OPEN / DECISION REQUIRED |
-| 11 | Several support sessions at once: close the older one, or refuse the new one | OPEN / DECISION REQUIRED |
+| 9 | Rounding policy | DECIDED 1 Jan 2027: per agreement, up (default), nearest or down |
+| 11 | Support sessions: approval or notification | DECIDED 1 Jan 2027: no approval; the owner is notified by email and in the app |
+| 11 | Several support sessions at once | DECIDED 1 Jan 2027: one per operator; a new one ends the older |
 | 11 | Recording read-only support sessions (a proposal) | OPEN / DECISION REQUIRED |
 | 11 | Removing the test agencies: only after explicit approval | OPEN / DECISION REQUIRED |
-| 12 | Whether lifting and other special skills need a credential | OPEN / DECISION REQUIRED |
+| 12 | Whether lifting and other special skills need a credential | OPEN. Default meanwhile: skills are skills, credentials are separate; an agency that wants proof makes a credential type and requires it on the client |
 
 The full Step 3 list is in [STEP_3_AUDIT.md](./STEP_3_AUDIT.md#questions-for-the-product-owner).
 

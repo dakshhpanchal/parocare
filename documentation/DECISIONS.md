@@ -178,6 +178,29 @@ Continuity is the share of completed, verified visits assigned to the most frequ
 
 ## Support-session decisions
 
-Subphase 15 support is time-limited, audited, and read-only. A platform operator may start a session for an active or suspended agency without changing its status. The session requires a nonblank justification and lasts exactly 60 minutes; it cannot be extended or reopened. Only the operator who started it can end it, and multiple sessions may be active for one agency at the same time.
+Subphase 15 support is time-limited, audited, and read-only. A platform operator may start a session for an active or suspended agency without changing its status. The session needs a reason of at least 20 characters and lasts exactly 60 minutes; it cannot be extended or reopened. Only the operator who started it can end it.
+
+Changed 1 January 2027 (product owner): no agency approval is needed, but every owner is told in the app and by email when a session starts. The email leaves out the reason, because it may name a client. An operator has one session open at a time: starting another ends the older one. Every agency page opened during a session is recorded and shown on the session.
 
 Support access is tied to its originating operator and one target agency. The agency experience displays a persistent indicator identifying support mode and read-only access. Agency data can be viewed but not changed while support is active. Ending or expiry immediately removes support access; ordinary agency authentication remains separate. Start and end are auditable, with the operator, agency and session identified and without justification or credentials in audit details.
+
+## Review remediation decisions · 1 January 2027
+
+Chosen by the product owner while fixing steps 8 to 12 of Meri's review. Details in [STEP_8_12.md](./STEP_8_12.md).
+
+- **FD-7.** Employees can be assigned directly or sent an offer. Contractors are only ever offered.
+- **Employee location check (founder §6.3).** Built and OFF by default for every agency.
+  - Only employees are asked. A contractor's position is never kept.
+  - When it is on, the phone is asked for its position once per clock press, and the caregiver is told why.
+  - A press farther from the client's pin than the agency's radius (50–2000 m, default 200; a weak fix gets up to 100 m more), or with no location shared, is flagged for review.
+  - Without a pin on the address, nothing is compared.
+- **Rounding.** Each billing agreement rounds up (default), to the nearest step, or down.
+- **Changing a rate.** A rate in use is never changed in place. "Change from a date" ends the agreement the day before and starts a new one, so old visits keep the old rate.
+- **Tax.** GST/PST stays a per-agreement percentage. The agency's accountant decides it; Parocare gives no tax advice.
+- **Overtime.** The timesheet shows an estimate for employees only, using the BC rule: over 8 hours a day, plus straight time over 40 hours a week, Monday to Sunday. Payroll decides.
+- **Clock-ins.**
+  - A clock-in long before the start is accepted and flagged, not refused.
+  - A reason for leaving early is asked for but optional, so a press always counts.
+  - The office may correct the clock-in time. The original press stays on record.
+- **Incidents.** A type, when it happened and when the office found out are recorded. Severity has no default. An incident can't be resolved without an owner.
+- **Lifting and other special skills.** Still open. Until decided, a skill is not a credential. An agency that wants proof creates a credential type and requires it on the client.
