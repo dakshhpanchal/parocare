@@ -838,6 +838,9 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   }
   const { incidents } = operations.incidents;
   const late = await incidents.create(office, {
+    kind: 'complaint',
+    occurredAt: null,
+    officeKnewAt: null,
     summary: 'Family concern about a late arrival',
     description: 'The daughter called: the caregiver arrived after the agreed time.',
     severity: 'medium',
@@ -851,10 +854,13 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     body: 'Called the family and apologised.',
   });
   const damage = await incidents.create(office, {
+    kind: 'incident',
+    occurredAt: null,
+    officeKnewAt: null,
     summary: 'Broken vase reported',
     description: null,
     severity: 'low',
-    ownerId: null,
+    ownerId: office.actorId,
     clientId: client('James Wong').id,
     caregiverId: null,
     visitId: null,

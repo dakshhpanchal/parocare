@@ -56,6 +56,33 @@ export class DrizzleReportingRepository implements ReportingRepository {
     return Number(rows[0]?.count ?? 0);
   }
 
+  /** Offers sent and still waiting for an answer, before their deadline. */
+  async countPendingOffers(tenantId: string, now: Date) {
+    const rows = await this.db().select({ count: sql<number>`count(*)::int` })
+      .from(offersTable)
+      .where(and(
+        eq(offersTable.tenantId, tenantId),
+        isNull(offersTable.deletedAt),
+        eq(offersTable.status, 'pending'),
+        sql`${offersTable.deadlineAt} > ${now}`,
+      ));
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  /** Visits without a caregiver that this person is responsible for covering. */
+  async countMyCover(tenantId: string, userId: string) {
+    const rows = await this.db().select({ count: sql<number>`count(*)::int` })
+      .from(visitsTable)
+      .where(and(
+        eq(visitsTable.tenantId, tenantId),
+        isNull(visitsTable.deletedAt),
+        sql`${visitsTable.caregiverId} is null`,
+        eq(visitsTable.status, 'scheduled'),
+        eq(visitsTable.coverOwnerId, userId),
+      ));
+    return Number(rows[0]?.count ?? 0);
+  }
+
   async countCredentialExceptions(tenantId: string, today: string) {
     const caregivers = await this.db().select({ id: caregiversTable.id, name: caregiversTable.name })
       .from(caregiversTable).where(and(

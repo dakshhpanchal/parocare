@@ -5,9 +5,19 @@ import type { ReactNode } from 'react';
 
 export type Tab = { value: string; label: string; content: ReactNode };
 
-export function Tabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
+export function Tabs({
+  label,
+  tabs,
+  initial,
+}: {
+  label: string;
+  tabs: readonly Tab[];
+  /** The tab to open first, when it is one of them. */
+  initial?: string | null | undefined;
+}) {
+  const first = tabs.some((tab) => tab.value === initial) ? initial : tabs[0]?.value;
   return (
-    <Primitive.Root defaultValue={tabs[0]?.value ?? ''} className="flex flex-col gap-4">
+    <Primitive.Root defaultValue={first ?? ''} className="flex flex-col gap-4">
       <Primitive.List aria-label={label} className="flex gap-1 overflow-x-auto border-b">
         {tabs.map((tab) => (
           <Primitive.Trigger

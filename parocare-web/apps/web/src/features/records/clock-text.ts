@@ -1,3 +1,5 @@
+import { formatDate } from './values';
+
 /** Times arrive as the agency's wall clock and are shown as they are, never converted. */
 
 const DAY = 24 * 60;
@@ -86,4 +88,12 @@ export function durationText(total: number): string {
   if (value < 60) return `${value} min`;
   const rest = value % 60;
   return rest === 0 ? `${Math.floor(value / 60)} h` : `${Math.floor(value / 60)} h ${rest} min`;
+}
+
+/** "2026-02-02 14:30" in the agency's time, as "2 Feb 2026, 2:30 PM". */
+export function wallText(text: string | null | undefined): string {
+  if (!text) return '';
+  const [date = '', clock = '00:00'] = text.split(' ');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return text;
+  return `${formatDate(date)}, ${timeText(minuteOf(clock.slice(0, 5)))}`;
 }

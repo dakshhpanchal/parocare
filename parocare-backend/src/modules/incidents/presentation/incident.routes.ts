@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { actorFrom } from '../../../shared/http/actor-from.js';
 import {
+  calendarDate,
   idParams,
   optionalText,
   requiredText,
@@ -13,9 +14,16 @@ import {
 import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, pageQueryShape, successSchema } from '../../../shared/http/schemas.js';
 import type { IncidentService } from '../application/incident-service.js';
-import { ENTRY_KINDS, SEVERITIES } from '../domain/incident.js';
+import { ENTRY_KINDS, INCIDENT_KINDS, SEVERITIES } from '../domain/incident.js';
 
+const wall = z.strictObject({
+  date: calendarDate,
+  minute: z.number().int().min(0).max(1439),
+});
 const body = {
+  kind: z.enum(INCIDENT_KINDS).default('incident'),
+  occurredAt: wall.nullable().default(null),
+  officeKnewAt: wall.nullable().default(null),
   summary: requiredText(200),
   description: optionalText(5000),
   severity: z.enum(SEVERITIES),
@@ -28,6 +36,9 @@ const status = z.enum(['open', 'resolved']);
 const incident = z.object({
   ...saved,
   number: z.number().int(),
+  kind: z.enum(INCIDENT_KINDS),
+  occurredAt: z.string().nullable(),
+  officeKnewAt: z.string().nullable(),
   summary: z.string(),
   description: z.string().nullable(),
   severity: z.enum(SEVERITIES),
@@ -63,17 +74,24 @@ export function registerIncidentRoutes(app: FastifyInstance, incidents: Incident
           page: pageQueryShape.page,
           pageSize: pageQueryShape.pageSize,
           status: status.optional(),
+          kind: z.enum(INCIDENT_KINDS).optional(),
+          severity: z.enum(SEVERITIES).optional(),
+          clientId: z.uuid().optional(),
+          caregiverId: z.uuid().optional(),
+          ownerId: z.uuid().optional(),
+          search: z.string().trim().max(200).optional(),
         }),
         response: { 200: paginatedSchema(incident) },
       },
     },
     async (request) => {
-      const { page, pageSize, status: filter } = request.query;
-      const result = await incidents.list(actorFrom(request), {
-        page,
-        pageSize,
-        ...(filter ? { status: filter } : {}),
-      });
+      const { page, pageSize } = request.query;
+      const filters = Object.fromEntries(
+        Object.entries(request.query).filter(
+          ([key, value]) => value && !['page', 'pageSize'].includes(key),
+        ),
+      );
+      const result = await incidents.list(actorFrom(request), { ...filters, page, pageSize });
       return paginated(request.id, result.items, { page, pageSize, totalItems: result.totalItems });
     },
   );
@@ -89,6 +107,36 @@ export function registerIncidentRoutes(app: FastifyInstance, incidents: Incident
         'Incident recorded',
       );
     },
+  );
+
+  routes.get(
+    `${base}/visits`,
+    {
+      schema: {
+        querystring: z.object({ clientId: z.uuid(), date: calendarDate }),
+        response: {
+          200: successSchema(
+            z.array(
+              z.object({
+                id: z.uuid(),
+                date: z.string(),
+                startMinute: z.number().int(),
+                endMinute: z.number().int(),
+                status: z.string(),
+                service: z.string().nullable(),
+                caregiverId: z.string().nullable(),
+                caregiverName: z.string().nullable(),
+              }),
+            ),
+          ),
+        },
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        await incidents.visitsOn(actorFrom(request), request.query.clientId, request.query.date),
+      ),
   );
 
   routes.get(byId, { schema: { params, response: one } }, async (request) =>

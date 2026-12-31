@@ -11,7 +11,7 @@ import {
   TextAreaField,
   TextField,
 } from '@parocare/ui';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch, type FieldValues } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
@@ -45,6 +45,8 @@ type FormDialogProps<Values extends FieldValues> = {
   confirm?: { code: string; submit: string; body: Record<string, unknown> };
   /** Keeps typed text while a caregiver's record is hidden, and opens again with it. */
   draft?: Draft;
+  /** Told what is typed, for pick lists that depend on it. */
+  onValues?: (values: Values) => void;
 };
 
 type FormProps<Values extends FieldValues> = Omit<
@@ -62,6 +64,7 @@ function Form<Values extends FieldValues>({
   notice,
   confirm,
   draft,
+  onValues,
   close,
 }: FormProps<Values>) {
   const save = useWrite();
@@ -73,6 +76,9 @@ function Form<Values extends FieldValues>({
   });
   const typed = useWatch({ control: form.control });
   const shown = typeof fields === 'function' ? fields(typed as Values) : fields;
+  useEffect(() => {
+    onValues?.(typed as Values);
+  }, [onValues, typed]);
   const errorFor = (name: string) => form.formState.errors[name]?.message as string | undefined;
 
   return (

@@ -12,6 +12,22 @@ export const SEVERITIES: Record<Incident['severity'], { label: string; tone: Sta
   high: { label: 'High', tone: 'error' },
 };
 
+export const INCIDENT_KINDS: Record<Incident['kind'], string> = {
+  incident: 'Incident (fall, injury, damage, safety)',
+  complaint: 'Complaint',
+  medication: 'Medication event',
+  error: 'Mistake by the agency',
+  other: 'Other',
+};
+
+export const KIND_SHORT: Record<Incident['kind'], string> = {
+  incident: 'Incident',
+  complaint: 'Complaint',
+  medication: 'Medication',
+  error: 'Mistake',
+  other: 'Other',
+};
+
 export const STATUSES: Record<Incident['status'], { label: string; tone: StatusTone }> = {
   open: { label: 'Open', tone: 'warning' },
   resolved: { label: 'Resolved', tone: 'success' },

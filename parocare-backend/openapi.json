@@ -6401,6 +6401,18 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "pendingOffers": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "myCover": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -6409,7 +6421,9 @@
                         "credentialExceptions",
                         "timesheetsAwaitingAction",
                         "openIncidents",
-                        "invoiceDrafts"
+                        "invoiceDrafts",
+                        "pendingOffers",
+                        "myCover"
                       ],
                       "additionalProperties": false
                     },
@@ -10163,6 +10177,73 @@
             "in": "query",
             "name": "status",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "incident",
+                "complaint",
+                "medication",
+                "error",
+                "other"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "in": "query",
+            "name": "severity",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "clientId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "caregiverId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "ownerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
           }
         ],
         "responses": {
@@ -10198,6 +10279,24 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "incident",
+                              "complaint",
+                              "medication",
+                              "error",
+                              "other"
+                            ]
+                          },
+                          "occurredAt": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "officeKnewAt": {
+                            "nullable": true,
+                            "type": "string"
                           },
                           "summary": {
                             "type": "string"
@@ -10261,6 +10360,9 @@
                           "id",
                           "version",
                           "number",
+                          "kind",
+                          "occurredAt",
+                          "officeKnewAt",
                           "summary",
                           "description",
                           "severity",
@@ -10349,6 +10451,61 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "kind": {
+                    "default": "incident",
+                    "type": "string",
+                    "enum": [
+                      "incident",
+                      "complaint",
+                      "medication",
+                      "error",
+                      "other"
+                    ]
+                  },
+                  "occurredAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "officeKnewAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
                   "summary": {
                     "type": "string",
                     "minLength": 1,
@@ -10439,6 +10596,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -10537,6 +10712,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -10553,6 +10731,133 @@
                         "timeline"
                       ],
                       "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/visits": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "clientId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "date",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "startMinute": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "endMinute": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "caregiverId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "caregiverName": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "date",
+                          "startMinute",
+                          "endMinute",
+                          "status",
+                          "service",
+                          "caregiverId",
+                          "caregiverName"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "message": {
                       "type": "string"
@@ -10637,6 +10942,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -10735,6 +11058,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -10796,6 +11122,61 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "kind": {
+                    "default": "incident",
+                    "type": "string",
+                    "enum": [
+                      "incident",
+                      "complaint",
+                      "medication",
+                      "error",
+                      "other"
+                    ]
+                  },
+                  "occurredAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "officeKnewAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
                   "summary": {
                     "type": "string",
                     "minLength": 1,
@@ -10905,6 +11286,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -11003,6 +11402,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -11132,6 +11534,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -11230,6 +11650,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -11358,6 +11781,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -11456,6 +11897,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -11584,6 +12028,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -11682,6 +12144,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",

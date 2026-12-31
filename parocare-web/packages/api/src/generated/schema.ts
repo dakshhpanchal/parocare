@@ -2915,6 +2915,8 @@ export interface paths {
                                 timesheetsAwaitingAction: number | null;
                                 openIncidents: number | null;
                                 invoiceDrafts: number | null;
+                                pendingOffers: number | null;
+                                myCover: number | null;
                             };
                             message: string;
                             meta: {
@@ -4468,6 +4470,12 @@ export interface paths {
                     page?: number;
                     pageSize?: number;
                     status?: "open" | "resolved";
+                    kind?: "incident" | "complaint" | "medication" | "error" | "other";
+                    severity?: "low" | "medium" | "high";
+                    clientId?: string;
+                    caregiverId?: string;
+                    ownerId?: string;
+                    search?: string;
                 };
                 header?: never;
                 path?: never;
@@ -4489,6 +4497,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4532,6 +4544,23 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /**
+                         * @default incident
+                         * @enum {string}
+                         */
+                        kind?: "incident" | "complaint" | "medication" | "error" | "other";
+                        /** @default null */
+                        occurredAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
+                        /** @default null */
+                        officeKnewAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
                         summary: string;
                         description: string | null;
                         /** @enum {string} */
@@ -4562,6 +4591,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4602,6 +4635,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    clientId: string;
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                date: string;
+                                startMinute: number;
+                                endMinute: number;
+                                status: string;
+                                service: string | null;
+                                caregiverId: string | null;
+                                caregiverName: string | null;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{id}": {
         parameters: {
             query?: never;
@@ -4634,6 +4725,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4685,6 +4780,23 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /**
+                         * @default incident
+                         * @enum {string}
+                         */
+                        kind?: "incident" | "complaint" | "medication" | "error" | "other";
+                        /** @default null */
+                        occurredAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
+                        /** @default null */
+                        officeKnewAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
                         summary: string;
                         description: string | null;
                         /** @enum {string} */
@@ -4716,6 +4828,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4794,6 +4910,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4875,6 +4995,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4956,6 +5080,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */

@@ -367,4 +367,115 @@ describe.each(engines)('review steps 8 to 12 on $engine', ({ open }) => {
       expect(file.body).toContain('Asha,Employee,2,4.00,2.00,2.00,0.00,0.00');
     });
   });
+
+  describe('step 10: incidents and reports', () => {
+    const incident = (over: object = {}) => ({
+      kind: 'complaint',
+      occurredAt: { date: MONDAY, minute: 600 },
+      officeKnewAt: { date: MONDAY, minute: 660 },
+      summary: 'Family says the caregiver was rude',
+      description: null,
+      severity: 'medium',
+      ownerId: null,
+      clientId: null,
+      caregiverId: null,
+      visitId: null,
+      ...over,
+    });
+
+    it('10.1 keeps the type, when it happened and when the office heard', async () => {
+      const w = await setup();
+      h.clock.set(feb(3, 9));
+      const made = await ok(w.owner, 'POST', '/incidents', incident({ clientId: w.client.id }));
+      expect(made).toMatchObject({
+        kind: 'complaint',
+        occurredAt: '2026-02-02 10:00',
+        officeKnewAt: '2026-02-02 11:00',
+        clientName: 'Margaret Chen',
+      });
+      expect(made.timeline[0].body).toBe('Recorded as a complaint with medium severity');
+      const backwards = await refusal(
+        w.owner,
+        'POST',
+        '/incidents',
+        incident({ officeKnewAt: { date: MONDAY, minute: 540 } }),
+      );
+      expect(backwards.message).toMatch(/before it happened/);
+    });
+
+    it('10.2 lists the client’s visits that day so one can be linked', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const made = await visit(w, { caregiverId: asha.id });
+      const found = await ok(
+        w.owner,
+        'GET',
+        `/incidents/visits?clientId=${w.client.id}&date=${MONDAY}`,
+      );
+      expect(found).toMatchObject([{ id: made.id, startMinute: 540, caregiverName: 'Asha' }]);
+    });
+
+    it('10.3 filters incidents by type and words', async () => {
+      const w = await setup();
+      h.clock.set(feb(3, 9));
+      await ok(w.owner, 'POST', '/incidents', incident());
+      await ok(
+        w.owner,
+        'POST',
+        '/incidents',
+        incident({
+          kind: 'medication',
+          summary: 'Missed the morning pills',
+          occurredAt: null,
+          officeKnewAt: null,
+        }),
+      );
+      const pills = await ok(w.owner, 'GET', '/incidents?search=pills');
+      expect(pills.map((item: Json) => item.summary)).toEqual(['Missed the morning pills']);
+      const complaints = await ok(w.owner, 'GET', '/incidents?kind=complaint');
+      expect(complaints.map((item: Json) => item.kind)).toEqual(['complaint']);
+    });
+
+    it('10.4 needs an owner before an incident is resolved', async () => {
+      const w = await setup();
+      h.clock.set(feb(3, 9));
+      const made = await ok(w.owner, 'POST', '/incidents', incident());
+      const refused = await refusal(w.owner, 'POST', `/incidents/${made.id}/resolve`, {
+        resolution: 'Spoke to the family',
+        version: made.version,
+      });
+      expect(refused.message).toMatch(/owner first/);
+    });
+
+    it('10.6 counts offers waiting for an answer on the dashboard', async () => {
+      const w = await setup();
+      const sam = await carer(w, 'Sam', 'contractor');
+      await login(w, sam);
+      const made = await visit(w);
+      await ok(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: made.version,
+        caregiverId: sam.id,
+        deadlineMinutes: 240,
+        message: null,
+      });
+      const board = await ok(w.owner, 'GET', '/reporting/dashboard');
+      expect(board.pendingOffers).toBe(1);
+    });
+
+    it('10.10 exports a report in plain words, with its period', async () => {
+      const w = await setup();
+      await visit(w);
+      const file = await call(
+        w.owner,
+        'GET',
+        `/reporting/reports/visit-counts/export?from=${MONDAY}&to=${MONDAY}`,
+      );
+      expect(file.headers['content-disposition']).toContain(
+        `visit-counts-${MONDAY}-to-${MONDAY}.csv`,
+      );
+      expect(file.body).toContain('Visits by status, 2 Feb 2026 to 2 Feb 2026');
+      expect(file.body).toContain('Scheduled');
+      expect(file.body).not.toContain('in_progress');
+    });
+  });
 });

@@ -31,6 +31,7 @@ export type ApprovedWorkHourRow = {
 export type ReplacementRow = Record<string, unknown> & {
   visitDate: string;
   callOffReason: string;
+  callOffCaregiverName: string | null;
   offerStatus: 'pending' | 'accepted' | 'declined' | 'expired' | 'confirmed' | 'withdrawn' | null;
   offerDeadlineAt: Date | null;
   offerRespondedAt: Date | null;
@@ -51,6 +52,8 @@ export type TimesheetDraftRow = Record<string, unknown>;
 export interface ReportingRepository {
   countVisitsRequiringVerification(tenantId: string): Promise<number>;
   countUncoveredVisits(tenantId: string): Promise<number>;
+  countPendingOffers(tenantId: string, now: Date): Promise<number>;
+  countMyCover(tenantId: string, userId: string): Promise<number>;
   countCredentialExceptions(tenantId: string, today: string): Promise<number>;
   countTimesheetsAwaitingAction(tenantId: string): Promise<number>;
   countOpenIncidents(tenantId: string): Promise<number>;

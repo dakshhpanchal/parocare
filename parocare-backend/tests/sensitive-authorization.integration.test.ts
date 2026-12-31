@@ -264,6 +264,9 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
     });
     const incident = held.ready.then(() =>
       h.operations.incidents.incidents.create(actor, {
+        kind: 'incident',
+        occurredAt: null,
+        officeKnewAt: null,
         summary: 'Late arrival',
         description: null,
         severity: 'low',
