@@ -14,7 +14,7 @@ Fork branch `feat/review-steps-8-12`, built on fork PR #1 (steps 1–7). What ch
 
 - **Migrations 0029 to 0033:** notification email copy, agreement rounding, incident type and times, agency province, and the location check. They only add columns, with defaults, so run them before starting the new API.
 - **Clients must send the new fields:** `locationCheck` and `locationRadiusMeters` on agency settings. Both have defaults, so older clients keep working.
-- **Not yet run:** the PostgreSQL tests and Playwright. Docker was off, so only PGlite was used. Run `npm run test:postgres` (backend) and the e2e suite before release.
+- **Not yet run:** the PostgreSQL tests and Playwright. Docker was off, so only PGlite was used. Before release, run the backend tests with `TEST_DATABASE_URL` set to a PostgreSQL database, and run the e2e suite.
 
 ## Current status
 
