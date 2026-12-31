@@ -12,6 +12,7 @@ import {
 import Link from 'next/link';
 
 import { useRecord, type Data } from '../../records/api';
+import { Searched } from '../../records/searched';
 import { dayLabel, timeRange } from '../../records/clock-text';
 import { Loaded } from '../../records/query-state';
 
@@ -33,65 +34,73 @@ function Queue() {
         items.length === 0 ? (
           <EmptyState title="Everything is covered" message="For the next four weeks." />
         ) : (
-          <DataTable
-            caption="Visits needing cover"
+          <Searched
             rows={items}
-            rowKey={(item) => item.visit.id}
-            columns={[
-              {
-                header: 'Priority',
-                cell: (item) =>
-                  item.priority === 'EP0' ? (
-                    <StatusBadge tone="error">EP0 · never miss</StatusBadge>
-                  ) : (
-                    'EP1'
-                  ),
-              },
-              {
-                header: 'Visit',
-                cell: ({ visit }) => (
-                  <Link
-                    href={`/coverage/${visit.id}`}
-                    className="font-medium text-primary underline"
-                  >
-                    {dayLabel(visit.date)} · {timeRange(visit)} · {visit.clientName}
-                  </Link>
-                ),
-              },
-              { header: 'Reason', cell: (item) => item.reason },
-              {
-                header: 'Offers',
-                cell: (item) =>
-                  `${item.pendingOffers} waiting${
-                    item.acceptedOffers ? `, ${item.acceptedOffers} accepted` : ''
-                  }`,
-              },
-              {
-                header: 'Finding cover',
-                // While someone is still assigned there is nothing to find yet.
-                cell: ({ visit, owner }) =>
-                  visit.caregiverId || visit.ended
-                    ? ''
-                    : (owner?.name ??
-                      (visit.published ? (
-                        <StatusBadge tone="error">Owner needed</StatusBadge>
+            label="Search by client"
+            text={({ visit }) => [visit.clientName, visit.caregiverName ?? null]}
+          >
+            {(found) => (
+              <DataTable
+                caption="Visits needing cover"
+                rows={found}
+                rowKey={(item) => item.visit.id}
+                columns={[
+                  {
+                    header: 'Priority',
+                    cell: (item) =>
+                      item.priority === 'EP0' ? (
+                        <StatusBadge tone="error">EP0 · never miss</StatusBadge>
                       ) : (
-                        'Nobody yet'
-                      ))),
-              },
-              {
-                header: 'Status',
-                cell: (item) =>
-                  item.visit.ended ? (
-                    <StatusBadge>Ended</StatusBadge>
-                  ) : (
-                    <StatusBadge tone={statuses[item.status].tone}>
-                      {statuses[item.status].label}
-                    </StatusBadge>
-                  ),
-              },
-            ]}
-          />
+                        'EP1'
+                      ),
+                  },
+                  {
+                    header: 'Visit',
+                    cell: ({ visit }) => (
+                      <Link
+                        href={`/coverage/${visit.id}`}
+                        className="font-medium text-primary underline"
+                      >
+                        {dayLabel(visit.date)} · {timeRange(visit)} · {visit.clientName}
+                      </Link>
+                    ),
+                  },
+                  { header: 'Reason', cell: (item) => item.reason },
+                  {
+                    header: 'Offers',
+                    cell: (item) =>
+                      `${item.pendingOffers} waiting${
+                        item.acceptedOffers ? `, ${item.acceptedOffers} accepted` : ''
+                      }`,
+                  },
+                  {
+                    header: 'Finding cover',
+                    // While someone is still assigned there is nothing to find yet.
+                    cell: ({ visit, owner }) =>
+                      visit.caregiverId || visit.ended
+                        ? ''
+                        : (owner?.name ??
+                          (visit.published ? (
+                            <StatusBadge tone="error">Owner needed</StatusBadge>
+                          ) : (
+                            'Nobody yet'
+                          ))),
+                  },
+                  {
+                    header: 'Status',
+                    cell: (item) =>
+                      item.visit.ended ? (
+                        <StatusBadge>Ended</StatusBadge>
+                      ) : (
+                        <StatusBadge tone={statuses[item.status].tone}>
+                          {statuses[item.status].label}
+                        </StatusBadge>
+                      ),
+                  },
+                ]}
+              />
+            )}
+          </Searched>
         )
       }
     </Loaded>

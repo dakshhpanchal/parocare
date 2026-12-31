@@ -243,7 +243,7 @@ Status: **IMPLEMENTED 1 January 2027, awaiting review.** See [STEP_8_12.md](./ST
 - Decide whether lift/special skills require credentials.
 - Full end-to-end founder acceptance testing.
 
-Status: **PARTLY IMPLEMENTED 1 January 2027.** Audit log, demo data and isolation tests done; see [STEP_8_12.md](./STEP_8_12.md#step-12--whole-application). One date format everywhere and the founder acceptance run remain.
+Status: **IMPLEMENTED 1 January 2027, awaiting review.** Audit log, one date format, search coverage, demo data, isolation and email-failure tests; see [STEP_8_12.md](./STEP_8_12.md#step-12--whole-application). The lift-skill question and the founder's own acceptance run remain with the founder.
 
 ## OPEN / DECISION REQUIRED
 

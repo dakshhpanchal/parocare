@@ -66,7 +66,11 @@ Checked on PGlite only: Docker was off, so the 74 PostgreSQL tests and the Playw
 
 - **Audit log for owners and admins:** a new `agency.audit.read` permission. It shows who did what and when, by name, and which fields changed, never their values. It can be filtered by person, record and dates, and other agencies' entries never appear.
 - **Demo data:** clients in Richmond (a new area) and North Vancouver, as well as Vancouver, New Westminster and Burnaby.
-- **Not done:** a single date format across every screen (new and changed screens use "2 Feb 2026, 9:00 AM"), and the full founder acceptance run.
+- **One date and time format everywhere** (`packages/ui/src/dates.ts`, used by the agency app and the admin portal): dates "2 Feb 2026", days "Mon 2 Feb", times "9:00 AM", moments "2 Feb 2026, 9:00 AM". This covers clock-ins, notes, change history, call times, timesheets, credentials, notices and the admin lists, and the backend's visit-change text and refusals. Time fields you type into still take 24-hour "09:00".
+- **Search:** billing agreements, invoice drafts and the coverage queue now have a search box, like clients, caregivers, incidents, visits and the audit log. Short lists inside one record (contacts, addresses, engagements) and the pay-period list have none.
+- **Email failure flow:** already covered by `tests/notifications.integration.test.ts`: retries, a phone follow-up when email keeps failing (acceptance scenario H), success on a later attempt, a manual retry, or recording that someone phoned.
+- **Fixed on the way:** the visit review dialog could show a correctly clocked time as "Corrected", because it filled its fields before the clock records arrived. It now waits for them.
+- **Not done:** the founder's own acceptance run, which only the founder can do.
 
 ## Earlier decisions built here
 
