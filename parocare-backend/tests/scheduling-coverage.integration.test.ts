@@ -3256,7 +3256,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
       await afterWait(held, drainAll());
       await drainAll();
       expect(await reminders()).toMatchObject([
-        { body: expect.stringMatching(/not sent.*removed.*Asha.*2026-02-02/) },
+        { body: expect.stringMatching(/not sent.*removed.*Asha.*Mon 2 Feb, 9:00 AM/) },
       ]);
     });
 

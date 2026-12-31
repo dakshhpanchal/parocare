@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { DatabaseContext } from '../../../database/transaction.js';
 import {
@@ -64,7 +64,7 @@ export class DrizzleReportingRepository implements ReportingRepository {
         eq(offersTable.tenantId, tenantId),
         isNull(offersTable.deletedAt),
         eq(offersTable.status, 'pending'),
-        sql`${offersTable.deadlineAt} > ${now}`,
+        gt(offersTable.deadlineAt, now),
       ));
     return Number(rows[0]?.count ?? 0);
   }
