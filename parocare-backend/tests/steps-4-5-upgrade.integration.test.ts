@@ -1,78 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { PGlite } from '@electric-sql/pglite';
-import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
-import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   applyMigrations,
   listMigrationFiles,
   migrationsDirectory,
-  type MigrationClient,
 } from '../src/database/migrate.js';
-
-type Row = Record<string, unknown>;
-type Database = {
-  client: MigrationClient;
-  rows(query: string): Promise<Row[]>;
-  close(): Promise<void>;
-};
-
-async function pglite(): Promise<Database> {
-  const database = new PGlite({ extensions: { btree_gist } });
-  const clientFor = (connection: Pick<PGlite, 'query' | 'exec'>): MigrationClient => ({
-    unsafe: async (query, parameters) =>
-      parameters
-        ? (await connection.query<{ id: string }>(query, [...parameters])).rows
-        : (((await connection.exec(query)).at(-1)?.rows ?? []) as Array<{ id: string }>),
-    begin: (callback) => database.transaction((tx) => callback(clientFor(tx))),
-  });
-  return {
-    client: clientFor(database),
-    rows: async (query) => (await database.query<Row>(query)).rows,
-    close: () => database.close(),
-  };
-}
-
-/** The client `migrate-cli.ts` uses, in a throwaway schema. */
-async function server(url: string): Promise<Database> {
-  const name = `test_${randomUUID().replaceAll('-', '')}`;
-  const sql = postgres(url, {
-    max: 1,
-    onnotice: () => undefined,
-    connection: { search_path: `${name}, public` },
-  });
-  await sql.begin(async (tx) => {
-    // Test files start together, and creating an extension is not safe to race.
-    await tx`select pg_advisory_xact_lock(4242)`;
-    await tx.unsafe('CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public');
-  });
-  await sql.unsafe(`CREATE SCHEMA ${name}`);
-  const clientFor = (connection: postgres.Sql): MigrationClient => ({
-    unsafe: (query, parameters) =>
-      connection.unsafe(query, parameters as postgres.ParameterOrJSON<never>[] | undefined),
-    begin: (callback) =>
-      sql.begin((tx) => callback(clientFor(tx as unknown as postgres.Sql))) as never,
-  });
-  return {
-    client: clientFor(sql),
-    rows: async (query) => [...(await sql.unsafe(query))] as Row[],
-    close: async () => {
-      await sql.unsafe(`DROP SCHEMA ${name} CASCADE`);
-      await sql.end({ timeout: 5 });
-    },
-  };
-}
-
-const url = process.env.TEST_DATABASE_URL;
-const engines = [
-  { engine: 'PGlite', open: pglite },
-  ...(url ? [{ engine: 'PostgreSQL', open: () => server(url) }] : []),
-];
+import { upgradeEngines, type UpgradeDatabase } from './upgrade-database.js';
 
 const NAME = '0021_client_history_credentials_skills.sql';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -130,8 +67,8 @@ const populate = () =>
 const meets = (held: string[], needed: string[]) =>
   needed.every((skill) => held.some((item) => item.toLowerCase() === skill.toLowerCase()));
 
-describe.each(engines)('upgrading from step 3 on $engine', ({ open }) => {
-  let database: Database;
+describe.each(upgradeEngines)('upgrading from step 3 on $engine', ({ open }) => {
+  let database: UpgradeDatabase;
   let before: string;
 
   beforeEach(async () => {
@@ -178,7 +115,7 @@ describe.each(engines)('upgrading from step 3 on $engine', ({ open }) => {
     const held = await skillLists('caregivers', 'skills');
     const needed = await skillLists('client_requirements', 'required_skills');
 
-    expect(await upgrade()).toEqual([NAME]);
+    expect((await upgrade())[0]).toBe(NAME);
 
     expect(await kept()).toEqual(records);
     const heldNow = await skillLists('caregivers', 'skills');

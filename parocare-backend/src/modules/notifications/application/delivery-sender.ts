@@ -1,3 +1,4 @@
+import type { CaregiverLookup } from '../../../shared/application/ports.js';
 import { Permission } from '../../../shared/auth/permissions.js';
 import type { Clock } from '../../../shared/clock/clock.js';
 import { errorCode } from '../../../shared/logging/error-code.js';
@@ -13,7 +14,7 @@ import type { SlowWork } from '../../../shared/outbox/outbox-worker.js';
 import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
 import { begin, failedAttempt, isStillOpen, sent, type Delivery } from '../domain/delivery.js';
 import type { DeliveryRepository, NotificationRepository } from '../domain/repositories.js';
-import { NOTIFICATION_EMAIL, type Dispatcher } from './dispatcher.js';
+import { NOTIFICATION_EMAIL, SCHEDULE_CHANGE_EMAIL, type Dispatcher } from './dispatcher.js';
 
 export type ReplyTo = (tenantId: string) => Promise<string | null>;
 
@@ -35,6 +36,7 @@ export class DeliverySender {
     private readonly notifications: NotificationRepository,
     private readonly dispatcher: Dispatcher,
     private readonly directory: () => StaffDirectory,
+    private readonly caregivers: () => CaregiverLookup,
     private readonly mailer: Mailer,
     private readonly replyTo: ReplyTo,
     private readonly webAppUrl: string,
@@ -68,7 +70,13 @@ export class DeliverySender {
       const mail = await this.unitOfWork.run(() => this.compose(delivery));
       if (!mail) {
         const { updatedAt } = attempt;
-        await this.deliveries.save({ ...delivery, status: 'cancelled', updatedAt });
+        await this.deliveries.save({
+          ...delivery,
+          status: 'cancelled',
+          updatedAt,
+          // A manual retry can encounter a revoked link. Keep the existing call open.
+          needsFollowUp: delivery.scheduleWarningSent,
+        });
         return undefined;
       }
       await this.deliveries.save(attempt);
@@ -99,7 +107,9 @@ export class DeliverySender {
       if (await this.lockIfOpen(attempt)) {
         const now = this.clock.now();
         await this.deliveries.save(sent(attempt, now));
-        await this.deliveries.clearFollowUps(attempt.userId, attempt.kind, now);
+        // A later schedule message cannot replace a missed commitment.
+        if (attempt.kind !== SCHEDULE_CHANGE_EMAIL)
+          await this.deliveries.clearFollowUps(attempt.userId, attempt.kind, now);
       }
     };
   }
@@ -113,7 +123,7 @@ export class DeliverySender {
   private async compose(delivery: Delivery): Promise<OutgoingEmail | null> {
     const { tenantId, userId, kind } = delivery;
     const composer =
-      kind === NOTIFICATION_EMAIL
+      kind === NOTIFICATION_EMAIL || kind === SCHEDULE_CHANGE_EMAIL
         ? () => this.composeNotification(delivery)
         : this.composers.get(kind);
     if (!composer) {
@@ -127,14 +137,34 @@ export class DeliverySender {
     return { ...mail, ...(replyTo ? { replyTo } : {}) };
   }
 
+  private async canReceiveSchedule({ tenantId, userId, scheduleCaregiverId }: Delivery) {
+    // Lock the profile before the account, as in scheduling. A reused account
+    // must still be linked to the original caregiver at the point of dispatch.
+    const people = this.caregivers();
+    if (!scheduleCaregiverId || !(await people.lock(tenantId, scheduleCaregiverId))) return false;
+    const current = await people.findByUser(tenantId, userId);
+    return (
+      current?.id === scheduleCaregiverId &&
+      current.active &&
+      this.directory().holds(tenantId, userId, Permission.selfService.schedule.read)
+    );
+  }
+
   private async composeNotification(delivery: Delivery) {
-    const notification = delivery.notificationId
-      ? await this.notifications.findById(delivery.notificationId)
-      : null;
-    const [contact] = await this.directory().contacts(delivery.tenantId, [delivery.userId]);
-    if (!notification || !contact?.isActive) {
+    const notification = await this.notifications.forDelivery(delivery);
+    if (!notification) return null;
+    const directory = this.directory();
+    const { tenantId, userId } = delivery;
+    if (delivery.kind === SCHEDULE_CHANGE_EMAIL && !(await this.canReceiveSchedule(delivery))) {
+      if (!delivery.scheduleWarningSent)
+        await this.scheduleWarning(
+          delivery,
+          'Schedule access could not be verified. Email was not sent.',
+        );
       return null;
     }
+    const [contact] = await directory.contacts(tenantId, [userId]);
+    if (!contact?.isActive) return null;
     const link = notification.link
       ? `\n\n${this.webAppUrl.replace(/\/$/, '')}${notification.link}`
       : '';
@@ -158,7 +188,43 @@ export class DeliverySender {
       await this.dispatcher.schedule(attempt.tenantId, attempt.id, result.retryInMs);
       return;
     }
+    if (attempt.kind === SCHEDULE_CHANGE_EMAIL) {
+      if (!attempt.scheduleWarningSent) {
+        await this.scheduleWarning(
+          attempt,
+          'Email delivery failed after all attempts. Please follow up by phone.',
+          true,
+        );
+        await this.deliveries.save({ ...result.delivery, scheduleWarningSent: true });
+      }
+      return;
+    }
     await this.warnStaff(result.delivery);
+  }
+
+  /** Use the original notice, even when the visit has since been reassigned.
+   * Its delivery lock serializes retries and the office notice commits with the outcome. */
+  private async scheduleWarning(delivery: Delivery, reason: string, permanent = false) {
+    const { tenantId, userId } = delivery;
+    const directory = this.directory();
+    const notice = await this.notifications.forDelivery(delivery);
+    const [contact] = await directory.contacts(tenantId, [userId]);
+    const coverage = await directory.holders(tenantId, Permission.coverage.offers.create);
+    const recipients = permanent
+      ? [
+          ...coverage,
+          ...(await directory.holders(tenantId, Permission.notifications.deliveries.read)),
+        ]
+      : coverage;
+    await this.dispatcher.notify({
+      tenantId,
+      userIds: recipients,
+      category: 'schedule',
+      title: `Please phone ${contact?.name ?? 'the caregiver'}`.slice(0, 200),
+      body: `${reason} ${notice?.title ?? 'Schedule change'}. ${notice?.body ?? ''}`,
+      link: '/schedule',
+      email: false,
+    });
   }
 
   /** In the app only: telling people by email that email fails would loop. */

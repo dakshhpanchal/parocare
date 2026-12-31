@@ -77,7 +77,6 @@ it.each(cases)('visit details of a client who is %s offer cover: %s', (status, o
       onClose={nothing}
       onEdit={nothing}
       onDuplicate={nothing}
-      onOpenShift={nothing}
     />,
   );
   expect(screen.queryByText('Client is hospitalized') !== null).toBe(!open);
@@ -95,6 +94,7 @@ it.each(cases)('the form for a client who is %s lets a caregiver be chosen: %s',
         date: '2027-01-10',
         start: '09:00',
         end: '10:00',
+        nextDay: false,
         service: '',
         instructions: '',
         caregiverId: '',

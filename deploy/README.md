@@ -248,7 +248,126 @@ version is set only in `deploy/.env`; step 5 shows what is really used.
 To go back, set `IMAGE_TAG` to the earlier SHA, for all images again, and read the sections below
 about going back first.
 
+### Booking intervals in migration 0023
+
+For an existing installation with agency settings, verify the target database and
+take a backup. From `deploy/` use the incoming API image against the running
+PostgreSQL service before starting the new API. This command only reads timezone
+names. It does not run migrations or settle travel.
+
+```bash
+docker compose run --rm --no-deps --entrypoint node api dist/database/migrate-cli.js --check-timezones
+```
+
+A nonzero exit blocks rollout. Check the reported spellings against
+`SELECT id, timezone FROM agencies ORDER BY timezone, id` in the verified database.
+The exact name must exist in both the API's timezone data and PostgreSQL's
+`pg_timezone_names`. This includes agencies without visits. Confirm the intended
+zone and review affected commitments with each agency before correcting a setting.
+Never guess that `America_Vancouver` means `America/Vancouver`. Run the check again.
+The migration runner repeats it under lock before applying 0023 and 0024.
+
+Plan a maintenance window. Stop old API and worker processes before migrating.
+Migration 0023 holds an exclusive lock on visits while it
+builds the booking index from assigned visits. Allow disk space for the derived rows
+and GiST index. Leave these in place on an application rollback. Older applications
+can still misjudge daylight-saving conflicts before a write reaches the database.
+
+PostgreSQL and the API must have matching timezone rules for the agency. Check the
+target database and its timezone data before upgrading. For example, run this
+read-only check for BC from `deploy/`.
+
+```bash
+docker compose exec -T postgres psql -X -U paro_care -d paro_care -v ON_ERROR_STOP=1 \
+  -c "SELECT current_database(), TIMESTAMP '2026-12-01 09:00' AT TIME ZONE 'America/Vancouver' AT TIME ZONE 'UTC' AS vancouver_in_utc"
+```
+
+Expect 16:00 UTC. If the result differs, align timezone data before deployment.
+Recheck stored intervals when timezone data changes. Migration 0024 replaces the
+timezone refresh function. Settings and booking writes use conflicting transaction
+locks. Retry a busy operation after refreshing. A new overlap or invalid duration
+returns `TIMEZONE_CONFLICT` with the affected times. Resolve the schedule with
+the agency before retrying. Completed intervals and visit history stay intact.
+Existing overlaps and reversed ranges from the upgrade require explicit review.
+
+Migration 0025 takes a table lock to widen the notification body to text.
+Migration 0026 adds a duration trigger for open visits and updates the timezone
+refresh function. Migration 0027 adds a nullable caregiver reference and a
+warning flag on email deliveries. Allow time for the foreign key check against
+caregivers. Migration 0028 replaces the timezone refresh function and creates
+an empty table for the original intervals of reviewed, missed open visits.
+Apply it before the new API reads historical schedules. Keep writers and workers
+stopped during migration. Start the matching API, worker and web versions together.
+
+If a timezone conflict identifies a past visit, including an assigned draft
+or an unassigned published visit, verify what happened first. Only if the
+visit did not take place, an authorized reviewer can select **Not worked**
+in **Visit verification**, supply a reason and retry the timezone change.
+The queue covers 62 days. Older visits remain accessible by
+ID using the existing authorized `GET /api/v1/verification/visits/{id}` and
+`POST /api/v1/verification/visits/{id}/review` with the current version,
+`action: "notWorked"` and the reason. Existing pay period and clock evidence
+checks apply. Never record a missed visit to bypass a conflict for work that
+took place. Keep the current timezone if the exception does not apply.
+
+Leave the migrations in place on application rollback. Older APIs cannot read
+preserved intervals for unassigned visits and can deadlock during caregiver
+swaps. Drain pending account-link events with a compatible worker before
+rolling back. Older workers lack the new
+link and retry protections. Keep them stopped while outstanding schedule changes
+need processing, and reconcile failed deliveries with staff before resuming.
+
+After upgrading, check for overlapping or empty booking intervals with this
+read-only query in the verified database. Keep the results with authorized
+staff and preserve completed work.
+
+```sql
+SELECT a.tenant_id, a.visit_id, b.visit_id AS overlaps_with
+FROM visit_booking_intervals a
+LEFT JOIN visit_booking_intervals b
+  ON b.tenant_id = a.tenant_id AND b.caregiver_id = a.caregiver_id
+ AND b.visit_id > a.visit_id AND b.slot && a.slot
+WHERE isempty(a.slot) OR b.visit_id IS NOT NULL;
+```
+
 ### Staff with an open tab
+
+**Deploy the API, notification worker and web applications together from the same revision.** Ask staff and
+caregivers to reload every open tab, including on phones. Before resubmitting anything,
+check the current visit, offer history, owner and publication summary for a previous save.
+
+- Reopen scheduling, duplicate, series and Coverage move forms. Check both times and
+  **Ends next day** again. Older forms may still convert an earlier end into an overnight
+  visit automatically. The API receives minutes and cannot tell whether someone ticked
+  the box. Even a draft can be saved this way.
+- Recheck assignments, cancellations, reasons and series scope. The API rejects changed
+  published details without a reason and rejects missing or stale confirmation for a
+  range change across different times, or any series edit replacing or removing an
+  assignment. Reload older forms to preview service, location and time together.
+  Review affected visits before confirming. Reopen the visit on a version conflict.
+- Employee assignments and contractor offers from Coverage require a visit version.
+  Older requests without one fail validation. A stale version returns a conflict.
+  Check the refreshed date, time and service before trying again.
+- Reload before recording or correcting a call-off. The API requires the received field
+  and a reason, and requires an explicit received time once the visit starts. It checks
+  the actual end again. Corrections need a reason and do not restore an assignment.
+- Refresh before sending, accepting, withdrawing or confirming a contractor offer, handing
+  over coverage, or publishing a week. Older screens can miss ended offers, escalation,
+  a reassigned owner, previously published visits or people to phone. Check Notifications
+  for changes to published visits, including caregivers taken off the schedule.
+  If publication reports new drafts, review the week and publish again.
+- Reload Notifications to see the original visit details under **Phone follow-up
+  needed**. Check each failed schedule change separately. A later successful
+  message does not settle earlier calls. The new worker routes pending
+  `notifications.scheduleChange` deliveries without a verified original caregiver
+  link to Coverage for phone contact, including those queued before 0027.
+  Do not infer the original recipient from a replacement account. Older generic
+  messages have no schedule marker and require manual reconciliation.
+- Check Coverage for existing open visits marked **Owner needed** after the upgrade.
+  Choose an active colleague. Migration 0022 does not assign historical owners. The next
+  publication of the week assigns missing owners for open visits dated today or later
+  that have not ended. Check overnight visits from yesterday separately. Verify the
+  outbox worker is running so it can process changes to staff access.
 
 A tab that was open during the deployment keeps running the older web app. **Everyone who has
 Parocare open must reload it before working with time off**, whether they approve, decline or look
@@ -257,6 +376,28 @@ at requests. In an older tab the time-off pages can fail to load, and after a re
 Nothing is approved by mistake meanwhile. The API approves time off only with a confirmation of the
 affected visits as they are at that moment. It refuses an approval from an older tab, which sends
 none, and one based on a list that has changed since. The request then stays pending.
+
+### Reviewing unlinked series after migration 0022
+
+From `deploy/`, verify the target agency database and migration version before running the
+read-only diagnostic. Keep the output with authorized deployment staff.
+
+```bash
+docker compose exec -T postgres psql -X -U paro_care -d paro_care -v ON_ERROR_STOP=1 \
+  -c "SELECT current_database(), id, applied_at FROM schema_migrations WHERE id = '0022_scheduling_coverage.sql'"
+docker compose exec -T postgres psql -X -U paro_care -d paro_care -v ON_ERROR_STOP=1 \
+  < scripts/unlinked-series.sql
+```
+
+Run the second command only after confirming the first returns the expected database and
+migration. Review each pair with the agency. `gap_days` counts intervening days, including
+long gaps after early cancellations. A shared audit request is a clue, never proof. Keep
+ambiguous parts separate and manage them individually. The query excludes records created
+after migration, including any splits made during a rollback. Check those separately.
+
+For visits moved repeatedly before 0022, an old call-off may have been backfilled with an
+intermediate date. Check the historical evidence before reassignment. Do not infer dates
+or bulk-repair these records.
 
 ### Travel in older pay periods
 
@@ -301,6 +442,41 @@ docker compose stop api
 docker compose exec postgres psql -U paro_care -c \
   "UPDATE sessions SET revoked_at = now() WHERE audience = 'platform' AND revoked_at IS NULL"
 ```
+
+### Going back before call-off blocks
+
+This is about versions from before migration `0022` (Steps 6 and 7). They run on the upgraded
+database; leave its new table and columns in place. While one runs, a caregiver who called off can
+be put back on the visit, and a series that is split is not linked to its first part. It also
+leaves two kinds of records unfinished:
+
+- a contractor who called off or was taken off keeps a confirmed offer, so nobody else can be
+  confirmed for that visit;
+- a new call-off has no visit date, so it would not block anyone after the next update.
+
+If the older version ran at all, do this from `deploy/` **before updating again**. The two updates
+are the ones the migration made, and change nothing that is already in order:
+
+```bash
+docker compose stop api
+bash scripts/backup.sh
+docker compose exec -T postgres psql -U paro_care -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
+UPDATE visit_offers AS offer
+SET ended_at = now(), closed_reason = 'Ended before this was recorded'
+FROM visits AS visit
+WHERE visit.tenant_id = offer.tenant_id AND visit.id = offer.visit_id
+  AND offer.status = 'confirmed' AND offer.ended_at IS NULL AND offer.deleted_at IS NULL
+  AND visit.caregiver_id IS DISTINCT FROM offer.caregiver_id;
+UPDATE call_offs AS call_off SET visit_date = visit.date
+FROM visits AS visit
+WHERE visit.tenant_id = call_off.tenant_id AND visit.id = call_off.visit_id
+  AND call_off.visit_date IS NULL;
+SQL
+```
+
+Series split during rollback stay separate. Check the rollback period's series audit entries
+with the agency. The [pre-upgrade diagnostic](#reviewing-unlinked-series-after-migration-0022)
+does not include these later records.
 
 ### Going back before credential verification
 

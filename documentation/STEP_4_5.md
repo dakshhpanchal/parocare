@@ -19,7 +19,7 @@
 | 4.10 Visit history | A cancelled visit shows why |
 | 4.11, X3 Primary contact | Still only one. The first contact becomes primary, and removing the primary one passes that on. With several others left, the office chooses who |
 | X1 Audit log | Names the fields whose values changed, not every field that was sent |
-| X4 Client not active | Nobody new can be assigned, also not by changing a recurring visit for "This and future" or the entire series. The API refuses such a change as a whole, also when only the saved caregiver would fill visits that are open. Visits keep the caregiver they had, and other changes to them still work. Coverage says why nobody can be assigned, and shows no Assign, Offer or Confirm. The schedule hides **Find cover** and locks the caregiver choice. Offers can still be withdrawn |
+| X4 Client not active | Nobody new can be assigned, also not by changing a recurring visit for "This and future" or the entire series. The API refuses such a change as a whole, also when only the saved caregiver would fill visits that are open (that last case no longer occurs, see [STEP_6_7.md](./STEP_6_7.md#rules-worth-knowing)). Visits keep the caregiver they had, and other changes to them still work. Coverage says why nobody can be assigned, and shows no Assign, Offer or Confirm. The schedule hides **Find cover** and locks the caregiver choice. Offers can still be withdrawn |
 | X7 Hints | Shown under large text boxes |
 
 ### Step 5: Caregivers

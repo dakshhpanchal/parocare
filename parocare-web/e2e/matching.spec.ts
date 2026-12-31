@@ -82,6 +82,7 @@ async function newVisit(page: Page, client: string, caregiver: RegExp | null) {
     const option = await form.getByRole('option', { name: caregiver }).getAttribute('value');
     await form.getByLabel('Caregiver', { exact: true }).selectOption(option);
   }
+  await form.getByLabel('Service', { exact: true }).fill('Personal care');
   await form.getByRole('button', { name: 'Create visit' }).click();
   return form;
 }
@@ -147,7 +148,7 @@ test('areas, matching rules, EP0 first and moving an EP1 visit', async ({ page }
   await page.getByRole('button', { name: 'Move to another day' }).click();
   const move = dialog(page, 'Move to another day');
   await move.getByLabel('Start').fill('16:30');
-  await move.getByLabel('End').fill('17:30');
+  await move.getByLabel('End', { exact: true }).fill('17:30');
   await move.getByRole('button', { name: 'Move visit' }).click();
   await expect(move.getByText('Enter what the family agreed')).toBeVisible();
   await move.getByLabel('What the family agreed').fill('Spoke to his son, later is fine');

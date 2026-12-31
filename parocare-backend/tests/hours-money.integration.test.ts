@@ -101,7 +101,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
         locationId: place.id,
         startMinute: start,
         endMinute: end,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         clientId: client.id,
         date,
@@ -111,6 +111,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       await code(owner, 'POST', '/schedule/publication', { date });
       if (who === 'Priya') {
         await ok(owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+          version: (await ok(owner, 'GET', `/schedule/visits/${made.id}`)).version,
           caregiverId: people.Priya!.id,
           deadlineMinutes: 60,
           message: null,
@@ -373,7 +374,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
         locationId: w.place.id,
         startMinute: 540,
         endMinute: 600,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         clientId: w.client.id,
         date: '2026-01-13',
@@ -382,6 +383,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       });
       await code(w.owner, 'POST', '/schedule/publication', { date: '2026-01-13' });
       await ok(w.owner, 'POST', `/coverage/visits/${conVisit.id}/offers`, {
+        version: (await ok(w.owner, 'GET', `/schedule/visits/${conVisit.id}`)).version,
         caregiverId: w.people.Asha!.id,
         deadlineMinutes: 60,
         message: null,

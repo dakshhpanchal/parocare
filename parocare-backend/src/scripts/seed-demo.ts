@@ -160,6 +160,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     replyTo: agency.replyTo,
     webAppUrl,
     directory: () => identity.directory,
+    caregivers: () => operations.caregivers.lookup,
     clock,
     ids,
     logger: silent,
@@ -707,8 +708,9 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     await addVisit(target, day(9), 480, 570, 'Visit to assign');
   }
 
-  const offer = async (visit: { id: string }, carer: string, days: number) => {
+  const offer = async (visit: { id: string; version: number }, carer: string, days: number) => {
     await coverage.sendOffer(office, visit.id, {
+      version: visit.version,
       caregiverId: person(carer).id,
       deadlineMinutes: days * MINUTES_PER_DAY,
       message: 'Could you cover this one?',
@@ -762,7 +764,11 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     )
     .sort(inOrder)[0];
   if (sick) {
-    await coverage.callOff(office, sick.id, { reason: 'Sick', version: sick.version });
+    await coverage.callOff(office, sick.id, {
+      reason: 'Sick',
+      received: null,
+      version: sick.version,
+    });
   }
 
   // A problem visit: approved time off on a day Grace is booked.

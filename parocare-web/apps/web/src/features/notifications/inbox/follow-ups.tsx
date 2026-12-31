@@ -53,7 +53,18 @@ export function FollowUps({ covered }: { covered: boolean }) {
               columns={[
                 { header: 'Person', cell: (item) => item.recipientName },
                 { header: 'Email', cell: (item) => item.recipientEmail },
-                { header: 'Message', cell: (item) => emailKindLabel(item.kind) },
+                {
+                  header: 'Message',
+                  cell: (item) =>
+                    item.scheduleDetails ? (
+                      <div className="whitespace-normal">
+                        <strong>{emailKindLabel(item.kind)}</strong>
+                        <p>{item.scheduleDetails}</p>
+                      </div>
+                    ) : (
+                      emailKindLabel(item.kind)
+                    ),
+                },
                 { header: 'Attempts', numeric: true, cell: (item) => item.attempts },
                 { header: 'Last tried', cell: (item) => dateTime(item.lastAttemptAt) },
                 {

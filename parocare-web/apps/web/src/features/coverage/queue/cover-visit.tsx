@@ -1,5 +1,6 @@
 'use client';
 
+import { useSession } from '@parocare/auth';
 import { Can, Permission, useCan } from '@parocare/permissions';
 import {
   Alert,
@@ -17,7 +18,16 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { useRecord, useWrite, type Data } from '../../records/api';
-import { dayLabel, hoursText, timeRange, timeText, toMinutes } from '../../records/clock-text';
+import {
+  dayLabel,
+  endsNextDay,
+  hoursText,
+  timeRange,
+  timesInWords,
+  timesProblem,
+  timeText,
+  toMinutes,
+} from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
 import { blankToNull, optional, required } from '../../records/values';
@@ -25,6 +35,8 @@ import { blankToNull, optional, required } from '../../records/values';
 type Result = Data<'/api/v1/coverage/visits/{id}/suggestions'>;
 type Suggestion = Result['suggestions'][number];
 type Offer = Data<'/api/v1/coverage/visits/{id}/offers'>[number];
+type CallOff = Data<'/api/v1/coverage/visits/{id}/call-offs'>[number];
+type Staff = Data<'/api/v1/coverage/staff'>;
 
 const outcomes: Record<Suggestion['outcome'], { label: string; tone: StatusTone }> = {
   eligible: { label: 'Suitable', tone: 'success' },
@@ -35,14 +47,18 @@ const engagementLabels = {
   employee: 'Employee',
   contractor: 'Contractor',
 } as const;
-const offerStatuses: Record<Offer['status'], { label: string; tone: StatusTone }> = {
+type LatestOffer = NonNullable<Suggestion['offer']>;
+const offerStatuses: Record<LatestOffer['status'], { label: string; tone: StatusTone }> = {
   pending: { label: 'Waiting', tone: 'info' },
   accepted: { label: 'Accepted', tone: 'success' },
   declined: { label: 'Declined', tone: 'neutral' },
   expired: { label: 'No response', tone: 'warning' },
   confirmed: { label: 'Confirmed', tone: 'success' },
   withdrawn: { label: 'Withdrawn', tone: 'neutral' },
+  ended: { label: 'Ended', tone: 'neutral' },
 };
+const isLive = (offer: LatestOffer | null) =>
+  offer?.status === 'pending' || offer?.status === 'accepted';
 
 const offerSchema = z.object({
   hours: z.string().refine((value) => {
@@ -51,13 +67,28 @@ const offerSchema = z.object({
   }, 'Enter the hours to answer, up to 168'),
   message: optional(500),
 });
-const overrideSchema = z.object({ reason: required('a reason', 500) });
+const reasonSchema = z.object({ reason: required('a reason', 500) });
+
+/** What came of asking this person, so that nobody asks them twice by accident. */
+function OfferState({ offer }: { offer: LatestOffer }) {
+  const { status, deadlineText, respondedText } = offer;
+  return (
+    <p className="flex flex-wrap items-center gap-2">
+      <StatusBadge tone={offerStatuses[status].tone}>
+        {`Offer: ${offerStatuses[status].label.toLowerCase()}`}
+      </StatusBadge>
+      <span className="text-muted-foreground">
+        {status === 'pending' ? `Answer by ${deadlineText}` : (respondedText ?? '')}
+      </span>
+    </p>
+  );
+}
 
 function Person({ person, result }: { person: Suggestion; result: Result }) {
   const { visit, defaultDeadlineMinutes } = result;
   const canOverride = useCan(Permission.scheduling.assignments.override);
   const write = useWrite();
-  const open = visit.status === 'scheduled' && !visit.caregiverId;
+  const open = visit.status === 'scheduled' && !visit.caregiverId && !visit.ended;
   const overridable =
     person.outcome === 'blocked' &&
     person.concerns
@@ -68,7 +99,7 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
       await write.mutateAsync({
         method: 'POST',
         path: `/coverage/visits/${visit.id}/assign`,
-        body: { caregiverId: person.caregiverId, overrideReason: null },
+        body: { version: visit.version, caregiverId: person.caregiverId, overrideReason: null },
       });
       toast.success(`${person.name} assigned`);
     } catch {
@@ -115,6 +146,7 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
           ? ` · Also that day: ${person.sameDay.map(timeRange).join(', ')}`
           : ' · No other visits that day'}
       </p>
+      {person.offer ? <OfferState offer={person.offer} /> : null}
       {write.error ? <Alert>{write.error.message}</Alert> : null}
       {open && person.outcome !== 'blocked' && person.engagement === 'employee' ? (
         <Can need={Permission.scheduling.assignments.assign}>
@@ -140,28 +172,39 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
                 Override
               </Button>
             }
-            schema={overrideSchema}
+            schema={reasonSchema}
             initial={{ reason: '' }}
             fields={[{ name: 'reason', label: 'Reason', type: 'textarea' }]}
             write={({ reason }) => ({
               method: 'POST',
               path: `/coverage/visits/${visit.id}/assign`,
-              body: { caregiverId: person.caregiverId, overrideReason: reason },
+              body: {
+                version: visit.version,
+                caregiverId: person.caregiverId,
+                overrideReason: reason,
+              },
             })}
             done={`${person.name} assigned`}
             submit="Override and assign"
           />
         </div>
       ) : null}
-      {open && person.outcome !== 'blocked' && person.engagement === 'contractor' ? (
+      {open &&
+      person.outcome !== 'blocked' &&
+      !visit.started &&
+      person.engagement === 'contractor' &&
+      !isLive(person.offer) ? (
         person.canSignIn ? (
           <Can need={Permission.coverage.offers.create}>
             <div>
               <FormDialog
                 title={`Offer to ${person.name}`}
                 trigger={
-                  <Button size="small" aria-label={`Send offer to ${person.name}`}>
-                    Send offer
+                  <Button
+                    size="small"
+                    aria-label={`Send ${person.offer ? 'another offer' : 'offer'} to ${person.name}`}
+                  >
+                    {person.offer ? 'Send another offer' : 'Send offer'}
                   </Button>
                 }
                 schema={offerSchema}
@@ -177,12 +220,13 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
                   method: 'POST',
                   path: `/coverage/visits/${visit.id}/offers`,
                   body: {
+                    version: visit.version,
                     caregiverId: person.caregiverId,
                     deadlineMinutes: Math.round(Number(hours) * 60),
                     message: blankToNull(message),
                   },
                 })}
-                done="Offer sent"
+                done="Offer created"
                 submit="Send offer"
               />
             </div>
@@ -227,16 +271,27 @@ function Offers({ visitId, mayConfirm }: { visitId: string; mayConfirm: boolean 
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{offer.caregiverName}</span>
               <StatusBadge tone={offerStatuses[offer.status].tone}>
-                {offerStatuses[offer.status].label}
+                {offer.status === 'pending' && !offer.canAnswer
+                  ? 'Cannot answer — no account access'
+                  : offerStatuses[offer.status].label}
               </StatusBadge>
+              {offer.endedText ? (
+                <StatusBadge tone={offerStatuses.ended.tone}>
+                  {offerStatuses.ended.label}
+                </StatusBadge>
+              ) : null}
               <span className="text-muted-foreground">
-                {offer.closedReason ?? `Answer by ${offer.deadlineText}`}
+                {offer.closedReason ??
+                  (offer.status === 'pending' && !offer.canAnswer
+                    ? 'Find another caregiver'
+                    : `Answer by ${offer.deadlineText}`)}
               </span>
               <span className="w-full text-xs text-muted-foreground">
-                Sent {offer.sentText}
+                Created {offer.sentText}
                 {offer.respondedText
                   ? ` · ${offer.status === 'declined' ? 'Declined' : 'Answered'} ${offer.respondedText}`
                   : ''}
+                {offer.endedText ? ` · Recorded as ended ${offer.endedText}` : ''}
               </span>
             </div>
             <div className="flex gap-2">
@@ -275,12 +330,156 @@ function Offers({ visitId, mayConfirm }: { visitId: string; mayConfirm: boolean 
   );
 }
 
-const moveSchema = z.object({
-  date: z.iso.date('Choose a date'),
-  start: z.string().regex(/^\d{2}:\d{2}$/, 'Choose a start time'),
-  end: z.string().regex(/^\d{2}:\d{2}$/, 'Choose an end time'),
-  familyAgreement: required('what the family agreed', 400),
-});
+/** Who called off, when the call came in and when it was entered. A mistake is corrected here. */
+function CallOffs({ visitId }: { visitId: string }) {
+  const callOffs = useRecord<CallOff[]>(`/coverage/visits/${visitId}/call-offs`);
+  if (!callOffs.data?.length) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="call-offs" className="flex flex-col gap-2">
+      <h2 id="call-offs" className="text-lg font-semibold">
+        Call-offs
+      </h2>
+      <ul className="divide-y rounded-lg border bg-card">
+        {callOffs.data.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+            <div className="flex flex-col gap-1">
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{item.caregiverName}</span>
+                {item.correctedText ? <StatusBadge>Recorded by mistake</StatusBadge> : null}
+                <span className="break-words">{item.reason}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {item.receivedText
+                  ? `Call received ${item.receivedText}`
+                  : 'Time of the call wasn’t recorded'}
+                {` · Entered ${item.recordedText}${item.recordedBy ? ` by ${item.recordedBy}` : ''}`}
+              </p>
+              {item.correctedText ? (
+                <p className="text-xs break-words text-muted-foreground">
+                  Corrected {item.correctedText}
+                  {item.correctedBy ? ` by ${item.correctedBy}` : ''}: {item.correctionReason}
+                </p>
+              ) : null}
+            </div>
+            {item.correctedText ? null : (
+              <Can need={Permission.coverage.callOffs.create}>
+                <FormDialog
+                  title="Correct call-off"
+                  description={`Use this if ${item.caregiverName} did not call off. It stays in the history as a mistake, and they can be chosen again. Nobody is put back on the visit by this.`}
+                  trigger={
+                    <Button
+                      variant="outline"
+                      size="small"
+                      aria-label={`Correct call-off by ${item.caregiverName}`}
+                    >
+                      Correct
+                    </Button>
+                  }
+                  schema={reasonSchema}
+                  initial={{ reason: '' }}
+                  fields={[{ name: 'reason', label: 'What was wrong', type: 'textarea' }]}
+                  write={({ reason }) => ({
+                    method: 'POST',
+                    path: `/coverage/call-offs/${item.id}/correction`,
+                    body: { reason, version: item.version },
+                  })}
+                  done="Call-off corrected"
+                  submit="Correct call-off"
+                />
+              </Can>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const ownerSchema = z.object({ userId: z.string() });
+
+/** One named person looks for cover, so that it is never everyone's job and nobody's. */
+function Owner({ result }: { result: Result }) {
+  const { visit, owner } = result;
+  const { user } = useSession();
+  const mayChange = useCan(Permission.coverage.offers.create);
+  const staff = useRecord<Staff>('/coverage/staff', mayChange);
+  const people = staff.data ?? [];
+  const me = people.some((person) => person.id === user?.id) ? user?.id : undefined;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+      {owner ? (
+        <p>{owner.name} is finding cover</p>
+      ) : visit.published ? (
+        <Alert>
+          This published visit needs someone to take responsibility. Refresh or choose a colleague
+          now.
+        </Alert>
+      ) : (
+        <p>Nobody is responsible for finding cover</p>
+      )}
+      {mayChange && staff.data ? (
+        <FormDialog
+          title="Who is finding cover?"
+          description="They are told, unless it is you."
+          trigger={
+            <Button variant="outline" size="small">
+              {owner ? 'Hand over' : 'Choose someone'}
+            </Button>
+          }
+          schema={ownerSchema}
+          initial={{ userId: owner?.id ?? me ?? (visit.published ? people[0]?.id : '') ?? '' }}
+          fields={[
+            {
+              name: 'userId',
+              label: 'Responsible',
+              type: 'select',
+              options: [
+                ...(visit.published ? [] : [{ value: '', label: 'Nobody' }]),
+                ...people.map(({ id, name }) => ({
+                  value: id,
+                  label: id === me ? `${name} (you)` : name,
+                })),
+              ],
+            },
+          ]}
+          write={({ userId }) => ({
+            method: 'PUT',
+            path: `/coverage/visits/${visit.id}/owner`,
+            body: { userId: blankToNull(userId), version: visit.version },
+          })}
+          done="Saved"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const moveSchema = (visit: Result['visit']) =>
+  z
+    .object({
+      date: z.iso.date('Choose a date'),
+      start: z.string().regex(/^\d{2}:\d{2}$/, 'Choose a start time'),
+      end: z.string().regex(/^\d{2}:\d{2}$/, 'Choose an end time'),
+      nextDay: z.boolean(),
+      familyAgreement: required('what the family agreed', 400),
+    })
+    .superRefine(({ start, end, nextDay }, context) => {
+      const times = toMinutes(start, end, nextDay);
+      // An older visit can be 24 hours long. It can still move while its times stay.
+      const same = times.startMinute === visit.startMinute && times.endMinute === visit.endMinute;
+      const problem = same ? null : timesProblem(times);
+      if (problem) {
+        context.addIssue({ code: 'custom', path: ['end'], message: problem });
+      }
+    });
+
+/** The times typed so far in words, once they make sense. */
+function typedTimes(start: string, end: string, nextDay: boolean): { hint?: string } {
+  const times = toMinutes(start, end, nextDay);
+  return start && end && !timesProblem(times) ? { hint: timesInWords(times) } : {};
+}
 
 /** EP1 visits only: moved to another day once the family has agreed. */
 function MoveVisit({ visit }: { visit: Result['visit'] }) {
@@ -291,17 +490,19 @@ function MoveVisit({ visit }: { visit: Result['visit'] }) {
           title="Move to another day"
           description={`${visit.clientName} is EP1, so this visit can move if the family agrees. Nobody will be assigned; find cover for the new time afterwards if needed.`}
           trigger={<Button variant="outline">Move to another day</Button>}
-          schema={moveSchema}
+          schema={moveSchema(visit)}
           initial={{
             date: visit.date,
             start: timeText(visit.startMinute),
             end: timeText(visit.endMinute),
+            nextDay: endsNextDay(visit),
             familyAgreement: '',
           }}
-          fields={[
+          fields={({ start, end, nextDay }) => [
             { name: 'date', label: 'New date', type: 'date' },
             { name: 'start', label: 'Start', type: 'time' },
-            { name: 'end', label: 'End', type: 'time' },
+            { name: 'end', label: 'End', type: 'time', ...typedTimes(start, end, nextDay) },
+            { name: 'nextDay', label: 'Ends next day', type: 'checkbox' },
             {
               name: 'familyAgreement',
               label: 'What the family agreed',
@@ -314,7 +515,7 @@ function MoveVisit({ visit }: { visit: Result['visit'] }) {
             path: `/coverage/visits/${visit.id}/move`,
             body: {
               date: values.date,
-              ...toMinutes(values.start, values.end),
+              ...toMinutes(values.start, values.end, values.nextDay),
               familyAgreement: values.familyAgreement,
               version: visit.version,
             },
@@ -330,6 +531,7 @@ function MoveVisit({ visit }: { visit: Result['visit'] }) {
 function Cover({ id }: { id: string }) {
   const result = useRecord<Result>(`/coverage/visits/${id}/suggestions`);
   const canOffers = useCan(Permission.coverage.offers.read);
+  const canCallOffs = useCan(Permission.coverage.callOffs.read);
   return (
     <Loaded query={result}>
       {(data) => {
@@ -358,6 +560,11 @@ function Cover({ id }: { id: string }) {
                 ['Moved', visit.moveNote],
               ]}
             />
+            {!visit.caregiverId && <ReviewChange version={visit.version} />}
+            {visit.escalated ? <StatusBadge tone="error">Escalated</StatusBadge> : null}
+            {visit.ended && visit.status === 'scheduled' ? (
+              <Alert>This visit has ended. Nobody can be assigned or offered the visit.</Alert>
+            ) : null}
             {paused ? (
               <Alert>
                 {paused.message}, so nobody can be assigned or offered this visit. Cancel the visit,
@@ -376,8 +583,14 @@ function Cover({ id }: { id: string }) {
             {visit.caregiverId && visit.problems.length === 0 ? (
               <Alert tone="success">Covered by {visit.caregiverName}</Alert>
             ) : null}
-            {canOffers ? <Offers visitId={id} mayConfirm={!paused} /> : null}
-            {paused ? null : (
+            {visit.status === 'scheduled' && !visit.ended && !visit.caregiverId ? (
+              <Owner result={data} />
+            ) : null}
+            {canCallOffs ? <CallOffs visitId={id} /> : null}
+            {canOffers ? (
+              <Offers visitId={id} mayConfirm={!paused && !visit.started && !visit.ended} />
+            ) : null}
+            {paused || visit.ended ? null : (
               <section aria-labelledby="suggestions" className="flex flex-col gap-2">
                 <h2 id="suggestions" className="text-lg font-semibold">
                   Eligible caregivers
@@ -387,20 +600,28 @@ function Cover({ id }: { id: string }) {
                 ) : (
                   <ul className="flex flex-col gap-2">
                     {possible.map((person) => (
-                      <Person key={person.caregiverId} person={person} result={data} />
+                      <Person
+                        key={`${person.caregiverId}-${visit.version}`}
+                        person={person}
+                        result={data}
+                      />
                     ))}
                   </ul>
                 )}
               </section>
             )}
-            {blocked.length > 0 ? (
+            {!visit.ended && blocked.length > 0 ? (
               <details open>
                 <summary className="cursor-pointer font-medium">
                   Not eligible — why ({blocked.length})
                 </summary>
                 <ul className="mt-2 flex flex-col gap-2">
                   {blocked.map((person) => (
-                    <Person key={person.caregiverId} person={person} result={data} />
+                    <Person
+                      key={`${person.caregiverId}-${visit.version}`}
+                      person={person}
+                      result={data}
+                    />
                   ))}
                 </ul>
               </details>
@@ -409,6 +630,19 @@ function Cover({ id }: { id: string }) {
         );
       }}
     </Loaded>
+  );
+}
+
+/** A refreshed version closes action forms opened against the old details. */
+function ReviewChange({ version }: { version: number }) {
+  const [reviewed, setReviewed] = useState(version);
+  return reviewed === version ? null : (
+    <Alert>
+      This visit changed. Review the updated details before assigning or sending an offer.
+      <Button variant="outline" onClick={() => setReviewed(version)}>
+        Reviewed
+      </Button>
+    </Alert>
   );
 }
 

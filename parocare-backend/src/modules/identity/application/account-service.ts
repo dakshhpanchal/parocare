@@ -1,4 +1,5 @@
 import { MAX_PAGE_SIZE } from '../../../config/constants.js';
+import { ACCESS_REDUCED } from '../../../shared/application/ports.js';
 import type { AuditLog } from '../../../shared/audit/audit-log.js';
 import { AGENCY_PERMISSIONS, hasPermission, Permission } from '../../../shared/auth/permissions.js';
 import type { Clock } from '../../../shared/clock/clock.js';
@@ -13,6 +14,7 @@ import {
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
 import type { EmailDispatch, Notifier } from '../../../shared/notifications/ports.js';
+import type { Outbox } from '../../../shared/outbox/outbox.js';
 import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
 import { Account, normalizeEmail, type Grants } from '../domain/account.js';
 import type {
@@ -49,6 +51,7 @@ export class AccountService {
     private readonly audit: AuditLog,
     private readonly mail: EmailDispatch,
     private readonly notifier: Notifier,
+    private readonly outbox: Outbox,
   ) {}
 
   roles(actor: ActorContext) {
@@ -267,6 +270,7 @@ export class AccountService {
       }
       this.checkOwner(current, account);
       const previous = account.snapshot();
+      const held = account.permissions();
       const wasActiveOwner = account.isOwner && account.isActive;
       const now = this.clock.now();
       apply(account, now, current);
@@ -315,6 +319,16 @@ export class AccountService {
             }
           : undefined,
       );
+      const kept = account.permissions();
+      if (deactivated || held.some((permission) => !kept.includes(permission))) {
+        // Handled once this has committed, so other modules see the account as it is now.
+        await this.outbox.publish({
+          tenantId: actor.tenantId,
+          type: ACCESS_REDUCED,
+          payload: { accountId: id, changedBy: actor.actorId },
+          occurredAt: now,
+        });
+      }
       await after?.(account);
       return this.mutationView(
         id === current.actorId

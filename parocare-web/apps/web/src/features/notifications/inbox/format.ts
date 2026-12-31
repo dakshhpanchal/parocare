@@ -13,6 +13,7 @@ export function categoryLabel(category: string): string {
 const kinds: Record<string, string> = {
   'identity.invitation': 'Invitation',
   'identity.passwordReset': 'Password reset',
+  'notifications.scheduleChange': 'Schedule change',
   'notifications.notification': 'Notification',
 };
 

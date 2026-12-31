@@ -132,6 +132,23 @@ Approved 31 Dec 2026 for remediation steps 4 and 5. How each works is in [STEP_4
 | Skills | One list per agency, made from the skills in use. Only capitals and spacing are merged automatically; a person reviews any other merge. A skill outside the list is refused |
 | Caregiver contact details | A phone number is required for new, imported and edited caregivers. An email only for someone who signs in. Existing records are asked for it at their next edit, but not to make someone inactive |
 
+## Scheduling and coverage
+
+Approved 31 Dec 2026 for remediation steps 6 and 7. How each works is in [STEP_6_7.md](./STEP_6_7.md). A missing skill stays a hard block, as decided above.
+
+| Topic | Decision |
+|---|---|
+| Entire series | Cancelling includes every part that "This and future" split off. An edit applies only the fields that were changed |
+| Series time edits (M1) | Start and end form one range. When affected visits have different ranges, show the impact and require explicit confirmation before applying one range to all of them |
+| Overnight visits | Only when someone selects "Ends next day". The same start and end time is not valid |
+| Changing a published visit | Needs a reason, which is kept with the old and new values |
+| Service | Free text, required for new visits. Older visits without one are not rewritten |
+| Called-off caregiver | Can't be put back on that visit, without override, while it is on the same date. If the date changes, it is looked at again |
+| Call-off recorded by mistake | Can be corrected with a reason. The entry stays in the history |
+| Call-off timing (L2) | A scheduled visit can be called off until its actual end, including after midnight. A reason is required. From the scheduled start, record the actual time the call came in. Missed visits belong to step 9 |
+| Earliest call received (L3) | For every visit, accept calls from the earlier of the visit creation instant and midnight in the agency timezone 12 weeks before the visit date. Reject earlier times. This validation leaves existing history intact |
+| Escalation | When the last live offer is withdrawn, declined or expires. One named person is responsible for finding cover. No timed rule |
+
 ## Defaults in use; confirm if needed
 
 | Default | Where it matters |

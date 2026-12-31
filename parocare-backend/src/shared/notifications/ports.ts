@@ -12,6 +12,8 @@ export type NotificationRequest = {
   link?: string;
   /** Also send it by email. */
   email: boolean;
+  /** Keep a phone obligation if the scheduled change cannot be dispatched. */
+  scheduleChangeFor?: string;
 };
 
 export interface Notifier {
@@ -67,4 +69,6 @@ export interface StaffDirectory {
   contacts(tenantId: string, ids: readonly string[]): Promise<StaffContact[]>;
   /** Active people holding a permission. */
   holders(tenantId: string, permission: string): Promise<string[]>;
+  /** Whether this person is active and holds a permission. It stays so until the work ends. */
+  holds(tenantId: string, id: string, permission: string): Promise<boolean>;
 }

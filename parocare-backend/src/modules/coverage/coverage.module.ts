@@ -6,8 +6,13 @@ import type { Notifier, StaffDirectory } from '../../shared/notifications/ports.
 import type { Outbox } from '../../shared/outbox/outbox.js';
 import type { OutboxHandler, OutboxHandlers } from '../../shared/outbox/outbox-worker.js';
 import type { AgencyClock } from '../../shared/time/agency-clock.js';
+import { ACCESS_REDUCED } from '../../shared/application/ports.js';
 import type { SchedulingService } from '../scheduling/application/scheduling-service.js';
-import { CoverageService, OFFER_DEADLINE } from './application/coverage-service.js';
+import {
+  CoverageService,
+  OFFER_DEADLINE,
+  OFFER_LINK_LOST,
+} from './application/coverage-service.js';
 import type { CallOff, Offer } from './domain/coverage.js';
 import { callOffsTable, offersTable } from './infrastructure/tables.js';
 
@@ -49,8 +54,22 @@ export function createCoverageModule(deps: {
   );
   const outboxHandlers: OutboxHandlers = new Map<string, readonly OutboxHandler[]>([
     [
+      OFFER_LINK_LOST,
+      [
+        ({ tenantId, payload }) =>
+          coverage.linkLost(tenantId, String(payload.visitId), String(payload.changedBy)),
+      ],
+    ],
+    [
       OFFER_DEADLINE,
       [(event) => coverage.deadlineReached(event.tenantId, String(event.payload.offerId))],
+    ],
+    [
+      ACCESS_REDUCED,
+      [
+        ({ tenantId, payload }) =>
+          coverage.accessReduced(tenantId, String(payload.accountId), String(payload.changedBy)),
+      ],
     ],
   ]);
   return { coverage, outboxHandlers };

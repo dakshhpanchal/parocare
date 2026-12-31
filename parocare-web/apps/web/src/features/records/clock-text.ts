@@ -13,15 +13,52 @@ export function timeRange(visit: { startMinute: number; endMinute: number }): st
   return `${timeText(visit.startMinute)}–${timeText(visit.endMinute)}${overnight}`;
 }
 
-/** Minutes of a visit. An end at or before the start is the next day. */
-export function toMinutes(start: string, end: string): { startMinute: number; endMinute: number } {
-  const parse = (value: string) => {
-    const [hour = 0, minute = 0] = value.split(':').map(Number);
-    return hour * 60 + minute;
+type Times = { startMinute: number; endMinute: number };
+
+/** "14:30" as minutes after midnight. */
+export function minuteOf(time: string): number {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  return hour * 60 + minute;
+}
+
+/** Minutes of a visit. It ends the next day only when someone said so, never by assumption. */
+export function toMinutes(start: string, end: string, nextDay: boolean): Times {
+  return { startMinute: minuteOf(start), endMinute: minuteOf(end) + (nextDay ? DAY : 0) };
+}
+
+export function endsNextDay(visit: { endMinute: number }): boolean {
+  return visit.endMinute >= DAY;
+}
+
+/** Why a visit cannot have these times, or null when it can. */
+export function timesProblem({ startMinute, endMinute }: Times): string | null {
+  const length = endMinute - startMinute;
+  if (length % DAY === 0) {
+    return 'The start and end time are the same';
+  }
+  if (length < 0) {
+    return 'The end is before the start. Tick “Ends next day” if the visit runs overnight';
+  }
+  return length > DAY
+    ? 'A visit must be shorter than 24 hours. Untick “Ends next day” if it ends the same day'
+    : null;
+}
+
+/** "2:00 PM to 4:30 PM, 2 hours 30 minutes", so a mistyped time stands out. */
+export function timesInWords({ startMinute, endMinute }: Times): string {
+  const clock = (value: number) => {
+    const minute = value % DAY;
+    const hour = Math.floor(minute / 60);
+    return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
   };
-  const startMinute = parse(start);
-  const endMinute = parse(end);
-  return { startMinute, endMinute: endMinute > startMinute ? endMinute : endMinute + DAY };
+  const count = (value: number, unit: string) =>
+    value === 0 ? '' : `${value} ${unit}${value === 1 ? '' : 's'}`;
+  const length = endMinute - startMinute;
+  const lasts = [count(Math.floor(length / 60), 'hour'), count(length % 60, 'minute')]
+    .filter(Boolean)
+    .join(' ');
+  const nextDay = endsNextDay({ endMinute }) ? ' the next day' : '';
+  return `${clock(startMinute)} to ${clock(endMinute)}${nextDay}, ${lasts}`;
 }
 
 export function addDays(date: string, days: number): string {

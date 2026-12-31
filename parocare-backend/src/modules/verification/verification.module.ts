@@ -2,7 +2,7 @@ import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type { CaregiverLookup, ClientLookup } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
-import type { Notifier } from '../../shared/notifications/ports.js';
+import type { Notifier, StaffDirectory } from '../../shared/notifications/ports.js';
 import type { AgencyClock } from '../../shared/time/agency-clock.js';
 import type { SchedulingService } from '../scheduling/application/scheduling-service.js';
 import { VisitWorkService } from './application/visit-work-service.js';
@@ -21,6 +21,7 @@ export function createVerificationModule(deps: {
   tolerance: (tenantId: string) => Promise<number>;
   settled: () => (tenantId: string, date: string) => Promise<boolean>;
   notifier: Notifier;
+  staff: () => StaffDirectory;
 }) {
   const clocks = {
     store: new DrizzleRecordStore<ClockEvent>(deps.database, clockEventsTable, 'Clock event'),
@@ -55,6 +56,7 @@ export function createVerificationModule(deps: {
       deps.clients,
       deps.records,
       deps.clock,
+      deps.staff,
     ),
   };
 }

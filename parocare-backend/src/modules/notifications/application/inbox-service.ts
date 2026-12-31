@@ -16,7 +16,7 @@ import type {
   NotificationRepository,
   PageQuery,
 } from '../domain/repositories.js';
-import type { Dispatcher } from './dispatcher.js';
+import { SCHEDULE_CHANGE_EMAIL, type Dispatcher } from './dispatcher.js';
 
 export type NotificationView = {
   id: string;
@@ -33,6 +33,7 @@ export type FollowUpView = {
   kind: string;
   recipientName: string;
   recipientEmail: string;
+  scheduleDetails: string | null;
   attempts: number;
   lastAttemptAt: string;
 };
@@ -97,14 +98,21 @@ export class InboxService {
     const byId = new Map(contacts.map((contact) => [contact.id, contact]));
     return {
       totalItems: result.totalItems,
-      items: result.items.map((item) => ({
-        id: item.id,
-        kind: item.kind,
-        recipientName: byId.get(item.userId)?.name ?? '',
-        recipientEmail: byId.get(item.userId)?.email ?? '',
-        attempts: item.attempts,
-        lastAttemptAt: item.updatedAt.toISOString(),
-      })),
+      items: await Promise.all(
+        result.items.map(async (item) => {
+          const notice =
+            item.kind === SCHEDULE_CHANGE_EMAIL ? await this.notifications.forDelivery(item) : null;
+          return {
+            id: item.id,
+            scheduleDetails: notice ? `${notice.title}. ${notice.body}` : null,
+            kind: item.kind,
+            recipientName: byId.get(item.userId)?.name ?? '',
+            recipientEmail: byId.get(item.userId)?.email ?? '',
+            attempts: item.attempts,
+            lastAttemptAt: item.updatedAt.toISOString(),
+          };
+        }),
+      ),
     };
   }
 

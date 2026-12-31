@@ -11,6 +11,8 @@ export type Delivery = {
   userId: string;
   kind: string;
   notificationId: string | null;
+  scheduleCaregiverId: string | null;
+  scheduleWarningSent: boolean;
   status: DeliveryStatus;
   attempts: number;
   lastError: string | null;
@@ -24,11 +26,15 @@ export type Delivery = {
 };
 
 export function newDelivery(
-  input: Pick<Delivery, 'id' | 'tenantId' | 'userId' | 'kind' | 'notificationId'>,
+  input: Pick<
+    Delivery,
+    'id' | 'tenantId' | 'userId' | 'kind' | 'notificationId' | 'scheduleCaregiverId'
+  >,
   now: Date,
 ): Delivery {
   return {
     ...input,
+    scheduleWarningSent: false,
     status: 'pending',
     attempts: 0,
     lastError: null,

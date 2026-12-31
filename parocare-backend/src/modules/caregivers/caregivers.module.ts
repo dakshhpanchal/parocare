@@ -9,6 +9,7 @@ import type {
   StaffNames,
 } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
+import type { ActorContext } from '../../shared/http/actor.js';
 import type { Notifier } from '../../shared/notifications/ports.js';
 import type { Filter, RecordMeta, RecordStore } from '../../shared/persistence/record-store.js';
 import {
@@ -59,6 +60,7 @@ export function createCaregiversModule(deps: {
   today: AgencyToday;
   authorizeLink: AuthorizeLink;
   invite: InviteCaregiver;
+  accountDetached: (actor: ActorContext, caregiverId: string, userId: string) => Promise<void>;
   notifier: Notifier;
   /** Those of the given areas that are live, held until the unit of work ends. */
   areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>;
@@ -135,7 +137,12 @@ export function createCaregiversModule(deps: {
       const types = await stores.credentialTypes.list(tenantId);
       return types.map(({ id, name, mandatory }) => ({ typeId: id, name, mandatory }));
     },
-    lock: async (tenantId, id) => (await stores.caregivers.lock(tenantId, id)) !== null,
+    // Assignment must serialize with other assignments and profile edits, but allow
+    // KEY SHARE for the outgoing recipient FK when two published visits swap people.
+    lock: async (tenantId, id, purpose) => {
+      const strength = purpose === 'assignment' ? 'no key update' : 'update';
+      return (await stores.caregivers.lock(tenantId, id, strength)) !== null;
+    },
     async findByUser(tenantId, userId) {
       const [person] = await stores.caregivers.list(tenantId, { where: { userId } });
       return person
@@ -164,6 +171,7 @@ export function createCaregiversModule(deps: {
       deps.today,
       deps.authorizeLink,
       deps.invite,
+      deps.accountDetached,
       deps.notifier,
       deps.areas,
       deps.authorizeSensitive,

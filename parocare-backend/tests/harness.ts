@@ -49,10 +49,10 @@ async function pglite(): Promise<Database> {
 }
 
 /** A throwaway schema on a real server, which also exercises concurrent transactions. */
-async function server(url: string): Promise<Database> {
+async function server(url: string, max = 5): Promise<Database> {
   const name = `test_${randomUUID().replaceAll('-', '')}`;
   const client = postgres(url, {
-    max: 5,
+    max,
     connection: { search_path: name },
     onnotice: () => undefined,
   });
@@ -76,7 +76,9 @@ const serverUrl = process.env.TEST_DATABASE_URL;
 
 export const engines = [
   { engine: 'PGlite', open: pglite, concurrent: false },
-  ...(serverUrl ? [{ engine: 'PostgreSQL', open: () => server(serverUrl), concurrent: true }] : []),
+  ...(serverUrl
+    ? [{ engine: 'PostgreSQL', open: (max?: number) => server(serverUrl, max), concurrent: true }]
+    : []),
 ];
 
 export const PASSWORD = 'correct-horse-battery';
@@ -124,6 +126,7 @@ export async function createHarness(
     replyTo: agency.replyTo,
     webAppUrl: ORIGIN,
     directory: () => identity.directory,
+    caregivers: () => operations.caregivers.lookup,
     clock,
     ids,
     logger,

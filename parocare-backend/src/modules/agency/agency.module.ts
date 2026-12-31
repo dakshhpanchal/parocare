@@ -17,6 +17,12 @@ export function createAgencyModule(deps: {
   const zone = async (tenantId: string) =>
     (await repository.find(tenantId))?.timezone ?? 'America/Vancouver';
   const clock: AgencyClock = {
+    holdTimezone: (tenantId) => repository.holdTimezone(tenantId),
+    snapshot: async (tenantId) => {
+      const timezone = await zone(tenantId);
+      const instant = deps.clock.now();
+      return { ...toWall(timezone, instant), timezone, instant };
+    },
     now: async (tenantId) => toWall(await zone(tenantId), deps.clock.now()),
     toInstant: async (tenantId, wall) => toInstant(await zone(tenantId), wall),
     text: async (tenantId, instant) => wallText(await zone(tenantId), instant),

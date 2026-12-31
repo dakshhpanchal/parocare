@@ -103,6 +103,7 @@ export function createOperations(deps: {
     records,
     visits,
     today: agency.today,
+    accountDetached: (actor, id, userId) => coverage.coverage.accountDetached(actor, id, userId),
     authorizeLink: (actor, userId) =>
       deps.identity().accounts.authorizeCaregiverLink(actor, userId),
     notifier,
@@ -151,6 +152,16 @@ export function createOperations(deps: {
     notifier,
     outbox,
     listener: () => (actor, change) => coverage.coverage.visitChanged(actor, change),
+    coverOwnerFor: (actor, visit) => coverage.coverage.ownerFor(actor, visit),
+    callOffs:
+      () =>
+      (...args) =>
+        coverage.coverage.standing(...args),
+    staffNames,
+    reachable: async (tenantId, userIds) => {
+      const found = userIds.length > 0 ? await staff().contacts(tenantId, userIds) : [];
+      return new Set(found.filter((person) => person.isActive).map((person) => person.id));
+    },
   });
   const coverage: CoverageModule = createCoverageModule({
     database,
@@ -163,6 +174,7 @@ export function createOperations(deps: {
     defaultDeadline: agency.offerDeadlineMinutes,
   });
   const verification = createVerificationModule({
+    staff,
     database,
     records,
     ...lookups,

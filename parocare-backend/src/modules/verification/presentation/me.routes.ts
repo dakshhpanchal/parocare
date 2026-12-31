@@ -48,6 +48,7 @@ const ownOffer = z.object({
   city: z.string(),
   message: z.string().nullable(),
   deadlineText: z.string(),
+  ended: z.boolean(),
 });
 const timeOff = z.object({
   id: z.uuid(),

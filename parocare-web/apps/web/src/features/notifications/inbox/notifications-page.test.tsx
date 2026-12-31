@@ -185,6 +185,19 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+it('distinguishes failed schedule changes by the original visit times', async () => {
+  const ranges = ['09:00–11:00', '14:00–16:00'];
+  server.followUps = ranges.map((range, index) => ({
+    ...followUp,
+    id: 'change-' + index,
+    kind: 'notifications.scheduleChange',
+    scheduleDetails: 'Priya — removed 2026-12-29, ' + range,
+  }));
+  await open();
+  for (const range of ranges)
+    expect(screen.getByText('Priya — removed 2026-12-29, ' + range)).toBeDefined();
+});
+
 it('stays while checks keep succeeding, however long that is', async () => {
   await open();
   for (let minute = 0; minute < 12; minute += 1) {

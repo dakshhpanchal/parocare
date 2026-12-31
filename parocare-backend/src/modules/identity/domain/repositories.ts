@@ -23,6 +23,8 @@ export interface AccountRepository {
   /** False when the stored version is not `expectedVersion`. */
   update(account: Account, expectedVersion: number): Promise<boolean>;
   findById(tenantId: string, id: string): Promise<Account | null>;
+  /** Keeps an account as it is until the unit of work ends. Others may hold it too. */
+  hold(tenantId: string, id: string): Promise<void>;
   /** Across all agencies. Only for authentication, where the tenant is not yet known. */
   findForAuthentication(by: { id: string } | { email: string }): Promise<Account | null>;
   /** The stored password hash. It cannot change until the unit of work ends. */

@@ -17,6 +17,7 @@ type Overrides = {
   client?: Partial<EligibilityInput['client']>;
   caregiver?: Partial<EligibilityInput['caregiver']>;
   agencyCredentials?: EligibilityInput['agencyCredentials'];
+  callOff?: EligibilityInput['callOff'];
 };
 
 // West and East are 30 minutes apart; inside one area is the normal 15; North is unknown.
@@ -38,6 +39,7 @@ const at = (startMinute: number, endMinute: number, areaId: string | null = 'wes
 
 function check(overrides: Overrides = {}) {
   return checkEligibility({
+    timezone: 'America/Vancouver',
     visit: { date: monday, startMinute: 600, endMinute: 720, areaId: 'west', ...overrides.visit },
     client: {
       requiredCredentials: [firstAid],
@@ -50,6 +52,7 @@ function check(overrides: Overrides = {}) {
       ...overrides.client,
     },
     travel,
+    callOff: overrides.callOff ?? null,
     agencyCredentials: overrides.agencyCredentials ?? [],
     caregiver: {
       id: 'carer',

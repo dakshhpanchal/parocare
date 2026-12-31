@@ -17,7 +17,10 @@ const labels = {
   expired: { label: 'Too late to answer', tone: 'neutral' },
   confirmed: { label: 'Confirmed, on your schedule', tone: 'success' },
   withdrawn: { label: 'No longer needed', tone: 'neutral' },
+  ended: { label: 'No longer yours', tone: 'neutral' },
 } as const;
+
+const labelOf = (offer: Offer) => labels[offer.ended ? 'ended' : offer.status];
 
 function Offers() {
   const offers = useOwnRecord<Offer[]>('/me/offers');
@@ -45,9 +48,7 @@ function Offers() {
                     {dayLabel(offer.date)} · {timeRange(offer)}
                   </span>
                   <div>
-                    <StatusBadge tone={labels[offer.status].tone}>
-                      {labels[offer.status].label}
-                    </StatusBadge>
+                    <StatusBadge tone={labelOf(offer).tone}>{labelOf(offer).label}</StatusBadge>
                   </div>
                   <p>{[offer.service, offer.city].filter(Boolean).join(' · ')}</p>
                   {offer.message ? <p className="break-words">{offer.message}</p> : null}

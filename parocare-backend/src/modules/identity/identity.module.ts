@@ -131,6 +131,7 @@ export function createIdentityModule(deps: {
       audit,
       deps.mail,
       deps.notifier,
+      deps.outbox,
     ),
     provisioning: new ProvisioningService(
       accounts,

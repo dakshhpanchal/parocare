@@ -15,6 +15,11 @@ export function isUniqueViolation(error: unknown): boolean {
   return hasCode(error, '23505');
 }
 
+/** PostgreSQL broke a deadlock or a required non-blocking lock was unavailable. */
+export function isLockConflict(error: unknown): boolean {
+  return hasCode(error, '40P01') || hasCode(error, '55P03');
+}
+
 export function isExclusionViolation(error: unknown): boolean {
   return hasCode(error, '23P01');
 }

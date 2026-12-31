@@ -227,7 +227,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     }
     if (error instanceof DomainError) {
       // The text can name a client or a caregiver: the caller gets it, the log gets the code.
-      const fields = { code: error.code, statusCode: error.statusCode, ...at };
+      const fields = {
+        code: error.code,
+        statusCode: error.statusCode,
+        ...at,
+        ...('entityId' in error ? { entityId: error.entityId } : {}),
+      };
       if (error.statusCode >= 500) {
         request.log.error({ err: error, ...fields }, 'request failed');
       } else {

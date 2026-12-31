@@ -313,7 +313,7 @@ describe.each(engines)('privacy of failures on $engine', ({ open }) => {
         date: '2026-02-12',
         startMinute: 600,
         endMinute: 660,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         caregiverId: null,
         overrideReason: null,

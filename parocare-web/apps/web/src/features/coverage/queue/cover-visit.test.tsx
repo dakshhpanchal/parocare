@@ -44,7 +44,11 @@ it.each([
     respondedText: null,
   };
   api.get.mockImplementation(async (path: string) =>
-    path.endsWith('/offers') ? [offer] : { visit, suggestions: [], defaultDeadlineMinutes: null },
+    path.endsWith('/suggestions')
+      ? { visit, suggestions: [], defaultDeadlineMinutes: null, owner: null }
+      : path.endsWith('/offers')
+        ? [offer]
+        : [],
   );
   const store = createSessionStore();
   store.getState().setSession('session', {

@@ -63,12 +63,30 @@ export interface CaregiverLookup {
     tenantId: string,
   ): Promise<Array<{ typeId: string; name: string; mandatory: boolean }>>;
   /** Holds the caregiver until the unit of work ends. False if there is none. */
-  lock(tenantId: string, id: string): Promise<boolean>;
+  lock(tenantId: string, id: string, purpose?: 'assignment'): Promise<boolean>;
   findByUser(
     tenantId: string,
     userId: string,
   ): Promise<{ id: string; name: string; active: boolean } | null>;
 }
+
+/** Event: an account was deactivated or lost some of its access. */
+export const ACCESS_REDUCED = 'identity.account.accessReduced';
+
+/** A call-off that still stands: it was not recorded by mistake. */
+export type StandingCallOff = { visitId: string; caregiverId: string; date: string };
+
+/** Answered by coverage: call-offs of visits dated in a range, and any of the visits named. */
+export type CallOffLookup = (
+  tenantId: string,
+  wanted: { from: string; to: string; visitIds: readonly string[] },
+) => Promise<StandingCallOff[]>;
+
+/** The people among these who can be told something: they have a working sign-in account. */
+export type Reachable = (
+  tenantId: string,
+  userIds: readonly string[],
+) => Promise<ReadonlySet<string>>;
 
 /** Areas and travel times of one agency, read once per use. */
 export type TravelLookup = (tenantId: string) => Promise<Travel>;

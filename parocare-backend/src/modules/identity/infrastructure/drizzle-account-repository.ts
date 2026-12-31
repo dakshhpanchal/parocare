@@ -108,6 +108,15 @@ export class DrizzleAccountRepository implements AccountRepository {
     return this.one(activeInTenant(users, tenantId, eq(users.id, id)));
   }
 
+  async hold(tenantId: string, id: string): Promise<void> {
+    await this.database
+      .current()
+      .select({ id: users.id })
+      .from(users)
+      .where(activeInTenant(users, tenantId, eq(users.id, id)))
+      .for('share');
+  }
+
   async findForAuthentication(by: { id: string } | { email: string }): Promise<Account | null> {
     const match = 'id' in by ? eq(users.id, by.id) : eq(users.email, by.email);
     return this.one(and(match, isNull(users.deletedAt)) as SQL);

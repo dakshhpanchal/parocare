@@ -90,7 +90,7 @@ describe.each(engines)('areas, addresses and credentials on $engine', ({ open, c
         date,
         startMinute: 540,
         endMinute: 600,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         caregiverId: null,
         overrideReason: null,

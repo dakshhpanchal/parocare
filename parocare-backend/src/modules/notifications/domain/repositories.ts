@@ -17,7 +17,7 @@ export type PageQuery = { page: number; pageSize: number };
 
 export interface NotificationRepository {
   insert(notification: Notification): Promise<void>;
-  findById(id: string): Promise<Notification | null>;
+  forDelivery(delivery: Delivery): Promise<Notification | null>;
   list(
     owner: { tenantId: string; userId: string },
     query: PageQuery & { unreadOnly: boolean },

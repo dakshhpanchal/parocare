@@ -374,7 +374,7 @@ describe.each(engines)('client records on $engine', ({ open, concurrent }) => {
       await h.exec(`UPDATE visits SET date = '2026-01-20' WHERE id = '${old.id}'`);
       const suggestions = () =>
         ok(owner, 'GET', `/coverage/visits/${planned.id}/suggestions`) as Promise<{
-          visit: { problems: object[] };
+          visit: { version: number; problems: object[] };
           suggestions: object[];
         }>;
       expect((await suggestions()).suggestions).toHaveLength(1);
@@ -395,7 +395,11 @@ describe.each(engines)('client records on $engine', ({ open, concurrent }) => {
       expect(covering.suggestions).toEqual([]);
       const queue = await ok(owner, 'GET', '/coverage');
       expect(queue[0].reason).toContain('Client is hospitalized');
-      const assign = { caregiverId: asha.id, overrideReason: null };
+      const assign = {
+        version: covering.visit.version,
+        caregiverId: asha.id,
+        overrideReason: null,
+      };
       const url = `/coverage/visits/${planned.id}/assign`;
       expect(await refusal(owner, 'POST', url, assign)).toBe('VALIDATION_ERROR');
 

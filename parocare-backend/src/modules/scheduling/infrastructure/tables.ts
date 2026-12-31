@@ -1,8 +1,18 @@
-import { boolean, date, integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  date,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 
 import { auditColumns, instant } from '../../../database/columns.js';
 import type { FindingCode } from '../../../shared/eligibility/policy.js';
-import type { Visit } from '../domain/visit.js';
+import type { Visit, VisitEdit } from '../domain/visit.js';
 
 const day = (name: string) => date(name, { mode: 'string' });
 const terms = () => ({
@@ -23,6 +33,7 @@ export const visitSeriesTable = pgTable('visit_series', {
   startsOn: day('starts_on').notNull(),
   endsOn: day('ends_on'),
   generatedThrough: day('generated_through'),
+  rootId: uuid('root_id'),
   ...auditColumns(),
 });
 
@@ -42,5 +53,17 @@ export const visitsTable = pgTable('visits', {
   cancelReason: varchar('cancel_reason', { length: 500 }),
   extraTravelAgreed: boolean('extra_travel_agreed').notNull().default(false),
   moveNote: varchar('move_note', { length: 500 }),
+  coverOwnerId: uuid('cover_owner_id'),
+  ...auditColumns(),
+});
+
+export const visitChangesTable = pgTable('visit_change_history', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  visitId: uuid('visit_id').notNull(),
+  reason: varchar('reason', { length: 500 }).notNull(),
+  before: jsonb('before').$type<Partial<VisitEdit>>().notNull(),
+  after: jsonb('after').$type<Partial<VisitEdit>>().notNull(),
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
   ...auditColumns(),
 });

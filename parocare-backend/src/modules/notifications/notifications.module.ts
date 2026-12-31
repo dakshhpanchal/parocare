@@ -1,3 +1,4 @@
+import type { CaregiverLookup } from '../../shared/application/ports.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type { AuditLog } from '../../shared/audit/audit-log.js';
 import type { Clock } from '../../shared/clock/clock.js';
@@ -23,6 +24,7 @@ export function createNotificationsModule(deps: {
   webAppUrl: string;
   /** Looked up when used, because identity is built after this module. */
   directory: () => StaffDirectory;
+  caregivers: () => CaregiverLookup;
   clock: Clock;
   ids: IdGenerator;
   logger: Logger;
@@ -44,6 +46,7 @@ export function createNotificationsModule(deps: {
     notifications,
     dispatcher,
     directory,
+    deps.caregivers,
     deps.mailer,
     deps.replyTo,
     deps.webAppUrl,

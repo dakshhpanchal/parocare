@@ -36,7 +36,8 @@ type FormDialogProps<Values extends FieldValues> = {
   initial: Values;
   /** Turns the form's values into the request. */
   write: (values: Values) => Write;
-  done: string;
+  /** What to say once it is saved, or how to say it from what the server answered. */
+  done: string | ((answer: unknown) => string);
   submit?: string;
   /** Shown above the fields, for example what the change will affect. */
   notice?: ReactNode;
@@ -91,12 +92,12 @@ function Form<Values extends FieldValues>({
         draft?.clear();
         try {
           const request = write(values as Values);
-          await save.mutateAsync(
+          const answer = await save.mutateAsync(
             asking
               ? { ...request, body: { ...(request.body as object), ...confirm?.body } }
               : request,
           );
-          toast.success(done);
+          toast.success(typeof done === 'function' ? done(answer) : done);
           if (!draft || mounted.current) {
             close();
           }

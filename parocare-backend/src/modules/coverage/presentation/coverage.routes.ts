@@ -8,6 +8,7 @@ import {
   idParams,
   optionalText,
   requiredText,
+  saved,
   version,
 } from '../../../shared/http/fields.js';
 import type { Idempotent } from '../../../shared/http/idempotent.js';
@@ -17,6 +18,7 @@ import { visitBody, visitSchema } from '../../scheduling/presentation/scheduling
 import type { CoverageService } from '../application/coverage-service.js';
 import { OFFER_STATUSES } from '../domain/coverage.js';
 
+const owner = z.object({ id: z.uuid(), name: z.string() }).nullable();
 const queueItem = z.object({
   visit: visitSchema,
   priority: z.enum(['EP0', 'EP1']),
@@ -24,6 +26,18 @@ const queueItem = z.object({
   status: z.enum(['uncovered', 'offered', 'accepted', 'escalated', 'problem']),
   pendingOffers: z.number().int(),
   acceptedOffers: z.number().int(),
+  owner,
+});
+const callOff = z.object({
+  ...saved,
+  caregiverName: z.string(),
+  reason: z.string(),
+  receivedText: z.string().nullable(),
+  recordedText: z.string(),
+  recordedBy: z.string().nullable(),
+  correctedText: z.string().nullable(),
+  correctedBy: z.string().nullable(),
+  correctionReason: z.string().nullable(),
 });
 const suggestion = z.object({
   caregiverId: z.uuid(),
@@ -44,8 +58,16 @@ const suggestion = z.object({
   areas: z.array(z.string()),
   travelMinutes: z.number().int().nullable(),
   travelFrom: z.enum(['previousVisit', 'area']).nullable(),
+  offer: z
+    .object({
+      status: z.enum([...OFFER_STATUSES, 'ended']),
+      deadlineText: z.string(),
+      respondedText: z.string().nullable(),
+    })
+    .nullable(),
 });
 const offer = z.object({
+  canAnswer: z.boolean(),
   id: z.uuid(),
   caregiverId: z.uuid(),
   caregiverName: z.string(),
@@ -55,6 +77,7 @@ const offer = z.object({
   sentText: z.string(),
   respondedText: z.string().nullable(),
   closedReason: z.string().nullable(),
+  endedText: z.string().nullable(),
 });
 const empty = z.object({});
 const one = <T extends z.ZodType>(schema: T) => ({ 200: successSchema(schema) });
@@ -82,13 +105,62 @@ export function registerCoverageRoutes(
     {
       schema: {
         params,
-        body: z.strictObject({ reason: requiredText(500), version }),
+        body: z.strictObject({
+          reason: requiredText(500),
+          received: z
+            .strictObject({ date: calendarDate, minute: z.number().int().min(0).max(1439) })
+            .nullable(),
+          version,
+        }),
         response: one(empty),
       },
     },
     async (request) => {
       await coverage.callOff(actorFrom(request), request.params.id, request.body);
       return success(request.id, {}, 'Call-off recorded');
+    },
+  );
+
+  routes.get(
+    `${visit}/call-offs`,
+    { schema: { params, response: one(z.array(callOff)) } },
+    async (request) =>
+      success(request.id, await coverage.callOffsFor(actorFrom(request), request.params.id)),
+  );
+
+  routes.post(
+    `${base}/call-offs/:id/correction`,
+    {
+      schema: {
+        params,
+        body: z.strictObject({ reason: requiredText(500), version }),
+        response: one(empty),
+      },
+    },
+    async (request) => {
+      await coverage.correctCallOff(actorFrom(request), request.params.id, request.body);
+      return success(request.id, {}, 'Call-off corrected');
+    },
+  );
+
+  routes.get(
+    `${base}/staff`,
+    { schema: { response: one(z.array(z.object({ id: z.uuid(), name: z.string() }))) } },
+    async (request) => success(request.id, await coverage.staffForCover(actorFrom(request))),
+  );
+
+  routes.put(
+    `${visit}/owner`,
+    {
+      schema: {
+        params,
+        body: z.strictObject({ userId: z.uuid().nullable(), version }),
+        response: one(empty),
+      },
+    },
+    async (request) => {
+      await coverage.setOwner(actorFrom(request), request.params.id, request.body);
+      return success(request.id, {}, 'Saved');
     },
   );
 
@@ -125,6 +197,7 @@ export function registerCoverageRoutes(
             visit: visitSchema,
             suggestions: z.array(suggestion),
             defaultDeadlineMinutes: z.number().int().nullable(),
+            owner,
           }),
         ),
       },
@@ -140,7 +213,7 @@ export function registerCoverageRoutes(
     {
       schema: {
         params,
-        body: z.strictObject({ caregiverId: z.uuid(), overrideReason: optionalText(500) }),
+        body: z.strictObject({ version, caregiverId: z.uuid(), overrideReason: optionalText(500) }),
         response: one(empty),
       },
     },
@@ -163,6 +236,7 @@ export function registerCoverageRoutes(
       schema: {
         params,
         body: z.strictObject({
+          version,
           caregiverId: z.uuid(),
           deadlineMinutes: z.number().int().min(1).max(10_080),
           message: optionalText(500),

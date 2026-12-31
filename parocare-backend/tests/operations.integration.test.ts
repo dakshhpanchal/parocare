@@ -139,6 +139,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       caregiverId: now.caregiverId,
       scope: 'this',
       overrideReason: null,
+      changeReason: 'Asked for by the family',
       version: now.version,
       ...over,
     };
@@ -249,6 +250,10 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         { startMinute: 700, endMinute: 600 },
         { startMinute: 1440, endMinute: 1500 },
         { startMinute: 0, endMinute: 1441 },
+        // Equal clock times, which a whole day later would be 24 hours.
+        { startMinute: 480, endMinute: 1920 },
+        { service: null },
+        { service: ' ' },
         { date: '2026-01-30' },
         { date: '2026-02-30' },
         { locationId: other.place.id },
@@ -266,9 +271,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         });
         expect(response.statusCode, JSON.stringify(over)).toBe(422);
       }
-      // Overnight and exactly 24 hours are fine.
+      // Overnight is fine, up to a minute short of 24 hours.
       await visit(w, { startMinute: 1320, endMinute: 1800 });
-      await visit(w, { startMinute: 480, endMinute: 1920 });
+      await visit(w, { startMinute: 480, endMinute: 1919 });
     });
 
     it('uses the agency’s date, not the server’s', async () => {
@@ -355,6 +360,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       ).toBe('OFFER_REQUIRED');
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${opened.id}/assign`, {
+          version: (await get(w, opened.id)).version,
           caregiverId: priya.id,
           overrideReason: null,
         }),
@@ -694,11 +700,22 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       expect(future.changed).toBe(8);
       expect(await all()).toEqual([480, 540, 540, 540, 600, 600, 600, 600, 600]);
 
-      // The first part is its own series now; its edited visit keeps its own time.
+      // Both parts are still one series; only the visit edited on its own keeps its time.
       const [, wednesday] = await week(w);
-      const whole = await put(wednesday?.id as string, { startMinute: 500, scope: 'all' });
-      expect(whole.changed).toBe(3);
-      expect(await all()).toEqual([480, 500, 500, 500, 600, 600, 600, 600, 600]);
+      const id = wednesday?.id as string;
+      const change = { startMinute: 500, scope: 'all' };
+      expect(await code(w.owner, 'PUT', `/schedule/visits/${id}`, await edit(w, id, change))).toBe(
+        'TIMES_DIFFER',
+      );
+      const impact = await ok(
+        w.owner,
+        'GET',
+        `/schedule/visits/${id}/time-impact?scope=all&startMinute=500&endMinute=660`,
+      );
+      expect(impact.groups).toHaveLength(2);
+      const whole = await put(id, { ...change, confirmedTimes: impact.token });
+      expect(whole.changed).toBe(11);
+      expect(await all()).toEqual([480, 500, 500, 500, 500, 500, 500, 500, 500]);
     });
 
     it('never rewrites completed or past visits of a series', async () => {
@@ -844,12 +861,17 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await series(w, { caregiverId: asha.id });
       await visit(w, { date: '2026-02-11', caregiverId: noah.id });
       const [first] = await week(w);
-      const result = await ok(
+      const path = `/schedule/visits/${first?.id}`;
+      const body = await edit(w, first?.id as string, { caregiverId: noah.id, scope: 'all' });
+      expect(await code(w.owner, 'PUT', path, body)).toBe('TIMES_DIFFER');
+      const review = await ok(
         w.owner,
-        'PUT',
-        `/schedule/visits/${first?.id}`,
-        await edit(w, first?.id as string, { caregiverId: noah.id, scope: 'all' }),
+        'GET',
+        path +
+          `/time-impact?scope=all&startMinute=${body.startMinute}&endMinute=${body.endMinute}&caregiverId=${noah.id}`,
       );
+      expect(review.lostAssignments).toMatchObject([{ date: '2026-02-11' }]);
+      const result = await ok(w.owner, 'PUT', path, { ...body, confirmedTimes: review.token });
       expect(result.changed).toBe(12);
       expect(result.leftOpen).toMatchObject([{ date: '2026-02-11' }]);
     });
@@ -882,49 +904,63 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           const { id } = await on(date);
           return call(w.owner, 'PUT', `/schedule/visits/${id}`, await edit(w, id, over));
         };
-        return { w, asha, noah, all, on, put };
+        const reviewed = async (date: string, caregiverId: string | null, scope: string) => {
+          const over = { caregiverId, scope };
+          const blocked = await put(date, over);
+          expect(blocked.statusCode).toBe(409);
+          expect(blocked.json().error.code).toBe('TIMES_DIFFER');
+          const { id } = await on(date);
+          const { locationId, startMinute, endMinute, service, instructions, version } = await edit(
+            w,
+            id,
+            over,
+          );
+          const impact = await ok(w.owner, 'POST', '/schedule/visits/' + id + '/time-impact', {
+            date,
+            locationId,
+            startMinute,
+            endMinute,
+            service,
+            instructions,
+            version,
+            ...over,
+          });
+          expect(impact.token).toBeTruthy();
+          return put(date, { ...over, confirmedTimes: impact.token });
+        };
+        return { w, asha, noah, all, on, put, reviewed };
       };
 
       it.each(['future', 'all'])('assigns nobody with a change to %s visits', async (scope) => {
-        const { w, asha, noah, all, on, put } = await paused();
+        const { w, asha, noah, all, on, put, reviewed } = await paused();
         const before = await all();
         const seriesCount = () => h.count(`visit_series WHERE client_id = '${w.client.id}'`);
-        for (const over of [
-          { caregiverId: noah.id },
-          // The saved caregiver would fill the open visit on the 11th.
-          { startMinute: 600 },
-        ]) {
-          const refused = await put('2026-02-06', { ...over, scope });
-          expect(refused.statusCode).toBe(422);
-          expect(refused.json().error).toMatchObject({
-            code: 'VALIDATION_ERROR',
-            message: expect.stringContaining(`Nobody can be assigned while the client is ${label}`),
-          });
-        }
+        const refused = await put('2026-02-06', { caregiverId: noah.id, scope });
+        expect(refused.statusCode).toBe(422);
+        expect(refused.json().error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: expect.stringContaining(`Nobody can be assigned while the client is ${label}`),
+        });
         // An open visit cannot bring a caregiver in either.
         expect((await put('2026-02-11', { caregiverId: asha.id, scope })).statusCode).toBe(422);
         expect(await all()).toEqual(before);
         expect(await seriesCount()).toBe(1);
 
         await setStatus(w, 'active');
-        expect((await put('2026-02-06', { caregiverId: noah.id, scope })).statusCode).toBe(200);
+        expect((await reviewed('2026-02-06', noah.id, scope)).statusCode).toBe(200);
         expect(await on('2026-02-11')).toMatchObject({ caregiverId: noah.id });
         expect((await all())[0]).toMatchObject({ date: MONDAY, caregiverId: asha.id });
       });
 
       it.each(['future', 'all'])('still changes the times of %s visits', async (scope) => {
-        const { asha, all, on, put } = await paused();
-        // From the 13th on nothing is open, so nobody new is assigned.
+        const { asha, all, on, put, reviewed } = await paused();
         const past = (await all())[0];
-        const date = '2026-02-13';
-        if (scope === 'all') {
-          const open = await on('2026-02-11');
-          await h.exec(`UPDATE visits SET is_exception = true WHERE id = '${open.id}'`);
-        }
+        const date = '2026-02-06';
         expect((await put(date, { startMinute: 600, scope })).statusCode).toBe(200);
         expect(await on(date)).toMatchObject({ startMinute: 600, caregiverId: asha.id });
-        expect(await on('2026-02-11')).toMatchObject({ startMinute: 540, caregiverId: null });
-        expect((await put(date, { caregiverId: null, scope })).statusCode).toBe(200);
+        // Only the time was changed, so nobody is put on the visit that is open.
+        expect(await on('2026-02-11')).toMatchObject({ startMinute: 600, caregiverId: null });
+        expect((await reviewed(date, null, scope)).statusCode).toBe(200);
         expect(await on('2026-02-16')).toMatchObject({ caregiverId: null });
         expect((await all())[0]).toEqual(past);
       });
@@ -1010,8 +1046,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
   });
 
   describe('coverage', () => {
-    const offerTo = (w: World, visitId: string, person: Json, deadlineMinutes = 240) =>
+    const offerTo = async (w: World, visitId: string, person: Json, deadlineMinutes = 240) =>
       ok(w.owner, 'POST', `/coverage/visits/${visitId}/offers`, {
+        version: (await get(w, visitId)).version,
         caregiverId: person.id,
         deadlineMinutes,
         message: 'Can you help?',
@@ -1030,6 +1067,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const { version } = await get(w, made.id);
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/call-off`, {
         reason: 'Sick',
+        received: null,
         version,
       });
       expect(await ok(w.owner, 'GET', '/coverage')).toMatchObject([
@@ -1040,16 +1078,19 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const { suggestions } = await ok(w.owner, 'GET', `/coverage/visits/${made.id}/suggestions`);
       expect(suggestions.map((item: { name: string }) => item.name)).toEqual(['Noah', 'Asha']);
       expect(suggestions[1].concerns).toContainEqual(
-        expect.objectContaining({ code: 'calledOff' }),
+        expect.objectContaining({ code: 'calledOff', severity: 'block' }),
       );
+      expect(suggestions[1].outcome).toBe('blocked');
       expect(JSON.stringify(suggestions)).not.toMatch(/score|percent|%/i);
 
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/assign`, {
+        version: (await get(w, made.id)).version,
         caregiverId: noah.id,
         overrideReason: null,
       });
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${made.id}/assign`, {
+          version: (await get(w, made.id)).version,
           caregiverId: asha.id,
           overrideReason: null,
         }),
@@ -1159,6 +1200,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await offerTo(w, made.id, priya);
       const [own] = await ok(p, 'GET', '/me/offers');
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/assign`, {
+        version: (await get(w, made.id)).version,
         caregiverId: noah.id,
         overrideReason: null,
       });
@@ -1222,8 +1264,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await login(w, priya);
       await login(w, noah);
       const made = await visit(w);
-      const attempt = (person: Json, deadlineMinutes = 60) =>
+      const attempt = async (person: Json, deadlineMinutes = 60) =>
         code(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+          version: (await get(w, made.id)).version,
           caregiverId: person.id,
           deadlineMinutes,
           message: null,
@@ -1236,6 +1279,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${made.id}/call-off`, {
           reason: 'x',
+          received: null,
           version: made.version,
         }),
       ).toBe('VALIDATION_ERROR');
@@ -1350,6 +1394,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const p = await login(w, priya);
       const made = await visit(w, { date: '2026-01-31' });
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: (await get(w, made.id)).version,
         caregiverId: priya.id,
         deadlineMinutes: 30,
         message: null,
@@ -1494,6 +1539,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const [p, s] = [await login(w, priya), await login(w, sam)];
       const made = await visit(w);
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: (await get(w, made.id)).version,
         caregiverId: priya.id,
         deadlineMinutes: 60,
         message: null,
@@ -1852,10 +1898,18 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         ['PUT', v, { ...body, scope: 'this', version: made.version }],
         ['POST', `${v}/cancel`, { reason: 'x', scope: 'this', version: made.version }],
         ['GET', `${v}/evidence`],
-        ['POST', `${c}/call-off`, { reason: 'x', version: made.version }],
+        ['POST', `${c}/call-off`, { reason: 'x', received: null, version: made.version }],
         ['GET', `${c}/suggestions`],
-        ['POST', `${c}/assign`, { caregiverId: made.id, overrideReason: null }],
-        ['POST', `${c}/offers`, { caregiverId: made.id, deadlineMinutes: 60, message: null }],
+        [
+          'POST',
+          `${c}/assign`,
+          { version: made.version, caregiverId: made.id, overrideReason: null },
+        ],
+        [
+          'POST',
+          `${c}/offers`,
+          { version: made.version, caregiverId: made.id, deadlineMinutes: 60, message: null },
+        ],
         ['POST', `/coverage/offers/${offerId}/withdraw`],
         ['POST', `/coverage/offers/${offerId}/confirm`],
       ];
@@ -1867,6 +1921,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await login(theirs, priya);
       const made = await visit(theirs);
       await ok(theirs.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: made.version,
         caregiverId: priya.id,
         deadlineMinutes: 60,
         message: null,

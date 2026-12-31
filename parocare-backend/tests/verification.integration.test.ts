@@ -85,7 +85,7 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
           locationId: place.id,
           startMinute,
           endMinute,
-          service: null,
+          service: 'Personal care',
           instructions: null,
           clientId: client.id,
           date: TODAY,

@@ -2753,6 +2753,7 @@ export interface paths {
                                 kind: string;
                                 recipientName: string;
                                 recipientEmail: string;
+                                scheduleDetails: string | null;
                                 attempts: number;
                                 /** Format: date-time */
                                 lastAttemptAt: string;
@@ -8437,6 +8438,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -8578,6 +8582,9 @@ export interface paths {
                                 overrideReason: string | null;
                                 published: boolean;
                                 escalated: boolean;
+                                scheduledMinutes: number;
+                                started: boolean;
+                                ended: boolean;
                                 cancelReason: string | null;
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -8716,7 +8723,7 @@ export interface paths {
                         locationId: string;
                         startMinute: number;
                         endMinute: number;
-                        service: string | null;
+                        service: string;
                         instructions: string | null;
                         /** Format: uuid */
                         clientId: string;
@@ -8764,6 +8771,9 @@ export interface paths {
                                 overrideReason: string | null;
                                 published: boolean;
                                 escalated: boolean;
+                                scheduledMinutes: number;
+                                started: boolean;
+                                ended: boolean;
                                 cancelReason: string | null;
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -8818,7 +8828,7 @@ export interface paths {
                         locationId: string;
                         startMinute: number;
                         endMinute: number;
-                        service: string | null;
+                        service: string;
                         instructions: string | null;
                         /** Format: uuid */
                         clientId: string;
@@ -8921,6 +8931,9 @@ export interface paths {
                                 overrideReason: string | null;
                                 published: boolean;
                                 escalated: boolean;
+                                scheduledMinutes: number;
+                                started: boolean;
+                                ended: boolean;
                                 cancelReason: string | null;
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -8971,6 +8984,10 @@ export interface paths {
                         /** @enum {string} */
                         scope: "this" | "future" | "all";
                         overrideReason: string | null;
+                        /** @default null */
+                        changeReason?: string | null;
+                        /** @default null */
+                        confirmedTimes?: string | null;
                         version: number;
                     };
                 };
@@ -9012,6 +9029,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -9026,6 +9046,7 @@ export interface paths {
                                         message: string;
                                     }[];
                                 };
+                                unreachable: string[];
                                 changed: number;
                                 leftOpen: {
                                     date: string;
@@ -9044,6 +9065,225 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/visits/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reason: string;
+                                at: string;
+                                by: string | null;
+                                changes: {
+                                    /** @enum {string} */
+                                    field: "date" | "time" | "caregiver" | "service" | "location" | "instructions";
+                                    before: string | null;
+                                    after: string | null;
+                                }[];
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/visits/{id}/time-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    startMinute: number;
+                    endMinute: number;
+                    scope: "future" | "all";
+                    caregiverId?: string | "open";
+                    locationId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                affected: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    /** Format: date */
+                                    date: string;
+                                    startMinute: number;
+                                    endMinute: number;
+                                    before: string | null;
+                                    after: string | null;
+                                }[];
+                                lostAssignments: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    /** Format: date */
+                                    date: string;
+                                    startMinute: number;
+                                    endMinute: number;
+                                    caregiverName: string;
+                                    reason: string;
+                                }[];
+                                groups: {
+                                    startMinute: number;
+                                    endMinute: number;
+                                    visits: number;
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                                token: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        locationId: string;
+                        startMinute: number;
+                        endMinute: number;
+                        service: string | null;
+                        instructions: string | null;
+                        /** Format: date */
+                        date: string;
+                        /** Format: uuid */
+                        caregiverId: string | null;
+                        /** @enum {string} */
+                        scope: "future" | "all";
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                affected: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    /** Format: date */
+                                    date: string;
+                                    startMinute: number;
+                                    endMinute: number;
+                                    before: string | null;
+                                    after: string | null;
+                                }[];
+                                lostAssignments: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    /** Format: date */
+                                    date: string;
+                                    startMinute: number;
+                                    endMinute: number;
+                                    caregiverName: string;
+                                    reason: string;
+                                }[];
+                                groups: {
+                                    startMinute: number;
+                                    endMinute: number;
+                                    visits: number;
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                                token: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9112,6 +9352,9 @@ export interface paths {
                                 overrideReason: string | null;
                                 published: boolean;
                                 escalated: boolean;
+                                scheduledMinutes: number;
+                                started: boolean;
+                                ended: boolean;
                                 cancelReason: string | null;
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -9182,6 +9425,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                unreachable: string[];
                                 changed: number;
                                 leftOpen: {
                                     date: string;
@@ -9235,9 +9479,12 @@ export interface paths {
                             data: {
                                 weekStart: string;
                                 ready: number;
+                                remainingDrafts: number;
                                 open: number;
                                 alreadyPublished: number;
                                 caregivers: number;
+                                notified: string[];
+                                publishedEarlier: string[];
                                 unreachable: string[];
                                 conflicts: {
                                     /** Format: uuid */
@@ -9287,9 +9534,12 @@ export interface paths {
                             data: {
                                 weekStart: string;
                                 ready: number;
+                                remainingDrafts: number;
                                 open: number;
                                 alreadyPublished: number;
                                 caregivers: number;
+                                notified: string[];
+                                publishedEarlier: string[];
                                 unreachable: string[];
                                 conflicts: {
                                     /** Format: uuid */
@@ -9368,6 +9618,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -9389,6 +9642,11 @@ export interface paths {
                                 status: "uncovered" | "offered" | "accepted" | "escalated" | "problem";
                                 pendingOffers: number;
                                 acceptedOffers: number;
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             }[];
                             message: string;
                             meta: {
@@ -9410,6 +9668,124 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/coverage/visits/{id}/call-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                        received: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: Record<string, never>;
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coverage/visits/{id}/call-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                caregiverName: string;
+                                reason: string;
+                                receivedText: string | null;
+                                recordedText: string;
+                                recordedBy: string | null;
+                                correctedText: string | null;
+                                correctedBy: string | null;
+                                correctionReason: string | null;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coverage/call-offs/{id}/correction": {
         parameters: {
             query?: never;
             header?: never;
@@ -9457,6 +9833,110 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coverage/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coverage/visits/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string | null;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: Record<string, never>;
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9529,6 +10009,9 @@ export interface paths {
                                 overrideReason: string | null;
                                 published: boolean;
                                 escalated: boolean;
+                                scheduledMinutes: number;
+                                started: boolean;
+                                ended: boolean;
                                 cancelReason: string | null;
                                 /** @enum {string} */
                                 priority: "EP0" | "EP1";
@@ -9614,6 +10097,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -9657,8 +10143,19 @@ export interface paths {
                                     travelMinutes: number | null;
                                     /** @enum {string|null} */
                                     travelFrom: "previousVisit" | "area" | null;
+                                    offer: {
+                                        /** @enum {string} */
+                                        status: "pending" | "accepted" | "declined" | "expired" | "confirmed" | "withdrawn" | "ended";
+                                        deadlineText: string;
+                                        respondedText: string | null;
+                                    } | null;
                                 }[];
                                 defaultDeadlineMinutes: number | null;
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                             message: string;
                             meta: {
@@ -9700,6 +10197,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        version: number;
                         /** Format: uuid */
                         caregiverId: string;
                         overrideReason: string | null;
@@ -9762,6 +10260,7 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
+                                canAnswer: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: uuid */
@@ -9774,6 +10273,7 @@ export interface paths {
                                 sentText: string;
                                 respondedText: string | null;
                                 closedReason: string | null;
+                                endedText: string | null;
                             }[];
                             message: string;
                             meta: {
@@ -9799,6 +10299,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        version: number;
                         /** Format: uuid */
                         caregiverId: string;
                         deadlineMinutes: number;
@@ -9982,6 +10483,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -10085,6 +10589,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -10224,6 +10731,9 @@ export interface paths {
                                     overrideReason: string | null;
                                     published: boolean;
                                     escalated: boolean;
+                                    scheduledMinutes: number;
+                                    started: boolean;
+                                    ended: boolean;
                                     cancelReason: string | null;
                                     /** @enum {string} */
                                     priority: "EP0" | "EP1";
@@ -10691,6 +11201,7 @@ export interface paths {
                                 city: string;
                                 message: string | null;
                                 deadlineText: string;
+                                ended: boolean;
                             }[];
                             message: string;
                             meta: {

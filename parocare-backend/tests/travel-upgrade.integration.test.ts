@@ -205,7 +205,8 @@ describe.each(engines)('upgrading a database with old pay periods on $engine', (
     );
   const untouched = async () => [
     await db.rows('SELECT * FROM timesheet_lines ORDER BY id'),
-    await db.rows('SELECT * FROM visits ORDER BY id'),
+    // Without the column a later migration adds.
+    await db.rows("SELECT to_jsonb(visits) - 'cover_owner_id' AS visit FROM visits ORDER BY id"),
     await db.rows(`SELECT id, status, submitted_at, approved_at, version, updated_at
       FROM timesheet_periods ORDER BY id`),
   ];
@@ -232,6 +233,13 @@ describe.each(engines)('upgrading a database with old pay periods on $engine', (
       '0019_submitted_travel.sql',
       '0020_check_submitted_travel.sql',
       '0021_client_history_credentials_skills.sql',
+      '0022_scheduling_coverage.sql',
+      '0023_visit_booking_intervals.sql',
+      '0024_timezone_refresh.sql',
+      '0025_schedule_notification_body.sql',
+      '0026_timezone_booking_validation.sql',
+      '0027_schedule_delivery_recipient.sql',
+      '0028_missed_visit_intervals.sql',
     ]);
     expect(travel).toEqual({ kept: 1, matched: 1, flagged: 3, waiting: 3 });
     expect(await checks()).toEqual({

@@ -40,7 +40,11 @@ import {
   clientStatusHistoryTable,
 } from '../modules/clients/infrastructure/tables.js';
 import { callOffsTable, offersTable } from '../modules/coverage/infrastructure/tables.js';
-import { visitSeriesTable, visitsTable } from '../modules/scheduling/infrastructure/tables.js';
+import {
+  visitChangesTable,
+  visitSeriesTable,
+  visitsTable,
+} from '../modules/scheduling/infrastructure/tables.js';
 import {
   clockEventsTable,
   visitNotesTable,
@@ -91,6 +95,7 @@ export const schema = {
   timeOff: timeOffTable,
   visitSeries: visitSeriesTable,
   visits: visitsTable,
+  visitChanges: visitChangesTable,
   callOffs: callOffsTable,
   offers: offersTable,
   clockEvents: clockEventsTable,

@@ -126,7 +126,7 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
       date: '2026-02-02',
       startMinute: 540,
       endMinute: 660,
-      service: null,
+      service: 'Personal care',
       instructions: null,
       overrideReason: 'Renewal scheduled',
     };
@@ -256,7 +256,11 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
       );
       held.arrive();
       await waitUntilBlocked();
-      return h.operations.coverage.coverage.callOff(actor, visitId, { reason: 'Sick', version });
+      return h.operations.coverage.coverage.callOff(actor, visitId, {
+        reason: 'Sick',
+        received: null,
+        version,
+      });
     });
     const incident = held.ready.then(() =>
       h.operations.incidents.incidents.create(actor, {

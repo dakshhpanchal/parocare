@@ -13,15 +13,15 @@ Last updated: 31 December 2026.
 | 3 | Settings and Areas | **IMPLEMENTATION IN PROGRESS** |
 | 4 | Clients | IMPLEMENTATION IN PROGRESS (built; awaiting independent review) |
 | 5 | Caregivers | IMPLEMENTATION IN PROGRESS (built; awaiting independent review) |
-| 6 | Scheduling | NOT STARTED |
-| 7 | Coverage | NOT STARTED |
+| 6 | Scheduling | IMPLEMENTATION IN PROGRESS (built; awaiting independent review) |
+| 7 | Coverage | IMPLEMENTATION IN PROGRESS (built; awaiting independent review) |
 | 8 | Caregiver App | NOT STARTED |
 | 9 | Verification, Timesheets and Billing | NOT STARTED |
 | 10 | Incidents and Reports | NOT STARTED |
 | 11 | Admin Portal | NOT STARTED |
 | 12 | Whole-Application Audit and Acceptance | NOT STARTED |
 
-Step documents: [Step 2](./STEP_2.md) · [Step 3 audit](./STEP_3_AUDIT.md) · [Step 3 implementation](./STEP_3.md) · [Steps 4 and 5](./STEP_4_5.md)
+Step documents: [Step 2](./STEP_2.md) · [Step 3 audit](./STEP_3_AUDIT.md) · [Step 3 implementation](./STEP_3.md) · [Steps 4 and 5](./STEP_4_5.md) · [Steps 6 and 7](./STEP_6_7.md)
 
 ## Product authority and precedence
 
@@ -145,7 +145,9 @@ Status: **IMPLEMENTATION IN PROGRESS.** Built together with step 4: [STEP_4_5.md
 - Human-readable conflict errors.
 - Time input and keyboard verification.
 
-Status: NOT STARTED.
+Review follow-up covers M1, M3, M4 and L4–L10, including series confirmation, publishing, historical diagnostics and concurrency.
+
+Status: **AWAITING INDEPENDENT RE-REVIEW after RR1–RR7.** Built together with step 7: [STEP_6_7.md](./STEP_6_7.md). Not complete until it has been reviewed independently and a human has made the commit. "2 PM saved as 12" could not be reproduced in Chrome; other browsers were not tried.
 
 ### Step 7 — Coverage
 
@@ -157,7 +159,9 @@ Status: NOT STARTED.
 - Employee assignment/offer workflow.
 - Failed-email phone follow-up.
 
-Status: NOT STARTED.
+Review follow-up covers H1, M2, M5 and L1–L4, including replacement, ownership and call timing. The approved L3 limit for historical call entry is recorded in [DECISIONS.md](./DECISIONS.md#scheduling-and-coverage).
+
+Status: **AWAITING INDEPENDENT RE-REVIEW after RR1–RR7.** Built together with step 6: [STEP_6_7.md](./STEP_6_7.md). Not complete until it has been reviewed independently and a human has made the commit. Escalation after a set time is not built. FD-6 and FD-7 are open.
 
 ### Step 8 — Caregiver App
 
@@ -253,6 +257,9 @@ Items the roadmap or Meri's review already marks as undecided. Each step's audit
 | 3 | Whether prefix changes affect existing addresses. DECISIONS.md already says they never do in bulk; confirm or change it | OPEN / DECISION REQUIRED |
 | 5 | Certificate files: where they are stored, which types and sizes, how long they are kept, who may open them | OPEN / DECISION REQUIRED |
 | 5 | What the availability scenarios in item 5.12 of Meri's review are | OPEN / DECISION REQUIRED |
+| 7 | FD-6, cited by Meri's review next to the eligibility list: what it says | OPEN / DECISION REQUIRED |
+| 7 | FD-7, cited next to employee assignment: what it says | OPEN / DECISION REQUIRED |
+| 7 | Whether an uncovered visit should also escalate after a set time, and after how long | OPEN / DECISION REQUIRED |
 | 9 | GST/PST on home care: ask an accountant | OPEN / DECISION REQUIRED |
 | 9 | Rounding policy: the review notes that only rounding up is offered | OPEN / DECISION REQUIRED |
 | 11 | Support sessions: agency approval, or notification only. The approved policy stands until changed | OPEN / DECISION REQUIRED |

@@ -25,8 +25,13 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     await this.database.current().insert(inbox).values(notification);
   }
 
-  async findById(id: string): Promise<Notification | null> {
-    const rows = await this.database.current().select().from(inbox).where(eq(inbox.id, id));
+  async forDelivery(delivery: Delivery): Promise<Notification | null> {
+    if (!delivery.notificationId) return null;
+    const rows = await this.database
+      .current()
+      .select()
+      .from(inbox)
+      .where(and(ownedBy(delivery), eq(inbox.id, delivery.notificationId)));
     return rows[0] ?? null;
   }
 

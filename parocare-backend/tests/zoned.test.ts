@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { toInstant, toWall, wallText } from '../src/shared/time/zoned.js';
+import { hasStarted, isOver } from '../src/modules/scheduling/domain/visit.js';
+import { elapsedMinutes, toInstant, toWall, wallText } from '../src/shared/time/zoned.js';
 
 const bc = 'America/Vancouver';
 
@@ -28,6 +29,23 @@ describe('agency time', () => {
       }
     },
   );
+
+  it('does not reopen a visit when the clock repeats the hour after its end', () => {
+    const timezone = 'America/Toronto';
+    const instant = new Date('2026-11-01T06:05Z');
+    const now = { timezone, instant, ...toWall(timezone, instant) };
+    const visit = { date: '2026-11-01', startMinute: 75, endMinute: 90 };
+    expect(now.minute).toBe(65);
+    expect(hasStarted(visit, now)).toBe(true);
+    expect(isOver(visit, now)).toBe(true);
+  });
+
+  it('R2 uses the first repeated hour and counts elapsed minutes across transitions', () => {
+    const autumn = { date: '2026-11-01', startMinute: 75, endMinute: 135 };
+    expect(elapsedMinutes('America/Toronto', autumn)).toBe(120);
+    expect(elapsedMinutes(bc, autumn)).toBe(60);
+    expect(elapsedMinutes(bc, { date: '2026-03-08', startMinute: 90, endMinute: 210 })).toBe(60);
+  });
 
   it('moves a skipped time forward', () => {
     const skipped = toInstant(bc, { date: '2026-03-08', minute: 150 });

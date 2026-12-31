@@ -52,6 +52,7 @@ export function createRuntime(env: Env, database: DatabaseClient) {
     replyTo: agency.replyTo,
     webAppUrl,
     directory: () => identity.directory,
+    caregivers: () => operations.caregivers.lookup,
     clock,
     ids,
     logger,

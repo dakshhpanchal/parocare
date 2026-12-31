@@ -163,6 +163,11 @@ export class CaregiverService {
     private readonly today: AgencyToday,
     private readonly authorizeLink: AuthorizeLink,
     private readonly invite: InviteCaregiver,
+    private readonly accountDetached: (
+      actor: ActorContext,
+      caregiverId: string,
+      userId: string,
+    ) => Promise<void>,
     private readonly notifier: Notifier,
     private readonly areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>,
     private readonly authorizeSensitive: AuthorizeSensitive,
@@ -436,13 +441,15 @@ export class CaregiverService {
     authorize(actor, P.caregivers.profiles.update);
     return this.records.run(async () => {
       await this.authorizeLink(actor, input.userId);
+      const before = await this.caregiver.store.lock(actor.tenantId, id);
+      if (!before) throw new NotFoundError('Caregiver', id);
       if (input.userId !== null) {
-        const { email } = await this.records.require(this.caregiver, actor.tenantId, id);
+        const { email } = before;
         if (!email) {
           throw new ValidationError('Add an email address to the profile first');
         }
       }
-      return this.records.change(
+      const saved = await this.records.change(
         this.caregiver,
         actor,
         id,
@@ -450,6 +457,9 @@ export class CaregiverService {
         { userId: input.userId },
         accountLinkAudit,
       );
+      if (before.userId && before.userId !== saved.userId)
+        await this.accountDetached(actor, id, before.userId);
+      return saved;
     });
   }
 

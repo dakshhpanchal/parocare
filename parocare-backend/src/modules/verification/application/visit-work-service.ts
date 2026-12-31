@@ -1,16 +1,19 @@
 import type { CaregiverLookup, ClientLookup } from '../../../shared/application/ports.js';
 import { authorize, type Kind, type Records } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
-import { addDays, daysBetween, MINUTES_PER_DAY } from '../../../shared/eligibility/dates.js';
+import { addDays, MINUTES_PER_DAY } from '../../../shared/eligibility/dates.js';
+import { INVALID_DURATION } from '../../../shared/eligibility/policy.js';
 import {
   ConflictError,
   NotFoundError,
   ValidationError,
 } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
-import type { AgencyClock } from '../../../shared/time/agency-clock.js';
+import type { StaffDirectory } from '../../../shared/notifications/ports.js';
+import type { AgencyClock, AgencyTime } from '../../../shared/time/agency-clock.js';
+import { elapsedMinutes } from '../../../shared/time/zoned.js';
 import type { SchedulingService } from '../../scheduling/application/scheduling-service.js';
-import type { Visit } from '../../scheduling/domain/visit.js';
+import { isOver, type Visit } from '../../scheduling/domain/visit.js';
 import type { ClockEvent, VisitNote } from '../domain/clock-event.js';
 
 export type ClockView = { type: 'in' | 'out'; at: string };
@@ -53,6 +56,7 @@ export class VisitWorkService {
     private readonly clients: ClientLookup,
     private readonly records: Records,
     private readonly clock: AgencyClock,
+    private readonly staff: () => StaffDirectory,
   ) {}
 
   /** The caregiver behind the signed-in account, from the account alone. */
@@ -143,18 +147,22 @@ export class VisitWorkService {
       const me = await this.self(actor);
       await this.own(actor, me.id, id);
       const visit = await this.scheduling.lockVisit(actor.tenantId, id);
-      if (visit.caregiverId !== me.id) {
+      // A queued press must still belong to the active account after the visit
+      // lock is acquired. Keep the profile and account stable through the write.
+      if (
+        visit.caregiverId !== me.id ||
+        !(await this.caregivers.lock(actor.tenantId, me.id)) ||
+        (await this.self(actor)).id !== me.id ||
+        !(await this.staff().holds(actor.tenantId, actor.actorId, P.selfService.visits.clock))
+      ) {
         throw new NotFoundError('Visit', id);
       }
       const events = await this.events(actor.tenantId, id);
       if (events.some((event) => event.type === type)) {
         return this.detail(actor, visit);
       }
-      const now = await this.clock.now(actor.tenantId);
-      const reason =
-        type === 'in'
-          ? this.whyNotIn(visit, now.date, now.minute)
-          : this.whyNotOut(visit, now.date);
+      const now = await this.clock.snapshot(actor.tenantId);
+      const reason = type === 'in' ? this.whyNotIn(visit, now) : this.whyNotOut(visit, now.date);
       if (reason) {
         throw new ValidationError(reason);
       }
@@ -162,7 +170,7 @@ export class VisitWorkService {
         visitId: id,
         caregiverId: me.id,
         type,
-        occurredAt: this.records.now(),
+        occurredAt: now.instant,
         scheduledDate: visit.date,
         scheduledStartMinute: visit.startMinute,
         scheduledEndMinute: visit.endMinute,
@@ -172,14 +180,18 @@ export class VisitWorkService {
     });
   }
 
-  private whyNotIn(visit: Visit, today: string, minute: number): string | null {
+  private whyNotIn(visit: Visit, now: AgencyTime): string | null {
     if (visit.status !== 'scheduled') {
       return `This visit is ${visit.status.replace('_', ' ')}`;
     }
-    if (today < visit.date) {
+    if (now.date < visit.date) {
       return 'You can clock in on the day of the visit';
     }
-    if (daysBetween(visit.date, today) * MINUTES_PER_DAY + minute >= visit.endMinute) {
+    // A legacy visit or a timezone change can leave a non-positive interval.
+    if (elapsedMinutes(now.timezone, visit) <= 0) {
+      return INVALID_DURATION;
+    }
+    if (isOver(visit, now)) {
       return 'This visit is over. Ask the office to record your time.';
     }
     return null;
@@ -227,9 +239,9 @@ export class VisitWorkService {
   private async detail(actor: ActorContext, visit: Visit): Promise<OwnVisitDetail> {
     const [brief] = await this.brief(actor.tenantId, [visit]);
     const events = await this.events(actor.tenantId, visit.id);
-    const now = await this.clock.now(actor.tenantId);
+    const now = await this.clock.snapshot(actor.tenantId);
     const current =
-      visit.status === 'in_progress' || (visit.status === 'scheduled' && visit.date >= now.date);
+      visit.status === 'in_progress' || (visit.status === 'scheduled' && !isOver(visit, now));
     const [place] = current
       ? await this.clients.locations(actor.tenantId, [visit.locationId])
       : [undefined];
@@ -248,7 +260,7 @@ export class VisitWorkService {
         })),
       ),
       notes: await this.noteViews(actor.tenantId, visit.id),
-      canClockIn: this.whyNotIn(visit, now.date, now.minute) === null,
+      canClockIn: this.whyNotIn(visit, now) === null,
       canClockOut: this.whyNotOut(visit, now.date) === null,
     };
   }
