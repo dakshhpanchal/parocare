@@ -35,13 +35,21 @@ const schedulerModules = [
   'notifications',
 ];
 
-// Timesheet approval stays with owners and admins until the agency decides who approves.
+// These actions are available only through the Owner/Admin role bundles.
+// Legacy extras stay stored, but cannot confer these capabilities.
+const restricted: readonly string[] = [
+  P.scheduling.assignments.override,
+  P.timesheets.periods.approve,
+  P.caregivers.profiles.linkAccount,
+];
+
+export function canBeExtra(permission: string): boolean {
+  return AGENCY_PERMISSIONS.includes(permission) && !restricted.includes(permission);
+}
+
 const scheduler: readonly string[] = [
   ...office.filter(
-    (permission) =>
-      schedulerModules.includes(moduleOf(permission)) &&
-      // Overriding a block stays with owners and admins until agencies decide otherwise.
-      permission !== P.scheduling.assignments.override,
+    (permission) => schedulerModules.includes(moduleOf(permission)) && canBeExtra(permission),
   ),
   P.timesheets.periods.read,
   P.timesheets.periods.submit,
@@ -67,5 +75,7 @@ export function effectivePermissions(
   roles: readonly RoleKey[],
   extras: readonly string[],
 ): string[] {
-  return [...new Set([...roles.flatMap((key) => ROLES[key].permissions), ...extras])].sort();
+  return [
+    ...new Set([...roles.flatMap((key) => ROLES[key].permissions), ...extras.filter(canBeExtra)]),
+  ].sort();
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { createAgency, mailedLink, PASSWORD, signIn, uniqueEmail, WEB } from './support';
 
@@ -31,7 +31,8 @@ test('shows no follow-up section while email is working', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Phone follow-up needed' })).toHaveCount(0);
 });
 
-test('notifies the inviter when an invitation is accepted', async ({ page, browser }) => {
+/** Signs an owner in on Staff, and has the scheduler they invite activate their account. */
+async function acceptedInvitation(page: Page, browser: Browser) {
   const owner = createAgency();
   const email = uniqueEmail('scheduler');
   await page.goto(`${WEB}/staff`);
@@ -49,6 +50,10 @@ test('notifies the inviter when an invitation is accepted', async ({ page, brows
   await staff.getByRole('button', { name: 'Activate account' }).click();
   await expect(staff.getByRole('heading', { name: 'Operations home' })).toBeVisible();
   await staff.context().close();
+}
+
+test('notifies the inviter when an invitation is accepted', async ({ page, browser }) => {
+  await acceptedInvitation(page, browser);
 
   await page.reload();
   const link = page
@@ -63,4 +68,35 @@ test('notifies the inviter when an invitation is accepted', async ({ page, brows
   await expect(link).not.toContainText('unread');
   await page.getByRole('link', { name: 'Open: Invitation accepted' }).click();
   await expect(page.getByRole('heading', { name: 'Jordan Lee' })).toBeVisible();
+});
+
+test('hides notices offline after five minutes, and keeps one marked read meanwhile', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await acceptedInvitation(page, browser);
+  // Time still runs by itself; the test can also skip ahead.
+  await page.clock.install();
+  await page.goto(`${WEB}/notifications`);
+  const notice = page.getByText('Jordan Lee activated their account.');
+  const unread = page.getByRole('navigation', { name: 'Main' }).getByText(/unread/);
+  await expect(notice).toBeVisible();
+  await expect(unread).toHaveCount(1);
+
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Mark read: Invitation accepted' }).click();
+  await page.clock.fastForward('04:00');
+  await expect(notice).toBeVisible();
+  await page.clock.fastForward('01:00');
+  await expect(page.getByText('We can’t confirm your access right now')).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open: Invitation accepted' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+
+  await page.context().setOffline(false);
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /^Mark read/ })).toHaveCount(0);
+  await expect(unread).toHaveCount(0);
 });

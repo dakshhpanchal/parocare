@@ -1,4 +1,4 @@
-import type { NotificationCategory } from '../../../shared/notifications/ports.js';
+import type { EmailRequest, NotificationCategory } from '../../../shared/notifications/ports.js';
 import type { Delivery } from './delivery.js';
 
 export type Notification = {
@@ -17,7 +17,7 @@ export type PageQuery = { page: number; pageSize: number };
 
 export interface NotificationRepository {
   insert(notification: Notification): Promise<void>;
-  findById(id: string): Promise<Notification | null>;
+  forDelivery(delivery: Delivery): Promise<Notification | null>;
   list(
     owner: { tenantId: string; userId: string },
     query: PageQuery & { unreadOnly: boolean },
@@ -33,8 +33,9 @@ export interface DeliveryRepository {
   save(delivery: Delivery): Promise<void>;
   /** Locks the row until the unit of work ends. */
   findForUpdate(id: string): Promise<Delivery | null>;
-  /** Cancels unsent messages of a kind for a person, because a newer one replaces them. */
-  cancelPending(userId: string, kind: string, at: Date): Promise<void>;
+  lockPending(request: EmailRequest): Promise<void>;
+  /** Includes failed deliveries that staff could otherwise requeue. */
+  cancelPending(request: EmailRequest, at: Date): Promise<void>;
   /** A message got through, so earlier failures of its kind no longer need a call. */
   clearFollowUps(userId: string, kind: string, at: Date): Promise<void>;
   listFollowUps(

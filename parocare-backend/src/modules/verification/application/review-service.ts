@@ -105,6 +105,7 @@ export class ReviewService {
       if (visit.version !== input.version) {
         throw new ValidationError('The visit changed. Reload it and look again.');
       }
+      await this.clock.holdTimezone(actor.tenantId);
       const [checked] = await this.checkVisits(actor.tenantId, [visit]);
       const outcome = (checked as CheckedVisit).outcome;
       if (await this.settled()(actor.tenantId, visit.date)) {
@@ -186,7 +187,7 @@ export class ReviewService {
       extraTravelAgreed: visit.extraTravelAgreed,
       status: visit.status,
       verificationAction: outcome.review?.action ?? null,
-      scheduledMinutes: visit.endMinute - visit.startMinute,
+      scheduledMinutes: visit.scheduledMinutes,
       actualMinutes: outcome.actualMinutes,
       state: outcome.state,
     }));

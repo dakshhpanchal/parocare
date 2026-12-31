@@ -56,6 +56,7 @@ export const accountListQuerySchema = z.object({
 });
 
 const accountShape = {
+  canLinkCaregiver: z.boolean(),
   id: z.uuid(),
   email: z.email(),
   name: z.string(),
@@ -71,9 +72,28 @@ export const accountDetailSchema = z.object({
   ...accountShape,
   extraPermissions: z.array(z.string()),
   effectivePermissions: z.array(z.string()),
+  grantableExtras: z.array(z.string()),
+  restrictedExtras: z.array(z.string()),
+  reactivationRequiresInvite: z.boolean(),
+  ownerProtected: z.boolean(),
+  lastActiveOwner: z.boolean(),
 });
+export const accountMutationSchema = z.union([
+  accountDetailSchema,
+  accountDetailSchema.pick({
+    id: true,
+    extraPermissions: true,
+    effectivePermissions: true,
+    grantableExtras: true,
+  }),
+]);
 export const roleListSchema = z.array(
-  z.object({ key: z.enum(ROLE_KEYS), label: z.string(), permissions: z.array(z.string()) }),
+  z.object({
+    assignable: z.boolean(),
+    key: z.enum(ROLE_KEYS),
+    label: z.string(),
+    permissions: z.array(z.string()),
+  }),
 );
 
 export const profileSchema = z.object({

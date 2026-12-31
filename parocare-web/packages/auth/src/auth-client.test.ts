@@ -39,6 +39,42 @@ describe('auth client', () => {
     expect(store.getState()).toMatchObject({ status: 'signedIn', token: 't' });
   });
 
+  it.each([
+    { ...profile, id: 'different-user', tenantId: 'agency' },
+    { ...profile, tenantId: 'different-agency' },
+  ])('refuses another tab’s refreshed principal before publishing it', async (incoming) => {
+    const { auth, store } = setup(async () =>
+      Response.json({ success: true, data: { accessToken: 'new', profile: incoming }, meta }),
+    );
+    store.getState().setSession('original', { ...profile, tenantId: 'agency' });
+    const observed: string[] = [];
+    store.subscribe(({ token }) => {
+      if (token) observed.push(token);
+    });
+
+    await expect(auth.restoreForRequest()).resolves.toBe(false);
+    expect(store.getState()).toMatchObject({ status: 'signedOut', token: null });
+    expect(observed).toEqual([]);
+  });
+
+  it.each([signedIn, refused])('does not overwrite a login completed during refresh', async (respond) => {
+    const { auth, store } = setup(async () => {
+      store.getState().setSession('later', { ...profile, id: 'other' });
+      return respond();
+    });
+    store.getState().setSession('initial', profile);
+
+    await expect(auth.restoreResult()).resolves.toBe('rejected');
+    expect(store.getState()).toMatchObject({ token: 'later', user: { id: 'other' } });
+  });
+
+  it('accepts refreshed permissions for the same principal', async () => {
+    const { auth, store } = setup(signedIn);
+    store.getState().setSession('initial', { ...profile, permissions: [] });
+    await expect(auth.restoreForRequest()).resolves.toBe(true);
+    expect(store.getState()).toMatchObject({ token: 't', user: profile });
+  });
+
   it('signs out when the API refuses the cookie', async () => {
     const { auth, store } = setup(refused);
 

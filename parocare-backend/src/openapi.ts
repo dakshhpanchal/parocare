@@ -15,6 +15,7 @@ export async function renderOpenApiDocument(): Promise<string> {
     notifications: {} as AppDependencies['notifications'],
     operations: {
       areas: {},
+      skills: {},
       clients: {},
       caregivers: {},
       scheduling: {},

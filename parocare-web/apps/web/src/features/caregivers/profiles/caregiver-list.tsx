@@ -8,6 +8,7 @@ import {
   NoAccessState,
   PageHeader,
   Pagination,
+  SelectField,
   StatusBadge,
 } from '@parocare/ui';
 import Link from 'next/link';
@@ -19,19 +20,34 @@ import { Loaded } from '../../records/query-state';
 import { SearchBar } from '../../records/search-bar';
 import { CredentialTypes } from './credential-types';
 import { areaOptions, useAreas } from '../../agency/areas/model';
+import { SkillList } from '../../skills/skill-list';
+import { skillOptions, useSkills } from '../../skills/model';
 import { profileBody, profileFields, profileSchema, profileValues } from './forms';
-import { credentialSummary, ENGAGEMENTS, hours, STATUSES, type CaregiverSummary } from './model';
+import {
+  CREDENTIAL_FILTERS,
+  credentialSummary,
+  ENGAGEMENTS,
+  hours,
+  STATUSES,
+  type CaregiverSummary,
+} from './model';
 
 function Caregivers() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [engagement, setEngagement] = useState('');
+  const [credentials, setCredentials] = useState('');
+  const canEngagements = useCan(Permission.caregivers.engagements.read);
+  const canCredentials = useCan(Permission.caregivers.credentials.read);
   const caregivers = useRecordPage<CaregiverSummary>('/caregivers', {
     page,
     pageSize: 20,
     direction: 'asc',
     q: search,
     status,
+    ...(canEngagements ? { engagement } : {}),
+    ...(canCredentials ? { credentials } : {}),
   });
 
   return (
@@ -48,7 +64,33 @@ function Caregivers() {
           setStatus(next);
           setPage(1);
         }}
-      />
+      >
+        {canEngagements ? (
+          <SelectField
+            label="Works as"
+            value={engagement}
+            onChange={(event) => {
+              setEngagement(event.target.value);
+              setPage(1);
+            }}
+            options={[
+              { value: '', label: 'All' },
+              ...Object.entries(ENGAGEMENTS).map(([value, label]) => ({ value, label })),
+            ]}
+          />
+        ) : null}
+        {canCredentials ? (
+          <SelectField
+            label="Credentials"
+            value={credentials}
+            onChange={(event) => {
+              setCredentials(event.target.value);
+              setPage(1);
+            }}
+            options={CREDENTIAL_FILTERS}
+          />
+        ) : null}
+      </SearchBar>
       <Loaded query={caregivers}>
         {({ items, pagination }) => (
           <>
@@ -113,6 +155,7 @@ function Caregivers() {
 export function CaregiverList() {
   const canRead = useCan(Permission.caregivers.profiles.read);
   const areas = useAreas(useCan(Permission.agency.settings.read));
+  const skills = useSkills();
   return (
     <>
       <PageHeader
@@ -124,7 +167,10 @@ export function CaregiverList() {
               title="New caregiver"
               trigger={<Button>New caregiver</Button>}
               schema={profileSchema}
-              fields={profileFields(areaOptions(areas.data, '').slice(1))}
+              fields={profileFields(
+                areaOptions(areas.data, '').slice(1),
+                skillOptions(skills.data),
+              )}
               initial={profileValues()}
               write={(values) => ({
                 method: 'POST',
@@ -146,6 +192,7 @@ export function CaregiverList() {
         <Can need={Permission.caregivers.credentials.read}>
           <CredentialTypes />
         </Can>
+        <SkillList />
       </div>
       {canRead ? <Caregivers /> : <NoAccessState />}
     </>

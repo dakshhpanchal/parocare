@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 import { createAgency, signIn, WEB } from './support';
 
 const CLIENTS = [
-  'name,date_of_birth,status,contact_name,address_line1,city,postal_code,service_frequency',
-  'Imported Client,1942-03-12,active,Family Contact,10 Main St,Vancouver,V5K 0A1,Weekdays',
-  'Broken Date,1942-02-30,,,,,,',
-  'Imported Client,1942-03-12,,,,,,',
+  'name,date_of_birth,status,contact_name,contact_phone,address_line1,city,postal_code,service_frequency',
+  'Imported Client,1942-03-12,active,Family Contact,604-555-0100,10 Main St,Vancouver,V5K 0A1,Weekdays',
+  'Broken Date,1942-02-30,,,,,,,',
+  'Imported Client,1942-03-12,,,,,,,',
 ].join('\n');
 
 test('imports clients from a spreadsheet after a check', async ({ page }) => {

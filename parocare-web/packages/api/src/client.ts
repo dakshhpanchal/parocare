@@ -5,6 +5,8 @@ export type TokenProvider = () => string | null | Promise<string | null>;
 export type ApiClientOptions = {
   baseUrl: string;
   getToken: TokenProvider;
+  /** Stable across token rotation, unique to the principal, tenant and support mode. */
+  getRequestScope?: () => string | null;
   /** Extra headers derived at request time, such as an active support-session ID. */
   getHeaders?: () => Record<string, string>;
   /** Called on a 401. Resolve true if a new token is ready, and the request runs once more. */
@@ -86,19 +88,29 @@ export function createApiClient(options: ApiClientOptions) {
 
   /** Resolves with a success envelope. Every failure is an ApiError, except an abort. */
   async function send<E>(path: string, requestOptions: RequestOptions): Promise<E> {
+    const scope = options.getRequestScope?.();
+    const unchanged = () => options.getRequestScope?.() === scope;
+    const assertScope = () => {
+      if (!unchanged()) {
+        throw new ApiError('SESSION_CHANGED', 'The signed-in account changed. Reload and try again.', null, 401);
+      }
+    };
     try {
-      return await attempt<E>(path, requestOptions);
+      return await attempt<E>(path, requestOptions, assertScope);
     } catch (error) {
       const expired = error instanceof ApiError && error.status === 401;
-      if (expired && (await options.onUnauthorized?.())) {
-        return attempt<E>(path, requestOptions);
+      // Writes must never be replayed when the caller cannot identify the principal.
+      const mayRetry = scope !== null && (scope !== undefined || (requestOptions.method ?? 'GET') === 'GET');
+      if (expired && mayRetry && unchanged() && (await options.onUnauthorized?.()) && unchanged()) {
+        return attempt<E>(path, requestOptions, assertScope);
       }
       throw error;
     }
   }
 
-  async function attempt<E>(path: string, requestOptions: RequestOptions): Promise<E> {
+  async function attempt<E>(path: string, requestOptions: RequestOptions, assertScope: () => void): Promise<E> {
     const token = await options.getToken();
+    assertScope();
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...requestOptions.headers,
@@ -134,6 +146,7 @@ export function createApiClient(options: ApiClientOptions) {
     }
 
     const payload = await readResponsePayload(response, requestOptions.signal);
+    assertScope();
     if (isEnvelope(payload) && !payload.success) {
       const { error, meta } = payload as ErrorEnvelope;
       throw new ApiError(error.code, error.message, meta.requestId, response.status);

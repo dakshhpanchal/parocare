@@ -244,6 +244,8 @@ export class DrizzleReportingRepository implements ReportingRepository {
     const parts: any[] = [
       eq(callOffsTable.tenantId, tenantId),
       isNull(callOffsTable.deletedAt),
+      // One recorded by mistake is not a call-off.
+      isNull(callOffsTable.correctedAt),
       isNull(visitsTable.deletedAt),
       eq(visitsTable.tenantId, tenantId),
       ...this.dateRange(visitsTable.date, filter),

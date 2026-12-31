@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, or } from 'drizzle-orm';
 
 import type { DatabaseContext } from '../../../database/transaction.js';
+import type { EmailRequest } from '../../../shared/notifications/ports.js';
 import { pageOffset } from '../../../shared/pagination/page.js';
 import type { Delivery } from '../domain/delivery.js';
 import type {
@@ -24,8 +25,13 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     await this.database.current().insert(inbox).values(notification);
   }
 
-  async findById(id: string): Promise<Notification | null> {
-    const rows = await this.database.current().select().from(inbox).where(eq(inbox.id, id));
+  async forDelivery(delivery: Delivery): Promise<Notification | null> {
+    if (!delivery.notificationId) return null;
+    const rows = await this.database
+      .current()
+      .select()
+      .from(inbox)
+      .where(and(ownedBy(delivery), eq(inbox.id, delivery.notificationId)));
     return rows[0] ?? null;
   }
 
@@ -105,18 +111,30 @@ export class DrizzleDeliveryRepository implements DeliveryRepository {
     return rows[0] ?? null;
   }
 
-  async cancelPending(userId: string, kind: string, at: Date): Promise<void> {
+  private pending({ tenantId, userId, kind }: EmailRequest) {
+    return and(
+      eq(deliveries.tenantId, tenantId),
+      eq(deliveries.userId, userId),
+      eq(deliveries.kind, kind),
+      or(eq(deliveries.status, 'pending'), eq(deliveries.needsFollowUp, true)),
+    );
+  }
+
+  async lockPending(request: EmailRequest): Promise<void> {
+    await this.database
+      .current()
+      .select({ id: deliveries.id })
+      .from(deliveries)
+      .where(this.pending(request))
+      .for('update');
+  }
+
+  async cancelPending(request: EmailRequest, at: Date): Promise<void> {
     await this.database
       .current()
       .update(deliveries)
-      .set({ status: 'cancelled', updatedAt: at })
-      .where(
-        and(
-          eq(deliveries.userId, userId),
-          eq(deliveries.kind, kind),
-          eq(deliveries.status, 'pending'),
-        ),
-      );
+      .set({ status: 'cancelled', needsFollowUp: false, updatedAt: at })
+      .where(this.pending(request));
   }
 
   async clearFollowUps(userId: string, kind: string, at: Date): Promise<void> {

@@ -11,6 +11,8 @@ export type Delivery = {
   userId: string;
   kind: string;
   notificationId: string | null;
+  scheduleCaregiverId: string | null;
+  scheduleWarningSent: boolean;
   status: DeliveryStatus;
   attempts: number;
   lastError: string | null;
@@ -24,11 +26,15 @@ export type Delivery = {
 };
 
 export function newDelivery(
-  input: Pick<Delivery, 'id' | 'tenantId' | 'userId' | 'kind' | 'notificationId'>,
+  input: Pick<
+    Delivery,
+    'id' | 'tenantId' | 'userId' | 'kind' | 'notificationId' | 'scheduleCaregiverId'
+  >,
   now: Date,
 ): Delivery {
   return {
     ...input,
+    scheduleWarningSent: false,
     status: 'pending',
     attempts: 0,
     lastError: null,
@@ -41,29 +47,35 @@ export function newDelivery(
   };
 }
 
-export function sent(delivery: Delivery, now: Date): Delivery {
-  return {
-    ...delivery,
-    status: 'sent',
-    attempts: delivery.attempts + 1,
-    lastError: null,
-    updatedAt: now,
-  };
+/** Counted before sending, so that a crash while sending uses up an attempt too. */
+export function begin(delivery: Delivery, now: Date): Delivery {
+  return { ...delivery, attempts: delivery.attempts + 1, updatedAt: now };
+}
+
+/** False once an attempt was cancelled, recorded or replaced by another one. */
+export function isStillOpen(attempt: Delivery, stored: Delivery): boolean {
+  return (
+    stored.status === 'pending' &&
+    stored.attempts === attempt.attempts &&
+    stored.updatedAt.getTime() === attempt.updatedAt.getTime()
+  );
+}
+
+export function sent(attempt: Delivery, now: Date): Delivery {
+  return { ...attempt, status: 'sent', lastError: null, updatedAt: now };
 }
 
 /** Records a failure and says how long to wait, or flags it once attempts run out. */
 export function failedAttempt(
-  delivery: Delivery,
+  attempt: Delivery,
   error: string,
   now: Date,
 ): { delivery: Delivery; retryInMs: number | null } {
-  const attempts = delivery.attempts + 1;
-  const retryInMs = RETRY_DELAYS_MS[attempts - 1] ?? null;
+  const retryInMs = RETRY_DELAYS_MS[attempt.attempts - 1] ?? null;
   return {
     retryInMs,
     delivery: {
-      ...delivery,
-      attempts,
+      ...attempt,
       lastError: error.slice(0, 500),
       status: retryInMs === null ? 'failed' : 'pending',
       needsFollowUp: retryInMs === null,

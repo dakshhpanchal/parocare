@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { date, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { auditColumns, instant } from '../../../database/columns.js';
 import type { Offer } from '../domain/coverage.js';
@@ -13,6 +13,11 @@ const base = () => ({
 export const callOffsTable = pgTable('call_offs', {
   ...base(),
   reason: varchar('reason', { length: 500 }).notNull(),
+  receivedAt: instant('received_at'),
+  visitDate: date('visit_date', { mode: 'string' }),
+  correctedAt: instant('corrected_at'),
+  correctedBy: uuid('corrected_by'),
+  correctionReason: varchar('correction_reason', { length: 500 }),
   ...auditColumns(),
 });
 
@@ -23,5 +28,6 @@ export const offersTable = pgTable('visit_offers', {
   status: varchar('status', { length: 20 }).$type<Offer['status']>().notNull(),
   respondedAt: instant('responded_at'),
   closedReason: varchar('closed_reason', { length: 200 }),
+  endedAt: instant('ended_at'),
   ...auditColumns(),
 });

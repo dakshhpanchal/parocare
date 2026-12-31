@@ -44,7 +44,27 @@ export type Period = RecordMeta &
     submittedBy: string | null;
     approvedAt: Date | null;
     approvedBy: string | null;
+    /**
+     * Travel minutes by visit, as submitted; null minutes were unknown, and are not paid. Later
+     * changes to areas or drive times leave them alone. Null only when an older version of the
+     * API submitted the period.
+     */
+    travelByVisit: Record<string, number | null> | null;
+    /** Normal travel when it was submitted: invoices bill what is above it. */
+    normalTravelMinutes: number | null;
+    /**
+     * Whether an approved period's stored travel is known to be right: it matched what was paid, a
+     * person has to review it, or a person entered it. Null on an approved period means an older
+     * version approved it and it was never compared, which is treated as needing review.
+     */
+    travelCheck: 'matched' | 'review' | 'verified' | null;
   };
+
+/** Approved, but nobody knows which travel its pay stood for. Extra travel is not billed for it. */
+export const travelInDoubt = (period: Period) =>
+  period.status === 'approved' &&
+  period.travelCheck !== 'matched' &&
+  period.travelCheck !== 'verified';
 
 export type Line = RecordMeta & {
   periodId: string;

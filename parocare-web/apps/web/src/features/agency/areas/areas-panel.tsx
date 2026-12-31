@@ -1,7 +1,7 @@
 'use client';
 
 import { Can, Permission, useCan } from '@parocare/permissions';
-import { Alert, Button, DataTable, EmptyState, TextField } from '@parocare/ui';
+import { Alert, Button, DataTable, Dialog, EmptyState, TextField } from '@parocare/ui';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -188,8 +188,78 @@ function TravelTimes({ list }: { list: AreaList }) {
   );
 }
 
-function AreaActions({ area }: { area: Area }) {
+type Impact = {
+  addresses: number;
+  caregivers: number;
+  driveTimes: number;
+  upcomingVisits: number;
+  unsettledVisits: number;
+  token: string;
+};
+
+/** What removing the area touches, counted by the server, before anyone confirms it. */
+function RemoveArea({ area }: { area: Area }) {
+  const [open, setOpen] = useState(false);
+  const impact = useRecord<Impact>(`/agency/areas/${area.id}/impact`, open);
   const write = useWrite();
+  const found = impact.data;
+  return (
+    <Dialog
+      title={`Remove ${area.name}?`}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button variant="ghost" size="small" aria-label={`Remove ${area.name}`}>
+          Remove
+        </Button>
+      }
+    >
+      {impact.error ? <Alert>{impact.error.message}</Alert> : null}
+      {write.error ? <Alert>{write.error.message}</Alert> : null}
+      {found ? (
+        <ul aria-label="What this affects" className="list-disc pl-5">
+          <li>Addresses that will have no area: {found.addresses}</li>
+          <li>Caregivers who lose it as a usual area: {found.caregivers}</li>
+          <li>Drive times removed: {found.driveTimes}</li>
+          <li>Upcoming visits left without a drive estimate: {found.upcomingVisits}</li>
+          <li>Worked visits whose travel pay may change: {found.unsettledVisits}</li>
+        </ul>
+      ) : null}
+      <p className="text-muted-foreground">
+        Approved pay periods and existing invoice drafts keep their amounts. So do submitted pay
+        periods, apart from any visits counted above. Adding an area with the same name later does
+        not bring these back.
+      </p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+        <Button
+          disabled={!found || impact.isFetching}
+          loading={write.isPending}
+          onClick={async () => {
+            if (!found) {
+              return;
+            }
+            const path = `/agency/areas/${area.id}?confirmed=${encodeURIComponent(found.token)}`;
+            try {
+              // Awaited: the refreshed list takes this dialog away, and a `mutate` callback with it.
+              await write.mutateAsync({ method: 'DELETE', path });
+              toast.success('Area removed');
+              setOpen(false);
+            } catch {
+              // Shown above.
+            }
+          }}
+        >
+          Remove area
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function AreaActions({ area }: { area: Area }) {
   return (
     <Can need={Permission.agency.settings.update}>
       <div className="flex gap-2">
@@ -214,25 +284,7 @@ function AreaActions({ area }: { area: Area }) {
           })}
           done="Area saved"
         />
-        <Button
-          variant="ghost"
-          size="small"
-          aria-label={`Remove ${area.name}`}
-          onClick={() => {
-            if (
-              window.confirm(
-                `Remove ${area.name}? Addresses and caregivers in it will have no area.`,
-              )
-            ) {
-              void write
-                .mutateAsync({ method: 'DELETE', path: `/agency/areas/${area.id}` })
-                .then(() => toast.success('Area removed'))
-                .catch(() => toast.error('Couldn’t remove the area. Try again.'));
-            }
-          }}
-        >
-          Remove
-        </Button>
+        <RemoveArea area={area} />
       </div>
     </Can>
   );

@@ -15,7 +15,7 @@ export type AuthRestoreResult = 'restored' | 'rejected' | 'unavailable';
 
 type SignedIn = { accessToken: string; profile: Profile };
 
-/** Owners and Admins confirm a sign-in with a code before they get a session. */
+/** Owners, Admins and platform operators confirm a sign-in with a code before a session. */
 export type CodeStep = {
   codeRequired: true;
   challenge: string;
@@ -45,21 +45,38 @@ export function createAuthClient({
     store.getState().setSession(accessToken, profile);
 
   function restoreResult(): Promise<AuthRestoreResult> {
-    restoring ??= exclusively(`parocare:refresh:${basePath}`, refresh).finally(() => {
+    // A shared cookie may have been replaced by another tab. Capture the local
+    // principal before waiting for the browser lock and preserve any newer login.
+    const initial = store.getState();
+    restoring ??= exclusively(`parocare:refresh:${basePath}`, () => refresh(initial)).finally(() => {
       restoring = null;
     });
     return restoring;
   }
 
-  async function refresh(): Promise<AuthRestoreResult> {
+  async function refresh(initial: ReturnType<SessionStore['getState']>): Promise<AuthRestoreResult> {
+    const unchanged = () => {
+      const current = store.getState();
+      return current.token === initial.token && current.status === initial.status &&
+        current.user?.id === initial.user?.id && current.user?.tenantId === initial.user?.tenantId;
+    };
+    if (!unchanged()) return 'rejected';
     try {
       const init =
         refreshTimeoutMs === undefined
           ? undefined
           : { signal: AbortSignal.timeout(refreshTimeoutMs) };
-      accept(await client.post<SignedIn>(`${basePath}/refresh`, undefined, init));
+      const session = await client.post<SignedIn>(`${basePath}/refresh`, undefined, init);
+      if (!unchanged()) return 'rejected';
+      if (initial.user && (session.profile.id !== initial.user.id ||
+        session.profile.tenantId !== initial.user.tenantId)) {
+        store.getState().clearSession();
+        return 'rejected';
+      }
+      accept(session);
       return 'restored';
     } catch (error) {
+      if (!unchanged()) return 'rejected';
       const status = error instanceof ApiError ? error.status : null;
       if (status === 401 || status === 403) {
         store.getState().clearSession();

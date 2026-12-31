@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createAgency, signIn, WEB } from './support';
+import { activateClient, createAgency, signIn, WEB } from './support';
 
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 
@@ -8,6 +8,7 @@ async function addCaregiver(page: Page, name: string) {
   await page.getByRole('button', { name: 'New caregiver' }).click();
   const form = dialog(page, 'New caregiver');
   await form.getByLabel('Full name').fill(name);
+  await form.getByLabel('Phone').fill('604-555-0110');
   await form.getByLabel('Preferred weekly hours').fill('37.5');
   await form.getByRole('button', { name: 'Add caregiver' }).click();
   await expect(form).toHaveCount(0);
@@ -55,7 +56,7 @@ test('records a caregiver with engagement, credential, availability and time off
   await expect(page.getByText('Availability saved')).toBeVisible();
   await page.reload();
   await page.getByRole('tab', { name: 'Availability' }).click();
-  await expect(page.getByLabel('From 1')).toHaveValue('09:00');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('09:00');
 
   await page.getByRole('tab', { name: 'Time off' }).click();
   await page.getByRole('button', { name: 'Record time off' }).click();
@@ -68,6 +69,9 @@ test('records a caregiver with engagement, credential, availability and time off
   await page.goto(`${WEB}/caregivers/time-off`);
   await expect(page.getByRole('cell', { name: 'None scheduled' })).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).click();
+  const approval = page.getByRole('dialog');
+  await expect(approval).toContainText('Asha Patel');
+  await approval.getByRole('button', { name: /^Approve/ }).click();
   await expect(page.getByText('No time-off requests')).toBeVisible();
 });
 
@@ -86,17 +90,8 @@ test('records a client and changes status, keeping history', async ({ page }) =>
   await form.getByRole('button', { name: 'Add client' }).click();
   await expect(form.getByText('Enter a name')).toBeVisible();
   await form.getByLabel('Full name').fill('Margaret Chen');
-  await form.getByLabel('Starting status').selectOption('active');
   await form.getByRole('button', { name: 'Add client' }).click();
   await page.getByRole('link', { name: 'Margaret Chen' }).click();
-
-  await page.getByRole('tab', { name: 'Contacts' }).click();
-  await page.getByRole('button', { name: 'Add contact' }).click();
-  const contact = dialog(page, 'Add contact');
-  await contact.getByLabel('Name').fill('David Chen');
-  await contact.getByLabel('Primary contact').check();
-  await contact.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('cell', { name: 'David Chen (primary)' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Locations' }).click();
   await page.getByRole('button', { name: 'Add location' }).click();
@@ -107,6 +102,7 @@ test('records a client and changes status, keeping history', async ({ page }) =>
   await place.getByLabel('Postal code').fill('V6H 1C1');
   await place.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: /1412 Oak Street/ })).toBeVisible();
+  await activateClient(page);
 
   await page.getByRole('tab', { name: 'Requirements' }).click();
   await page.getByRole('button', { name: 'Edit requirements' }).click();

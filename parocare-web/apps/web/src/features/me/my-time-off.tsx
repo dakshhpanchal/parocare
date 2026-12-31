@@ -4,7 +4,7 @@ import { Permission, useCan } from '@parocare/permissions';
 import { Button, EmptyState, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
 import { z } from 'zod';
 
-import { useRecord, type Data } from '../records/api';
+import { useOwnRecord, type Data } from '../records/api';
 import { FormDialog } from '../records/form-dialog';
 import { Loaded } from '../records/query-state';
 import { blankToNull, formatDate, optional, requiredDate } from '../records/values';
@@ -18,49 +18,40 @@ const labels = {
   declined: { label: 'Declined', tone: 'neutral' },
 } as const;
 
-function Requests() {
-  const requests = useRecord<Request[]>('/me/time-off');
-  return (
-    <Loaded query={requests}>
-      {(items) =>
-        items.length === 0 ? (
-          <EmptyState title="No time off requested" />
-        ) : (
-          <ul className="divide-y rounded-lg border bg-card">
-            {items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-4">
-                <div className="flex flex-col gap-0.5">
-                  <span>
-                    {formatDate(item.startsOn)}
-                    {item.endsOn === item.startsOn ? '' : ` – ${formatDate(item.endsOn)}`}
-                    {item.reason ? ` · ${item.reason}` : ''}
-                  </span>
-                  {item.status === 'declined' && item.decisionReason ? (
-                    <span className="text-xs text-muted-foreground">
-                      Decline reason: {item.decisionReason}
-                    </span>
-                  ) : null}
-                </div>
-                <StatusBadge tone={labels[item.status].tone}>
-                  {labels[item.status].label}
-                </StatusBadge>
-              </li>
-            ))}
-          </ul>
-        )
-      }
-    </Loaded>
+function Requests({ items }: { items: Request[] }) {
+  return items.length === 0 ? (
+    <EmptyState title="No time off requested" />
+  ) : (
+    <ul className="divide-y rounded-lg border bg-card">
+      {items.map((item) => (
+        <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-4">
+          <div className="flex flex-col gap-0.5">
+            <span>
+              {formatDate(item.startsOn)}
+              {item.endsOn === item.startsOn ? '' : ` – ${formatDate(item.endsOn)}`}
+              {item.reason ? ` · ${item.reason}` : ''}
+            </span>
+            {item.status === 'declined' && item.decisionReason ? (
+              <span className="text-xs text-muted-foreground">
+                Decline reason: {item.decisionReason}
+              </span>
+            ) : null}
+          </div>
+          <StatusBadge tone={labels[item.status].tone}>{labels[item.status].label}</StatusBadge>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-export function MyTimeOff() {
-  const canRequest = useCan(Permission.selfService.timeOff.create);
+function TimeOff() {
+  const requests = useOwnRecord<Request[]>('/me/time-off');
   return (
     <>
       <PageHeader
         title="My time off"
         action={
-          canRequest ? (
+          requests.data ? (
             <FormDialog
               title="Request time off"
               trigger={<Button>Request time off</Button>}
@@ -78,11 +69,24 @@ export function MyTimeOff() {
               })}
               done="Request sent"
               submit="Send request"
+              draft={requests.draft}
             />
           ) : null
         }
       />
-      {canRequest ? <Requests /> : <NoAccessState />}
+      <Loaded query={requests}>{(items) => <Requests items={items} />}</Loaded>
+    </>
+  );
+}
+
+export function MyTimeOff() {
+  const canRequest = useCan(Permission.selfService.timeOff.create);
+  return canRequest ? (
+    <TimeOff />
+  ) : (
+    <>
+      <PageHeader title="My time off" />
+      <NoAccessState />
     </>
   );
 }

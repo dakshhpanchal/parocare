@@ -3,7 +3,11 @@ import type { AccessTokens } from '../../../shared/auth/jwt-token.js';
 import type { PasswordHasher } from '../../../shared/auth/password-hasher.js';
 import type { SecretTokens } from '../../../shared/auth/secret-token.js';
 import type { Clock } from '../../../shared/clock/clock.js';
-import { AuthenticationError, ValidationError } from '../../../shared/errors/domain-error.js';
+import {
+  AuthenticationError,
+  TooManyAttemptsError,
+  ValidationError,
+} from '../../../shared/errors/domain-error.js';
 import type { Principal } from '../../../shared/http/actor.js';
 import type { Logger } from '../../../shared/logging/logger.js';
 import type { EmailDispatch, Notifier } from '../../../shared/notifications/ports.js';
@@ -19,7 +23,9 @@ import type {
   TokenPurpose,
 } from '../domain/repositories.js';
 import type { RoleKey } from '../domain/roles.js';
-import { needsCode, type CodeStep, type LoginCodes } from './login-codes.js';
+import { codeRefusal, TOO_MANY_CODES, type CodeStep } from './code-check.js';
+import { needsCode, type LoginCodes } from './login-codes.js';
+import type { LockTarget, LoginLock } from './login-lock.js';
 import { IdentityEmail } from './one-time-links.js';
 import type { IssuedSession, SessionIssuer } from './session-issuer.js';
 
@@ -39,7 +45,6 @@ type Member = { account: Account; agency: Agency };
 
 const INVALID_LOGIN = 'Email or password is incorrect';
 const INVALID_LINK = 'This link is no longer valid';
-const EXPIRED_CODE = 'This sign-in has expired. Sign in again to get a new code.';
 
 function profileOf({ account, agency }: Member): ProfileView {
   const state = account.snapshot();
@@ -52,6 +57,11 @@ function profileOf({ account, agency }: Member): ProfileView {
     roles: [...state.roles],
     permissions: account.permissions(),
   };
+}
+
+function lockTarget({ account }: Member): LockTarget {
+  const { id, tenantId } = account.snapshot();
+  return { subjectId: id, audience: 'agency', tenantId };
 }
 
 export class AuthService {
@@ -71,19 +81,20 @@ export class AuthService {
     private readonly notifier: Notifier,
     private readonly logger: Logger,
     private readonly loginCodes: LoginCodes,
+    private readonly loginLock: LoginLock,
   ) {}
 
   private decoyHash: Promise<string> | null = null;
 
   /** Resolves a request's access token against the account as it is now. */
   async authenticate(accessToken: string): Promise<Principal> {
-    const { subject } = await this.accessTokens.verify(accessToken, 'agency');
+    const { subject, sessionId } = await this.accessTokens.verify(accessToken, 'agency');
     const member = await this.member({ id: subject });
-    if (!member) {
+    if (!member || !sessionId || !(await this.sessions.isUnrevoked(sessionId, subject))) {
       throw new AuthenticationError('Invalid or expired token');
     }
     const { id, tenantId, roles } = member.account.snapshot();
-    return { actorId: id, tenantId, roles, permissions: member.account.permissions() };
+    return { actorId: id, sessionId, tenantId, roles, permissions: member.account.permissions() };
   }
 
   /** Owners and Admins get a code step instead of a session. */
@@ -92,18 +103,42 @@ export class AuthService {
     requestId: string,
   ): Promise<SignedIn | CodeStep> {
     const member = await this.member({ email: normalizeEmail(input.email) });
-    const hash = member?.account.snapshot().passwordHash;
+    const { id, passwordHash: hash } = member?.account.snapshot() ?? {};
     // Hash something even for an unknown email, so timing does not reveal which exist.
     this.decoyHash ??= this.passwords.hash('no-account-has-this-password');
     const matches = await this.passwords.verify(input.password, hash ?? (await this.decoyHash));
-    if (!member || !hash || !matches) {
-      this.logger.info('sign-in rejected', { requestId });
+    const known = member && id && hash ? { member, id, hash } : null;
+    // Returns instead of throwing, so that a wrong password is counted.
+    const result = await this.unitOfWork.run(async () => {
+      const target = known ? lockTarget(known.member) : null;
+      const outcome = await this.loginLock.settle(target, matches, requestId);
+      if (known && outcome === 'lockedNow') {
+        await this.lockedOut(known.member);
+      }
+      if (!known || outcome !== 'open') {
+        return outcome;
+      }
+      // A password changed since it was checked above no longer signs anyone in.
+      if ((await this.accounts.holdPassword(known.id)) !== known.hash) {
+        return 'wrong';
+      }
+      const current = await this.member({ id: known.id });
+      if (!current) return 'wrong';
+      if (needsCode(current.account.snapshot().roles)) {
+        return (await this.loginCodes.start(current.account)) ?? 'tooManyCodes';
+      }
+      return this.signIn(current, 'identity.session.started', requestId);
+    });
+    if (result === 'tooManyCodes') {
+      this.logger.info('sign-in rejected', { requestId, tooManyCodes: true });
+      throw new TooManyAttemptsError(TOO_MANY_CODES);
+    }
+    if (typeof result === 'string') {
+      const locked = result === 'locked';
+      this.logger.info('sign-in rejected', { requestId, ...(locked ? { locked } : {}) });
       throw new AuthenticationError(INVALID_LOGIN);
     }
-    if (needsCode(member.account.snapshot().roles)) {
-      return this.unitOfWork.run(() => this.loginCodes.start(member.account));
-    }
-    return this.unitOfWork.run(() => this.signIn(member, 'identity.session.started', requestId));
+    return result;
   }
 
   /** Finishes a sign-in with the emailed code. */
@@ -113,11 +148,15 @@ export class AuthService {
   ): Promise<SignedIn> {
     // Runs to the end even for a wrong code, so the attempt is counted.
     const result = await this.unitOfWork.run(async () => {
+      const subjectId = await this.loginCodes.ownerOf(input.challenge);
+      if (!subjectId || (await this.loginLock.isLocked({ subjectId, audience: 'agency' }))) {
+        return { outcome: 'invalid' as const };
+      }
       const check = await this.loginCodes.check(input.challenge, input.code);
       if (check.outcome !== 'ok') {
         return check;
       }
-      const member = await this.member({ id: check.userId });
+      const member = await this.member({ id: check.found.userId });
       if (!member) {
         return { outcome: 'invalid' as const };
       }
@@ -125,21 +164,25 @@ export class AuthService {
     });
     if ('outcome' in result) {
       this.logger.info('sign-in code rejected', { requestId });
-      if (result.outcome === 'wrong' && result.left > 0) {
-        throw new AuthenticationError(
-          `That code isn’t right. ${result.left} ${result.left === 1 ? 'try' : 'tries'} left.`,
-        );
-      }
-      throw new AuthenticationError(EXPIRED_CODE);
+      throw new AuthenticationError(codeRefusal(result));
     }
     return result;
   }
 
   /** A new code for a sign-in that is still waiting. */
   async resendCode(challenge: string): Promise<CodeStep> {
-    const step = await this.unitOfWork.run(() => this.loginCodes.resend(challenge));
+    const step = await this.unitOfWork.run(async () => {
+      // Serialize new challenges and resends for the subject before inspecting
+      // pending deliveries. A concurrent login cannot insert another one here.
+      const subjectId = await this.loginCodes.ownerOf(challenge);
+      if (!subjectId || (await this.loginLock.isLocked({ subjectId, audience: 'agency' }))) {
+        return null;
+      }
+      const member = await this.member({ id: subjectId });
+      return member ? this.loginCodes.resend(challenge, member.account) : null;
+    });
     if (!step) {
-      throw new AuthenticationError(EXPIRED_CODE);
+      throw new AuthenticationError(codeRefusal());
     }
     return step;
   }
@@ -197,7 +240,12 @@ export class AuthService {
     await this.unitOfWork.run(async () => {
       const member = await this.member({ email: normalizeEmail(email) });
       if (member) {
-        const { id, tenantId } = member.account.snapshot();
+        const { id, tenantId, version } = member.account.snapshot();
+        // Never enqueue a reset requested before deactivation or a password change
+        // after its cancellation sweep, even if the user is already active again.
+        await this.agencies.lock(tenantId);
+        const current = await this.member({ id });
+        if (current?.account.snapshot().version !== version) return;
         await this.mail.requestEmail({
           tenantId,
           userId: id,
@@ -213,10 +261,18 @@ export class AuthService {
   ): Promise<void> {
     const passwordHash = await this.passwords.hash(input.password);
     await this.unitOfWork.run(async () => {
+      // Take locks in lifecycle order: agency, deliveries, one-time link, account.
+      // A failed redemption rolls back the cancellation too.
+      const target = await this.oneTimeTokens.resetTarget(this.secrets.hash(input.token));
+      if (!target) throw new ValidationError(INVALID_LINK);
+      await this.agencies.lock(target.tenantId);
+      await this.mail.cancelEmail({ ...target, kind: IdentityEmail.PasswordReset });
       const { account, record } = await this.redeemable(input.token, 'password_reset');
       const { version, id, tenantId } = account.snapshot();
       account.changePassword(passwordHash, this.clock.now());
       await this.redeem(account, version, record);
+      // Codes first: one being entered right now finishes, and its session is then revoked.
+      await this.loginCodes.cancelAll(id);
       await this.sessions.revokeAll(id, this.clock.now());
       await this.record(tenantId, id, 'identity.password.reset', requestId);
     });
@@ -252,9 +308,23 @@ export class AuthService {
 
   private async signIn(member: Member, action: string, requestId: string): Promise<SignedIn> {
     const { id, tenantId } = member.account.snapshot();
+    await this.loginLock.clear({ subjectId: id, audience: 'agency' });
     const session = await this.issuer.start(id, 'agency');
     await this.record(tenantId, id, action, requestId);
     return { ...session, profile: profileOf(member) };
+  }
+
+  /** Nobody may finish a sign-in begun before the lock. */
+  private async lockedOut(member: Member): Promise<void> {
+    const { id, tenantId } = member.account.snapshot();
+    await this.loginCodes.cancelAll(id);
+    await this.notifier.notify({
+      tenantId,
+      userIds: [id],
+      category: 'staff',
+      ...this.loginLock.notice(),
+      email: true,
+    });
   }
 
   private async redeemable(

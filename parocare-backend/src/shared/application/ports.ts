@@ -1,6 +1,26 @@
 /** Questions one module asks about another's records. */
 import type { EligibilityInput, EngagementPeriod } from '../eligibility/policy.js';
 import type { Travel } from '../eligibility/travel.js';
+import type { ActorContext } from '../http/actor.js';
+
+/** Recheck current authority within the transaction, before taking operational row locks. */
+export type AuthorizeSensitive = (actor: ActorContext, permission: string) => Promise<void>;
+
+/** Names of the agency's staff by id. Someone who is not on its staff has none. */
+export type StaffNames = (
+  tenantId: string,
+  ids: ReadonlyArray<string | null>,
+) => Promise<ReadonlyMap<string, string>>;
+
+/**
+ * The agency's wording for these skills, held until the unit of work ends. One that is not in
+ * its list is refused, unless it is among those the record already had.
+ */
+export type KnownSkills = (
+  tenantId: string,
+  wanted: readonly string[],
+  saved: readonly string[],
+) => Promise<string[]>;
 
 export type AffectedVisit = {
   visitId: string;
@@ -43,15 +63,52 @@ export interface CaregiverLookup {
     tenantId: string,
   ): Promise<Array<{ typeId: string; name: string; mandatory: boolean }>>;
   /** Holds the caregiver until the unit of work ends. False if there is none. */
-  lock(tenantId: string, id: string): Promise<boolean>;
+  lock(tenantId: string, id: string, purpose?: 'assignment'): Promise<boolean>;
   findByUser(
     tenantId: string,
     userId: string,
   ): Promise<{ id: string; name: string; active: boolean } | null>;
 }
 
+/** Event: an account was deactivated or lost some of its access. */
+export const ACCESS_REDUCED = 'identity.account.accessReduced';
+
+/** A call-off that still stands: it was not recorded by mistake. */
+export type StandingCallOff = { visitId: string; caregiverId: string; date: string };
+
+/** Answered by coverage: call-offs of visits dated in a range, and any of the visits named. */
+export type CallOffLookup = (
+  tenantId: string,
+  wanted: { from: string; to: string; visitIds: readonly string[] },
+) => Promise<StandingCallOff[]>;
+
+/** The people among these who can be told something: they have a working sign-in account. */
+export type Reachable = (
+  tenantId: string,
+  userIds: readonly string[],
+) => Promise<ReadonlySet<string>>;
+
 /** Areas and travel times of one agency, read once per use. */
 export type TravelLookup = (tenantId: string) => Promise<Travel>;
+
+/** The travel a pay period was submitted with. Later changes to areas or settings leave it alone. */
+export type SubmittedTravel = {
+  startsOn: string;
+  endsOn: string;
+  /** Null while what was paid is in doubt: nothing may be billed for travel until it is verified. */
+  travel: {
+    /** Minutes driven into each visit; null when nobody could estimate them. */
+    legs: ReadonlyMap<string, number | null>;
+    /** Normal travel at the time. */
+    normalMinutes: number;
+  } | null;
+};
+/** Submitted and approved periods that overlap these dates. */
+export type SubmittedTravelLookup = (
+  tenantId: string,
+  from: string,
+  to: string,
+) => Promise<SubmittedTravel[]>;
 
 export type ClientFacts = {
   id: string;

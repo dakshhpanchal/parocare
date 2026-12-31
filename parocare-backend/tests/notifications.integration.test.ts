@@ -69,10 +69,28 @@ describe.each(engines)('notifications and settings on $engine', ({ open }) => {
       { recipientEmail: 'unreached@failing.test', attempts: RETRY_DELAYS_MS.length + 1 },
     ]);
     expect(await h.count("email_deliveries WHERE status = 'failed'")).toBe(1);
-    expect(await h.count("email_deliveries WHERE last_error LIKE '%unavailable%'")).toBe(1);
+    // Why it failed, without the server's own words, which may quote the recipient.
+    expect(await h.count("email_deliveries WHERE last_error ~ '^[A-Z][A-Z0-9_]*$'")).toBe(1);
     expect(await titles(owner)).toContain('Email could not be delivered');
     // A failed send leaves no usable link behind.
     expect(await h.count(`one_time_tokens WHERE tenant_id = '${owner.tenantId}'`)).toBe(0);
+  });
+
+  it('prevents staff retrying an old invitation after deactivation and reactivation', async () => {
+    const owner = await h.agency('failedinvite');
+    h.mailer.failing = true;
+    const target = (await h.invite(owner, 'staff@failedinvite.test', ['scheduler'])).json().data;
+    await exhaustRetries();
+    const [failed] = await followUps(owner);
+    expect(failed?.id).toBeTruthy();
+    const url = '/api/v1/identity/accounts/' + target.id;
+    expect((await post(url + '/deactivate', owner, { version: 1 })).statusCode).toBe(200);
+    expect((await post(url + '/reactivate', owner, { version: 2 })).statusCode).toBe(200);
+    expect((await post(`${inbox}/follow-ups/${failed?.id}/retry`, owner)).statusCode).toBe(422);
+    expect(await followUps(owner)).toEqual([]);
+    h.mailer.failing = false;
+    await h.worker.drain();
+    expect(h.mailer.sent.filter((mail) => mail.to === 'staff@failedinvite.test')).toHaveLength(1);
   });
 
   it('delivers on a later attempt', async () => {

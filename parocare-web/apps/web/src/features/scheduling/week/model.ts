@@ -1,11 +1,25 @@
-import type { Data } from '../../records/api';
+import type { paths } from '@parocare/api';
+
+import type { Data, Write } from '../../records/api';
 
 export type Week = Data<'/api/v1/schedule/week'>;
 export type Visit = Week['visits'][number];
 export type Person = Data<'/api/v1/schedule/people'>[number];
 export type Check = Data<'/api/v1/schedule/check', 'post'>;
+export type EditResult =
+  paths['/api/v1/schedule/visits/{id}']['put']['responses'][200]['content']['application/json']['data'];
+export type TimeImpact = Data<'/api/v1/schedule/visits/{id}/time-impact'>;
+
+export function withPhoneList(message: string, answer: unknown) {
+  const { unreachable } = answer as Partial<EditResult>;
+  return unreachable?.length
+    ? `${message}. Please phone ${unreachable.join(', ')}. See Notifications for details.`
+    : message;
+}
+
 export type Summary = Data<'/api/v1/schedule/publication'>;
 export type Evidence = Data<'/api/v1/schedule/visits/{id}/evidence'>;
+export type Change = Data<'/api/v1/schedule/visits/{id}/changes'>[number];
 
 export type Tone = 'assigned' | 'open' | 'problem' | 'done' | 'cancelled';
 
@@ -72,3 +86,23 @@ export function searchVisits(visits: readonly Visit[], text: string): Visit[] {
     ),
   );
 }
+
+/** Takes the caregiver off and changes nothing else. A published visit needs a reason. */
+export function makeOpen(visit: Visit, changeReason: string | null): Write {
+  const { locationId, startMinute, endMinute, service, instructions, date, version } = visit;
+  return {
+    method: 'PUT',
+    path: `/schedule/visits/${visit.id}`,
+    body: {
+      ...{ locationId, startMinute, endMinute, service, instructions, date, version },
+      caregiverId: null,
+      scope: 'this',
+      overrideReason: null,
+      changeReason,
+    },
+  };
+}
+
+/** Nobody can be put on a visit while its client is not receiving care. */
+export const clientPaused = (visit: Pick<Visit, 'problems'>): boolean =>
+  visit.problems.some((problem) => problem.code === 'clientNotActive');

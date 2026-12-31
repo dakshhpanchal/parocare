@@ -1,7 +1,12 @@
+import { createHash } from 'node:crypto';
+
 import type {
   AffectedVisit,
   AgencyToday,
+  AuthorizeSensitive,
   FutureVisits,
+  KnownSkills,
+  StaffNames,
 } from '../../../shared/application/ports.js';
 import {
   authorize,
@@ -12,19 +17,31 @@ import {
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import {
   credentialStatus,
+  strongestCredentialStatus,
   type CredentialStatus,
 } from '../../../shared/eligibility/credentials.js';
-import { NotFoundError, ValidationError } from '../../../shared/errors/domain-error.js';
-import type { ActorContext } from '../../../shared/http/actor.js';
-import type { Notifier, StaffDirectory } from '../../../shared/notifications/ports.js';
-import type { RecordMeta, RecordStore } from '../../../shared/persistence/record-store.js';
 import {
+  ConcurrentModificationError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../../shared/errors/domain-error.js';
+import type { ActorContext } from '../../../shared/http/actor.js';
+import type { Notifier } from '../../../shared/notifications/ports.js';
+import type { RecordMeta, RecordStore } from '../../../shared/persistence/record-store.js';
+import { withSkillReplaced } from '../../../shared/text/keys.js';
+import {
+  assertAvailability,
   assertPeriod,
-  assertRanges,
+  assertReachable,
+  credentialDetails,
+  leavesAsRecorded,
   periodsOverlap,
   type Availability,
   type Caregiver,
   type Credential,
+  type CredentialChange,
+  type CredentialDetails,
   type CredentialType,
   type Engagement,
   type TimeOff,
@@ -35,6 +52,7 @@ export type CaregiverStores = {
   engagements: RecordStore<Engagement>;
   credentialTypes: RecordStore<CredentialType>;
   credentials: RecordStore<Credential>;
+  credentialHistory: RecordStore<CredentialChange>;
   availability: RecordStore<Availability>;
   timeOff: RecordStore<TimeOff>;
 };
@@ -42,16 +60,55 @@ export type CaregiverStores = {
 export type CaregiverInput = Omit<NewRecord<Caregiver>, 'userId'>;
 export type EngagementInput = Pick<Engagement, 'type' | 'startsOn' | 'endsOn' | 'payRateCents'>;
 export type CredentialTypeInput = Pick<CredentialType, 'name' | 'mandatory'>;
-export type CredentialInput = Omit<NewRecord<Credential>, 'caregiverId'>;
+export type CredentialInput = Omit<
+  NewRecord<Credential>,
+  'caregiverId' | 'verifiedBy' | 'verifiedAt'
+>;
 export type AvailabilityInput = Pick<Availability, 'weekly' | 'exceptions'>;
 export type TimeOffInput = Pick<TimeOff, 'startsOn' | 'endsOn' | 'reason'>;
 
-export type CredentialView = Credential & { typeName: string; status: CredentialStatus };
-export type TimeOffView = TimeOff & { caregiverName: string };
+/** Who did something is a name: null for someone who is not on the agency's staff. */
+export type CredentialView = Omit<Credential, 'verifiedBy' | 'verifiedAt'> & {
+  typeName: string;
+  status: CredentialStatus;
+  verified: boolean;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+};
+export type CredentialDetailsView = Omit<CredentialDetails, 'credentialTypeId'> & {
+  typeName: string;
+};
+export type CredentialChangeView = {
+  id: string;
+  credentialId: string;
+  typeName: string;
+  event: CredentialChange['event'];
+  before: CredentialDetailsView | null;
+  after: CredentialDetailsView;
+  changedAt: string;
+  changedBy: string | null;
+};
+export type TimeOffView = Omit<TimeOff, 'decidedBy' | 'decidedAt'> & {
+  caregiverName: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+};
+export type TimeOffImpact = {
+  visits: AffectedVisit[];
+  /** Sent back to approve the request. Stands for these visits at these times. */
+  token: string;
+};
+/** Credential types by the strongest credential held of each, and mandatory ones not held. */
+export type CredentialCounts = {
+  expired: number;
+  expiring: number;
+  notYetValid: number;
+  missingMandatory: number;
+};
 export type CaregiverSummary = Caregiver & {
   engagement: Engagement['type'] | null;
   /** Null for those who may not read credentials. */
-  credentials: { expired: number; expiring: number; missingMandatory: number } | null;
+  credentials: CredentialCounts | null;
 };
 
 export type CaregiverListQuery = {
@@ -60,7 +117,16 @@ export type CaregiverListQuery = {
   direction: 'asc' | 'desc';
   search?: string;
   status?: Caregiver['status'];
+  /** How they are engaged today. */
+  engagement?: Engagement['type'];
+  /** Those with at least one credential like this. */
+  credentials?: CredentialFilter;
 };
+
+export const CREDENTIAL_FILTERS = ['expired', 'expiring', 'notYetValid', 'missing'] as const;
+export type CredentialFilter = (typeof CREDENTIAL_FILTERS)[number];
+
+export type AuthorizeLink = (actor: ActorContext, userId: string | null) => Promise<void>;
 
 /** Creates a caregiver account and returns its id. Checks the actor may invite. */
 export type InviteCaregiver = (
@@ -69,6 +135,13 @@ export type InviteCaregiver = (
 ) => Promise<string>;
 
 type Child = RecordMeta & { caregiverId: string };
+
+function accountLinkAudit(before: Caregiver, after: Caregiver) {
+  return {
+    action: !after.userId ? 'accountUnlinked' : before.userId ? 'accountReplaced' : 'accountLinked',
+    identifiers: { previousUserId: before.userId, userId: after.userId },
+  };
+}
 
 function current(period: { startsOn: string; endsOn: string | null }, today: string): boolean {
   return period.startsOn <= today && (period.endsOn === null || period.endsOn >= today);
@@ -79,6 +152,7 @@ export class CaregiverService {
   private readonly engagement: Kind<Engagement>;
   private readonly credentialType: Kind<CredentialType>;
   private readonly credential: Kind<Credential>;
+  private readonly credentialChange: Kind<CredentialChange>;
   private readonly availabilityKind: Kind<Availability>;
   private readonly timeOffKind: Kind<TimeOff>;
 
@@ -87,10 +161,18 @@ export class CaregiverService {
     private readonly records: Records,
     private readonly visits: FutureVisits,
     private readonly today: AgencyToday,
-    private readonly staff: () => StaffDirectory,
+    private readonly authorizeLink: AuthorizeLink,
     private readonly invite: InviteCaregiver,
+    private readonly accountDetached: (
+      actor: ActorContext,
+      caregiverId: string,
+      userId: string,
+    ) => Promise<void>,
     private readonly notifier: Notifier,
     private readonly areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>,
+    private readonly authorizeSensitive: AuthorizeSensitive,
+    private readonly skills: KnownSkills,
+    private readonly staffNames: StaffNames,
   ) {
     const kind = <T extends RecordMeta>(
       store: RecordStore<T>,
@@ -101,6 +183,11 @@ export class CaregiverService {
     this.engagement = kind(stores.engagements, 'Engagement', 'engagement');
     this.credentialType = kind(stores.credentialTypes, 'Credential type', 'credentialType');
     this.credential = kind(stores.credentials, 'Credential', 'credential');
+    this.credentialChange = kind(
+      stores.credentialHistory,
+      'Credential change',
+      'credentialHistory',
+    );
     this.availabilityKind = kind(stores.availability, 'Availability', 'availability');
     this.timeOffKind = kind(stores.timeOff, 'Time off request', 'timeOff');
   }
@@ -110,13 +197,23 @@ export class CaregiverService {
     query: CaregiverListQuery,
   ): Promise<{ items: CaregiverSummary[]; totalItems: number }> {
     authorize(actor, P.caregivers.profiles.read);
+    if (query.engagement) {
+      authorize(actor, P.caregivers.engagements.read);
+    }
+    if (query.credentials) {
+      authorize(actor, P.caregivers.credentials.read);
+    }
     const { tenantId } = actor;
+    const matching = await this.matching(tenantId, query);
     const result = await this.caregiver.store.page(tenantId, {
       page: query.page,
       pageSize: query.pageSize,
       orderBy: 'name',
       direction: query.direction,
-      ...(query.status ? { where: { status: query.status } } : {}),
+      where: {
+        ...(query.status ? { status: query.status } : {}),
+        ...(matching ? { id: matching } : {}),
+      },
       ...(query.search ? { search: { text: query.search, fields: ['name', 'email'] } } : {}),
     });
     const ids = result.items.map((item) => item.id);
@@ -124,38 +221,9 @@ export class CaregiverService {
     const engagements = actor.permissions.includes(P.caregivers.engagements.read)
       ? await this.engagement.store.list(tenantId, { where: { caregiverId: ids } })
       : [];
-    const mayReadCredentials = actor.permissions.includes(P.caregivers.credentials.read);
-    const credentials = mayReadCredentials
-      ? await this.credential.store.list(tenantId, { where: { caregiverId: ids } })
-      : [];
-    const mandatory = mayReadCredentials
-      ? await this.credentialType.store.list(tenantId, { where: { mandatory: true } })
-      : [];
-
-    const summarize = (caregiverId: string) => {
-      const held = credentials.filter((item) => item.caregiverId === caregiverId);
-      // A renewed credential supersedes the older one of its type.
-      const best = new Map<string, CredentialStatus>();
-      const rank: Record<CredentialStatus, number> = {
-        valid: 3,
-        expiring: 2,
-        notYetValid: 1,
-        expired: 0,
-      };
-      for (const item of held) {
-        const status = credentialStatus(item, today);
-        const known = best.get(item.credentialTypeId);
-        if (!known || rank[status] > rank[known]) {
-          best.set(item.credentialTypeId, status);
-        }
-      }
-      const statuses = [...best.values()];
-      return {
-        expired: statuses.filter((status) => status === 'expired').length,
-        expiring: statuses.filter((status) => status === 'expiring').length,
-        missingMandatory: mandatory.filter((type) => !best.has(type.id)).length,
-      };
-    };
+    const credentials = actor.permissions.includes(P.caregivers.credentials.read)
+      ? await this.credentialCounts(tenantId, ids)
+      : null;
 
     return {
       totalItems: result.totalItems,
@@ -164,9 +232,70 @@ export class CaregiverService {
         engagement:
           engagements.find((one) => one.caregiverId === item.id && current(one, today))?.type ??
           null,
-        credentials: mayReadCredentials ? summarize(item.id) : null,
+        credentials: credentials?.get(item.id) ?? null,
       })),
     };
+  }
+
+  /** The caregivers an engagement or credential filter leaves, or null without such a filter. */
+  private async matching(tenantId: string, query: CaregiverListQuery): Promise<string[] | null> {
+    if (!query.engagement && !query.credentials) {
+      return null;
+    }
+    let ids = (await this.caregiver.store.list(tenantId)).map((person) => person.id);
+    if (query.engagement) {
+      const today = await this.today(tenantId);
+      const engaged = new Set(
+        (await this.engagement.store.list(tenantId, { where: { type: query.engagement } }))
+          .filter((item) => current(item, today))
+          .map((item) => item.caregiverId),
+      );
+      ids = ids.filter((id) => engaged.has(id));
+    }
+    if (query.credentials) {
+      const kind = query.credentials === 'missing' ? 'missingMandatory' : query.credentials;
+      const counts = await this.credentialCounts(tenantId, ids);
+      ids = ids.filter((id) => (counts.get(id)?.[kind] ?? 0) > 0);
+    }
+    return ids;
+  }
+
+  private async credentialCounts(
+    tenantId: string,
+    caregiverIds: readonly string[],
+  ): Promise<Map<string, CredentialCounts>> {
+    const today = await this.today(tenantId);
+    const mandatory = await this.credentialType.store.list(tenantId, {
+      where: { mandatory: true },
+    });
+    const held = new Map<string, Map<string, Credential[]>>();
+    for (const item of await this.credential.store.list(tenantId, {
+      where: { caregiverId: [...caregiverIds] },
+    })) {
+      const types = held.get(item.caregiverId) ?? new Map<string, Credential[]>();
+      types.set(item.credentialTypeId, [...(types.get(item.credentialTypeId) ?? []), item]);
+      held.set(item.caregiverId, types);
+    }
+    return new Map(
+      caregiverIds.map((id) => {
+        const types = held.get(id) ?? new Map<string, Credential[]>();
+        // A renewed credential supersedes the older one of its type.
+        const statuses = [...types.values()].map((items) =>
+          strongestCredentialStatus(items, today),
+        );
+        const having = (status: CredentialStatus) =>
+          statuses.filter((item) => item === status).length;
+        return [
+          id,
+          {
+            expired: having('expired'),
+            expiring: having('expiring'),
+            notYetValid: having('notYetValid'),
+            missingMandatory: mandatory.filter((type) => !types.has(type.id)).length,
+          },
+        ];
+      }),
+    );
   }
 
   /** Every caregiver with their current engagement, for import checks and exports. */
@@ -195,9 +324,16 @@ export class CaregiverService {
 
   create(actor: ActorContext, input: CaregiverInput): Promise<Caregiver> {
     authorize(actor, P.caregivers.profiles.create);
+    assertReachable({ ...input, userId: null });
     return this.records.run(async () => {
       const areaIds = await this.liveAreas(actor.tenantId, input.areaIds, []);
-      return this.records.create(this.caregiver, actor, { ...input, areaIds, userId: null });
+      const skills = await this.skills(actor.tenantId, input.skills, []);
+      return this.records.create(this.caregiver, actor, {
+        ...input,
+        areaIds,
+        skills,
+        userId: null,
+      });
     });
   }
 
@@ -206,9 +342,74 @@ export class CaregiverService {
     const { version, ...patch } = input;
     return this.records.run(async () => {
       const current = await this.records.require(this.caregiver, actor.tenantId, id);
+      if (current.version !== version) {
+        throw new ConcurrentModificationError(this.caregiver.label, id);
+      }
+      if (!leavesAsRecorded(current, patch)) {
+        assertReachable({ ...patch, userId: current.userId });
+      }
       const areaIds = await this.liveAreas(actor.tenantId, patch.areaIds, current.areaIds);
-      return this.records.change(this.caregiver, actor, id, version, { ...patch, areaIds });
+      const skills = await this.skills(actor.tenantId, patch.skills, current.skills);
+      return this.records.change(
+        this.caregiver,
+        actor,
+        id,
+        version,
+        { ...patch, areaIds, skills },
+        (before, after) => ({
+          action: 'updated',
+          identifiers:
+            [...before.areaIds].sort().join() === [...after.areaIds].sort().join()
+              ? {}
+              : { previousAreaIds: before.areaIds, areaIds: after.areaIds },
+        }),
+      );
     });
+  }
+
+  /** Caregivers who have an area among their usual ones. */
+  async idsIn(tenantId: string, areaId: string): Promise<string[]> {
+    const all = await this.caregiver.store.list(tenantId);
+    return all.filter((person) => person.areaIds.includes(areaId)).map((person) => person.id);
+  }
+
+  /** Part of removing an area, which checks authority first. */
+  async leaveArea(actor: ActorContext, areaId: string): Promise<void> {
+    for (const id of (await this.idsIn(actor.tenantId, areaId)).sort()) {
+      const person = await this.caregiver.store.lock(actor.tenantId, id);
+      if (person) {
+        const areaIds = person.areaIds.filter((item) => item !== areaId);
+        await this.records.change(this.caregiver, actor, id, person.version, { areaIds }, () => ({
+          action: 'areaRemoved',
+          identifiers: { previousAreaIds: person.areaIds, areaIds },
+        }));
+      }
+    }
+  }
+
+  /** Every caregiver with their skills. */
+  async heldSkills(
+    tenantId: string,
+  ): Promise<Array<{ id: string; name: string; skills: readonly string[] }>> {
+    const all = await this.caregiver.store.list(tenantId);
+    return all.map(({ id, name, skills }) => ({ id, name, skills }));
+  }
+
+  /** Part of renaming or merging a skill, which checks authority first. */
+  async replaceSkill(actor: ActorContext, from: string, to: string): Promise<void> {
+    const ids = (await this.caregiver.store.list(actor.tenantId))
+      .filter((person) => withSkillReplaced(person.skills, from, to))
+      .map((person) => person.id);
+    for (const id of ids.sort()) {
+      const person = await this.caregiver.store.lock(actor.tenantId, id);
+      const skills = person && withSkillReplaced(person.skills, from, to);
+      if (skills) {
+        await this.records.change(this.caregiver, actor, id, person.version, { skills }, () => ({
+          action: 'skillReplaced',
+          identifiers: { from, to },
+        }));
+      }
+    }
   }
 
   /**
@@ -235,46 +436,60 @@ export class CaregiverService {
     input: { userId: string | null; version: number },
   ): Promise<Caregiver> {
     // It decides whose records an account opens, so it is an account change.
+    authorize(actor, P.caregivers.profiles.linkAccount);
     authorize(actor, P.identity.accounts.update);
     authorize(actor, P.caregivers.profiles.update);
     return this.records.run(async () => {
+      await this.authorizeLink(actor, input.userId);
+      const before = await this.caregiver.store.lock(actor.tenantId, id);
+      if (!before) throw new NotFoundError('Caregiver', id);
       if (input.userId !== null) {
-        const [account] = await this.staff().contacts(actor.tenantId, [input.userId]);
-        if (!account) {
-          throw new ValidationError('Unknown account');
+        const { email } = before;
+        if (!email) {
+          throw new ValidationError('Add an email address to the profile first');
         }
       }
-      return this.records.change(
+      const saved = await this.records.change(
         this.caregiver,
         actor,
         id,
         input.version,
         { userId: input.userId },
-        'accountLinked',
+        accountLinkAudit,
       );
+      if (before.userId && before.userId !== saved.userId)
+        await this.accountDetached(actor, id, before.userId);
+      return saved;
     });
   }
 
   /** Invites the caregiver to sign in, using the email on their profile. */
-  inviteToSignIn(actor: ActorContext, id: string): Promise<Caregiver> {
+  inviteToSignIn(actor: ActorContext, id: string, version: number): Promise<Caregiver> {
     authorize(actor, P.caregivers.profiles.update);
-    return this.underCaregiver(actor, id, async () => {
-      const caregiver = await this.records.require(this.caregiver, actor.tenantId, id);
-      if (caregiver.userId) {
-        throw new ValidationError('This caregiver already has a sign-in account');
-      }
-      if (!caregiver.email) {
-        throw new ValidationError('Add an email address to the profile first');
-      }
-      const userId = await this.invite(actor, { email: caregiver.email, name: caregiver.name });
-      return this.records.change(
-        this.caregiver,
-        actor,
-        id,
-        caregiver.version,
-        { userId },
-        'accountLinked',
-      );
+    authorize(actor, P.caregivers.profiles.linkAccount);
+    return this.records.run(async () => {
+      await this.authorizeLink(actor, null);
+      return this.underCaregiver(actor, id, async () => {
+        const caregiver = await this.records.require(this.caregiver, actor.tenantId, id);
+        if (caregiver.version !== version) {
+          throw new ConcurrentModificationError('Caregiver', id);
+        }
+        if (caregiver.userId) {
+          throw new ValidationError('This caregiver already has a sign-in account');
+        }
+        if (!caregiver.email) {
+          throw new ValidationError('Add an email address to the profile first');
+        }
+        const userId = await this.invite(actor, { email: caregiver.email, name: caregiver.name });
+        return this.records.change(
+          this.caregiver,
+          actor,
+          id,
+          caregiver.version,
+          { userId },
+          accountLinkAudit,
+        );
+      });
     });
   }
 
@@ -339,7 +554,15 @@ export class CaregiverService {
   ) {
     authorize(actor, P.caregivers.credentials.update);
     const { version, ...patch } = input;
-    return this.records.change(this.credentialType, actor, id, version, patch);
+    return this.records.run(async () => {
+      const current = await this.records.require(this.credentialType, actor.tenantId, id);
+      // No longer requiring it lets every caregiver past the block that only an Owner or Admin
+      // may override for one visit, so it takes the same authority.
+      if (current.mandatory && !patch.mandatory) {
+        await this.authorizeSensitive(actor, P.scheduling.assignments.override);
+      }
+      return this.records.change(this.credentialType, actor, id, version, patch);
+    });
   }
 
   async credentials(actor: ActorContext, caregiverId: string): Promise<CredentialView[]> {
@@ -360,7 +583,10 @@ export class CaregiverService {
       const created = await this.records.create(this.credential, actor, {
         ...input,
         caregiverId,
+        verifiedBy: null,
+        verifiedAt: null,
       });
+      await this.keep(actor, 'added', null, created);
       return this.describeOne(actor.tenantId, created);
     });
   }
@@ -374,10 +600,112 @@ export class CaregiverService {
     authorize(actor, P.caregivers.credentials.update);
     const { version, ...patch } = input;
     return this.underCaregiver(actor, caregiverId, async () => {
-      await this.child(this.credential, actor, caregiverId, id);
+      const before = await this.child(this.credential, actor, caregiverId, id);
       await this.assertCredential(actor.tenantId, patch);
-      const next = await this.records.change(this.credential, actor, id, version, patch);
+      const changed =
+        before.credentialTypeId !== patch.credentialTypeId ||
+        before.reference !== patch.reference ||
+        before.issuedOn !== patch.issuedOn ||
+        before.expiresOn !== patch.expiresOn;
+      const next = await this.records.change(this.credential, actor, id, version, {
+        ...patch,
+        // What someone checked is no longer what is recorded.
+        ...(changed ? { verifiedBy: null, verifiedAt: null } : {}),
+      });
+      if (changed) {
+        await this.keep(actor, 'changed', before, next);
+      }
       return this.describeOne(actor.tenantId, next);
+    });
+  }
+
+  /** Records that someone checked a credential, or takes that back. Eligibility ignores it. */
+  verifyCredential(
+    actor: ActorContext,
+    caregiverId: string,
+    id: string,
+    input: { verified: boolean; version: number },
+  ): Promise<CredentialView> {
+    authorize(actor, P.caregivers.credentials.update);
+    return this.underCaregiver(actor, caregiverId, async () => {
+      const before = await this.child(this.credential, actor, caregiverId, id);
+      if (before.version !== input.version) {
+        throw new ConcurrentModificationError(this.credential.label, id);
+      }
+      if ((before.verifiedAt !== null) === input.verified) {
+        throw new ValidationError(
+          input.verified
+            ? 'This credential is already marked as verified'
+            : 'This credential isn’t marked as verified',
+        );
+      }
+      const event = input.verified ? 'verified' : 'unverified';
+      const next = await this.records.change(
+        this.credential,
+        actor,
+        id,
+        input.version,
+        input.verified
+          ? { verifiedBy: actor.actorId, verifiedAt: this.records.now() }
+          : { verifiedBy: null, verifiedAt: null },
+        event,
+      );
+      await this.keep(actor, event, before, next);
+      return this.describeOne(actor.tenantId, next);
+    });
+  }
+
+  /** Every change to a caregiver's credentials, newest first. */
+  async credentialHistory(
+    actor: ActorContext,
+    caregiverId: string,
+  ): Promise<CredentialChangeView[]> {
+    authorize(actor, P.caregivers.credentials.read);
+    const { tenantId } = actor;
+    await this.records.require(this.caregiver, tenantId, caregiverId);
+    const changes = await this.credentialChange.store.list(tenantId, {
+      where: { caregiverId },
+      orderBy: 'seq',
+      direction: 'desc',
+    });
+    const names = await this.staffNames(
+      tenantId,
+      changes.flatMap(({ createdBy, before, after }) => [
+        createdBy,
+        before?.verifiedBy ?? null,
+        after.verifiedBy,
+      ]),
+    );
+    const types = await this.typeNames(tenantId);
+    const view = ({ credentialTypeId, ...details }: CredentialDetails): CredentialDetailsView => ({
+      ...details,
+      typeName: types.get(credentialTypeId) ?? '',
+      verifiedBy: names.get(details.verifiedBy ?? '') ?? null,
+    });
+    return changes.map(({ id, credentialId, event, before, after, createdAt, createdBy }) => ({
+      id,
+      credentialId,
+      typeName: types.get(after.credentialTypeId) ?? '',
+      event,
+      before: before && view(before),
+      after: view(after),
+      changedAt: createdAt.toISOString(),
+      changedBy: names.get(createdBy) ?? null,
+    }));
+  }
+
+  private keep(
+    actor: ActorContext,
+    event: CredentialChange['event'],
+    before: Credential | null,
+    after: Credential,
+  ): Promise<CredentialChange> {
+    return this.records.create(this.credentialChange, actor, {
+      caregiverId: after.caregiverId,
+      credentialId: after.id,
+      event,
+      before: before && credentialDetails(before),
+      after: credentialDetails(after),
     });
   }
 
@@ -425,7 +753,7 @@ export class CaregiverService {
     input: AvailabilityInput & { version: number },
   ) {
     const { version, ...values } = input;
-    assertRanges([...values.weekly, ...values.exceptions]);
+    assertAvailability(values);
     return this.underCaregiver(actor, caregiverId, async () => {
       const [found] = await this.availabilityKind.store.list(actor.tenantId, {
         where: { caregiverId },
@@ -498,23 +826,35 @@ export class CaregiverService {
   }
 
   /** Visits that approving the request would leave uncovered. */
-  async timeOffImpact(actor: ActorContext, id: string): Promise<AffectedVisit[]> {
+  async timeOffImpact(actor: ActorContext, id: string): Promise<TimeOffImpact> {
     authorize(actor, P.caregivers.timeOff.read);
-    const request = await this.records.require(this.timeOffKind, actor.tenantId, id);
-    return this.visits.forCaregiver(
-      actor.tenantId,
+    return this.impactOf(await this.records.require(this.timeOffKind, actor.tenantId, id));
+  }
+
+  private async impactOf(request: TimeOff): Promise<TimeOffImpact> {
+    const visits = await this.visits.forCaregiver(
+      request.tenantId,
       request.caregiverId,
       request.startsOn,
       request.endsOn,
     );
+    const seen = visits.map(({ visitId, date, startMinute }) => [visitId, date, startMinute]);
+    return {
+      visits,
+      token: createHash('sha256')
+        .update(JSON.stringify([request.id, seen.map((item) => item.join()).sort()]))
+        .digest('hex'),
+    };
   }
 
+  /** `confirmed` is the token of the impact the person was shown; approving needs it. */
   decideTimeOff(
     actor: ActorContext,
     id: string,
     input: {
       decision: 'approved' | 'declined';
       reason?: string | null | undefined;
+      confirmed?: string | undefined;
       version: number;
     },
   ): Promise<TimeOffView> {
@@ -523,12 +863,24 @@ export class CaregiverService {
     if (input.decision === 'declined' && !trimmed) {
       throw new ValidationError('Enter a reason for declining');
     }
+    if (input.decision === 'approved' && !input.confirmed) {
+      throw new ValidationError('Check the visits this affects before approving');
+    }
     return this.records.run(async () => {
       const request = await this.records.require(this.timeOffKind, actor.tenantId, id);
       // Assignment takes the same lock, so the two cannot pass each other.
       const person = await this.caregiver.store.lock(actor.tenantId, request.caregiverId);
       if (request.status !== 'pending') {
         throw new ValidationError('This request has already been decided');
+      }
+      if (
+        input.decision === 'approved' &&
+        (await this.impactOf(request)).token !== input.confirmed
+      ) {
+        throw new ConflictError(
+          'TIME_OFF_IMPACT_CHANGED',
+          'The visits this affects have changed since you looked. Check the new list, then approve again.',
+        );
       }
       const decisionReason = input.decision === 'declined' ? trimmed : null;
       const next = await this.records.change(
@@ -572,17 +924,37 @@ export class CaregiverService {
       where: { id: items.map((item) => item.caregiverId) },
     });
     const names = new Map(caregivers.map((item) => [item.id, item.name]));
-    return items.map((item) => ({ ...item, caregiverName: names.get(item.caregiverId) ?? '' }));
+    const staff = await this.staffNames(
+      tenantId,
+      items.map((item) => item.decidedBy),
+    );
+    return items.map((item) => ({
+      ...item,
+      caregiverName: names.get(item.caregiverId) ?? '',
+      decidedBy: staff.get(item.decidedBy ?? '') ?? null,
+      decidedAt: item.decidedAt?.toISOString() ?? null,
+    }));
+  }
+
+  private async typeNames(tenantId: string): Promise<Map<string, string>> {
+    const types = await this.credentialType.store.list(tenantId);
+    return new Map(types.map((type) => [type.id, type.name]));
   }
 
   private async describe(tenantId: string, items: Credential[]): Promise<CredentialView[]> {
-    const types = await this.credentialType.store.list(tenantId);
-    const names = new Map(types.map((type) => [type.id, type.name]));
+    const names = await this.typeNames(tenantId);
+    const staff = await this.staffNames(
+      tenantId,
+      items.map((item) => item.verifiedBy),
+    );
     const today = await this.today(tenantId);
     return items.map((item) => ({
       ...item,
       typeName: names.get(item.credentialTypeId) ?? '',
       status: credentialStatus(item, today),
+      verified: item.verifiedAt !== null,
+      verifiedBy: staff.get(item.verifiedBy ?? '') ?? null,
+      verifiedAt: item.verifiedAt?.toISOString() ?? null,
     }));
   }
 
@@ -634,10 +1006,11 @@ export class CaregiverService {
     actor: ActorContext,
     caregiverId: string,
     id: string,
-  ): Promise<void> {
+  ): Promise<T> {
     const record = await this.records.require(kind, actor.tenantId, id);
     if (record.caregiverId !== caregiverId) {
       throw new NotFoundError(kind.label, id);
     }
+    return record;
   }
 }

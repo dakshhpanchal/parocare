@@ -8,8 +8,10 @@ import {
   demoRequestsTable,
 } from './platform.tables.js';
 import {
+  loginAttemptsTable,
   loginCodesTable,
   oneTimeTokensTable,
+  operatorLoginCodesTable,
   operatorsTable,
   sessionsTable,
   userPermissionsTable,
@@ -23,6 +25,7 @@ import {
 import {
   availabilityTable,
   caregiversTable,
+  credentialHistoryTable,
   credentialsTable,
   credentialTypesTable,
   engagementsTable,
@@ -30,13 +33,18 @@ import {
 } from '../modules/caregivers/infrastructure/tables.js';
 import {
   clientContactsTable,
+  clientHealthHistoryTable,
   clientLocationsTable,
   clientRequirementsTable,
   clientsTable,
   clientStatusHistoryTable,
 } from '../modules/clients/infrastructure/tables.js';
 import { callOffsTable, offersTable } from '../modules/coverage/infrastructure/tables.js';
-import { visitSeriesTable, visitsTable } from '../modules/scheduling/infrastructure/tables.js';
+import {
+  visitChangesTable,
+  visitSeriesTable,
+  visitsTable,
+} from '../modules/scheduling/infrastructure/tables.js';
 import {
   clockEventsTable,
   visitNotesTable,
@@ -56,6 +64,7 @@ import {
   timesheetPeriodsTable,
 } from '../modules/timesheets/infrastructure/tables.js';
 import { areaTravelTable, serviceAreasTable } from '../modules/areas/infrastructure/tables.js';
+import { skillsTable } from '../modules/skills/infrastructure/tables.js';
 import { agenciesTable } from './agencies.table.js';
 
 export const schema = {
@@ -65,6 +74,8 @@ export const schema = {
   userPermissions: userPermissionsTable,
   oneTimeTokens: oneTimeTokensTable,
   loginCodes: loginCodesTable,
+  loginAttempts: loginAttemptsTable,
+  operatorLoginCodes: operatorLoginCodesTable,
   sessions: sessionsTable,
   operators: operatorsTable,
   notifications: notificationsTable,
@@ -74,14 +85,17 @@ export const schema = {
   clientLocations: clientLocationsTable,
   clientRequirements: clientRequirementsTable,
   clientStatusHistory: clientStatusHistoryTable,
+  clientHealthHistory: clientHealthHistoryTable,
   caregivers: caregiversTable,
   engagements: engagementsTable,
   credentialTypes: credentialTypesTable,
   credentials: credentialsTable,
+  credentialHistory: credentialHistoryTable,
   availability: availabilityTable,
   timeOff: timeOffTable,
   visitSeries: visitSeriesTable,
   visits: visitsTable,
+  visitChanges: visitChangesTable,
   callOffs: callOffsTable,
   offers: offersTable,
   clockEvents: clockEventsTable,
@@ -96,6 +110,7 @@ export const schema = {
   incidentEntries: incidentEntriesTable,
   serviceAreas: serviceAreasTable,
   areaTravel: areaTravelTable,
+  skills: skillsTable,
   auditLog: auditLogTable,
   outboxEvents: outboxEventsTable,
   idempotencyKeys: idempotencyKeysTable,

@@ -9,9 +9,53 @@ import { dayLabel } from '../../records/clock-text';
 import { Loaded } from '../../records/query-state';
 import type { Summary } from './model';
 
+/** Who hears about it from the system, and who only hears if someone phones. */
+function Audience({ summary, done }: { summary: Summary; done: boolean }) {
+  const { notified, publishedEarlier, unreachable } = summary;
+  return (
+    <>
+      {notified.length > 0 ? (
+        <p>
+          {done ? 'Being told' : 'Will be told'} by email and in the app: {notified.join(', ')}
+        </p>
+      ) : (
+        <p>No new email or app notifications for this publication.</p>
+      )}
+      {publishedEarlier.length > 0 ? (
+        <p>
+          Visits published earlier this week for {publishedEarlier.join(', ')}. No repeat
+          notification.
+        </p>
+      ) : null}
+      {unreachable.length > 0 ? (
+        <Alert>No working sign-in account, so please phone: {unreachable.join(', ')}</Alert>
+      ) : null}
+    </>
+  );
+}
+
 function Body({ date, close }: { date: string; close: () => void }) {
   const summary = useRecord<Summary>(`/schedule/publication?date=${date}`);
   const publish = useWrite();
+  const [published, setPublished] = useState<Summary | null>(null);
+  if (published) {
+    return (
+      <div className="flex flex-col gap-3">
+        {published.remainingDrafts > 0 ? (
+          <Alert>
+            The week changed during publication. {published.ready} assigned{' '}
+            {published.ready === 1 ? 'visit' : 'visits'} published. {published.remainingDrafts} new{' '}
+            {published.remainingDrafts === 1 ? 'draft remains' : 'drafts remain'} unpublished.
+            Review the week and publish again.
+          </Alert>
+        ) : null}
+        <Audience summary={published} done />
+        <div className="flex justify-end">
+          <Button onClick={close}>Done</Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <Loaded query={summary}>
       {(data) => (
@@ -25,13 +69,10 @@ function Body({ date, close }: { date: string; close: () => void }) {
               {data.open} open {data.open === 1 ? 'shift remains' : 'shifts remain'} in Coverage.
               Publishing does not cover them.
             </li>
-            <li>{data.caregivers} caregivers will be notified</li>
             <li>{data.alreadyPublished} already published</li>
             <li>{data.conflicts.length} conflicts remaining</li>
           </ul>
-          {data.unreachable.length > 0 ? (
-            <Alert>No sign-in account, so please phone: {data.unreachable.join(', ')}</Alert>
-          ) : null}
+          <Audience summary={data} done={false} />
           {data.conflicts.length > 0 ? (
             <section aria-label="Conflicts" className="rounded-md border bg-muted p-3">
               <p className="font-medium">Resolve these before publishing</p>
@@ -53,13 +94,13 @@ function Body({ date, close }: { date: string; close: () => void }) {
               disabled={data.conflicts.length > 0}
               onClick={async () => {
                 try {
-                  await publish.mutateAsync({
+                  const result = await publish.mutateAsync({
                     method: 'POST',
                     path: '/schedule/publication',
                     body: { date },
                   });
-                  toast.success('Week published');
-                  close();
+                  if (!(result as Summary).remainingDrafts) toast.success('Week published');
+                  setPublished(result as Summary);
                 } catch {
                   // Shown above.
                 }
@@ -79,7 +120,6 @@ export function PublishDialog({ date }: { date: string }) {
   return (
     <Dialog
       title="Publish week"
-      description="Caregivers are notified by email and in the app."
       open={open}
       onOpenChange={setOpen}
       trigger={<Button>Publish week</Button>}

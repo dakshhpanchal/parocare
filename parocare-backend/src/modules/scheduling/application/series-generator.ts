@@ -4,7 +4,7 @@ import { ConflictError, DomainError } from '../../../shared/errors/domain-error.
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { Outbox } from '../../../shared/outbox/outbox.js';
 import type { AgencyClock } from '../../../shared/time/agency-clock.js';
-import { occursOn, type Visit, type VisitSeries } from '../domain/visit.js';
+import { assertDuration, occursOn, type Visit, type VisitSeries } from '../domain/visit.js';
 import { OPEN, type VisitEditor } from './visit-editor.js';
 
 export const EXTEND_SERIES = 'scheduling.series.extendRequested';
@@ -26,7 +26,13 @@ export class SeriesGenerator {
   /** Creates the missing visits up to the horizon. Hold the series or have just created it. */
   async generate(actor: ActorContext, series: VisitSeries): Promise<Generated> {
     const { tenantId } = series;
-    const { date: today } = await this.clock.now(tenantId);
+    // An engagement or availability change can commit while we wait. Read all facts afterwards.
+    if (series.caregiverId) {
+      await this.editor.lockCaregiver(tenantId, series.caregiverId);
+    }
+    await this.clock.holdTimezone(tenantId);
+    const now = await this.clock.snapshot(tenantId);
+    const { date: today } = now;
     const result: Generated = { created: 0, leftOpen: [] };
     const start = [today, series.startsOn, addDays(series.generatedThrough ?? '2000-01-01', 1)]
       .sort()
@@ -44,9 +50,6 @@ export class SeriesGenerator {
     // Nothing new while the client is away. Generation resumes when they return.
     if (!board.client(series.clientId)?.active) {
       return result;
-    }
-    if (series.caregiverId) {
-      await this.editor.lockCaregiver(tenantId, series.caregiverId);
     }
     for (let date = start; date <= end; date = addDays(date, 1)) {
       if (!occursOn(series, date)) {
@@ -69,10 +72,13 @@ export class SeriesGenerator {
         cancelReason: null,
         extraTravelAgreed: false,
         moveNote: null,
+        coverOwnerId: null,
         ...OPEN,
       });
+      assertDuration(visit, now.timezone);
       if (series.caregiverId) {
         try {
+          this.editor.assertNotOver(visit, await this.clock.snapshot(tenantId));
           Object.assign(
             visit,
             this.editor.decide(actor, board, visit, series.caregiverId, 'assign', null),

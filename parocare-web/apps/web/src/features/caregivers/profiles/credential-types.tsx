@@ -1,6 +1,6 @@
 'use client';
 
-import { Can, Permission } from '@parocare/permissions';
+import { Can, Permission, useCan } from '@parocare/permissions';
 import { Button, Drawer } from '@parocare/ui';
 import { z } from 'zod';
 
@@ -18,6 +18,7 @@ const fields: readonly Field[] = [
 
 /** The agency decides which credentials exist; none are assumed. */
 export function CredentialTypes() {
+  const mayRelax = useCan(Permission.scheduling.assignments.override);
   const types = useRecord<CredentialType[]>('/credential-types');
   return (
     <Drawer
@@ -44,7 +45,13 @@ export function CredentialTypes() {
                       </Button>
                     }
                     schema={schema}
-                    fields={fields}
+                    {...(type.mandatory && !mayRelax
+                      ? {
+                          description:
+                            'Required of every caregiver. An owner or admin can change that.',
+                          fields: fields.filter((field) => field.name !== 'mandatory'),
+                        }
+                      : { fields })}
                     initial={{ name: type.name, mandatory: type.mandatory }}
                     write={(values) => ({
                       method: 'PATCH',

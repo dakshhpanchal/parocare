@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import '@parocare/ui/globals.css';
@@ -10,7 +11,9 @@ export const metadata: Metadata = {
   description: 'Agency product for Parocare',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Pages are rendered per request, so that their scripts carry the nonce from proxy.ts.
+  await connection();
   return (
     <html lang="en">
       <body>

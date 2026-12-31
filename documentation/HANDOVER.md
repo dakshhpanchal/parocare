@@ -2,6 +2,12 @@
 
 This handover summarizes the implementation currently present in the repository. It does not establish deployment, manual acceptance, or pilot readiness. Earlier project notes remain in [history](./history/HANDOVER-2026-11-30.md). `SUBPHASE_15_IMPLEMENTATION_BRIEF.txt` is a historical pre-implementation snapshot; use current source for present behavior.
 
+## Staff, roles and permissions · 30 December 2026
+
+[Step 2](STEP_2.md) extends the existing staff and permissions implementation on `fixes`. Follow [UPGRADE_STEP_2.md](../deploy/UPGRADE_STEP_2.md) to upgrade another server; it stops for a review if old invitations or resets are still queued, and covers old logs. See also the [0018 checks and rollback guidance](ARCHITECTURE.md#staff-integrity-migration-0018). Deploy the API and agency web changes together. Existing agency access tokens without a session ID require renewal through the existing refresh cookie. No operator, login-code or lockout policy changes are required.
+
+Clients sending caregiver invitations must submit the reviewed profile version. Reload older portal tabs before sending. If a staff invitation was already accepted without a caregiver link, an Owner or Admin can link that existing account from the caregiver profile. Verify the intended person and email first. See [Caregiver sign-in and My schedule](STEP_2.md#caregiver-sign-in-and-my-schedule).
+
 ## Current status
 
 Subphases 0–15 are implemented locally. Subphase 16 hardening and pilot readiness remain outstanding, so Phase 1 is not complete. Automated checks and implementation status do not replace manual acceptance or deployed-environment validation.
@@ -25,7 +31,7 @@ Report definitions use inclusive calendar-date ranges. Approved-hours reporting 
 
 ## Subphase 15 — Admin Portal and Support Access
 
-The admin portal provides platform operator sign-in, an agency directory and details, agency creation with owner invitation, and activation and suspension workflows.
+The admin portal provides platform operator sign-in with a password and an emailed code, an agency directory and details, agency creation with owner invitation, and activation and suspension workflows.
 
 Operators can start and end persisted support sessions. A session lasts 60 minutes, requires a justification, can target an active or suspended agency, and can be ended only by its originating operator. It is tenant-scoped, audited and read-only; expiry is automatic, and sessions cannot be extended or reopened. The agency app shows a persistent support-mode/read-only indicator. Backend enforcement remains authoritative, and normal agency authentication remains separate.
 
@@ -50,7 +56,7 @@ When running browser tests on a copy with other ports, also set `NEXT_PUBLIC_AGE
 
 On branch `feat/location-helpers`:
 
-- **Two-step sign-in.** Owners and Admins enter a 6-digit code emailed at sign-in (10 minutes, 5 tries, resend). Codes are written at send time and stored only as hashes. `LOGIN_CODE_DEMO=true` shows the code on screen instead of emailing it; keep it `false` anywhere real. Migration `0013_login_codes.sql`.
+- **Two-step sign-in.** Owners and Admins enter a 6-digit code emailed at sign-in (10 minutes from the password, 5 tries, resend). Codes are written at send time and stored only as hashes. `LOGIN_CODE_DEMO=true` shows the code on screen instead of emailing it, in development and tests only; the API refuses to start with it in production. Migration `0013_login_codes.sql`.
 - **Client health details.** Allergies, medical notes and care plan on the client profile; the assigned caregiver sees them on a current visit, allergies highlighted. Migration `0014_client_health.sql`.
 - **My availability.** Caregivers set their own weekly availability (`selfService.availability.update`).
 - **Offer history.** Coverage shows every offer with when it was sent and answered.

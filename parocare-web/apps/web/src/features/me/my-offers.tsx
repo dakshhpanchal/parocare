@@ -4,7 +4,7 @@ import { Permission, useCan } from '@parocare/permissions';
 import { Alert, Button, EmptyState, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
 import { toast } from 'sonner';
 
-import { useRecord, useWrite, type Data } from '../records/api';
+import { useOwnRecord, useWrite, type Data } from '../records/api';
 import { dayLabel, timeRange } from '../records/clock-text';
 import { Loaded } from '../records/query-state';
 
@@ -17,10 +17,13 @@ const labels = {
   expired: { label: 'Too late to answer', tone: 'neutral' },
   confirmed: { label: 'Confirmed, on your schedule', tone: 'success' },
   withdrawn: { label: 'No longer needed', tone: 'neutral' },
+  ended: { label: 'No longer yours', tone: 'neutral' },
 } as const;
 
+const labelOf = (offer: Offer) => labels[offer.ended ? 'ended' : offer.status];
+
 function Offers() {
-  const offers = useRecord<Offer[]>('/me/offers');
+  const offers = useOwnRecord<Offer[]>('/me/offers');
   const write = useWrite();
   const answer = async (id: string, action: 'accept' | 'decline') => {
     try {
@@ -32,7 +35,7 @@ function Offers() {
   };
   return (
     <>
-      {write.error ? <Alert>{write.error.message}</Alert> : null}
+      {offers.data && write.error ? <Alert>{write.error.message}</Alert> : null}
       <Loaded query={offers}>
         {(items) =>
           items.length === 0 ? (
@@ -45,9 +48,7 @@ function Offers() {
                     {dayLabel(offer.date)} · {timeRange(offer)}
                   </span>
                   <div>
-                    <StatusBadge tone={labels[offer.status].tone}>
-                      {labels[offer.status].label}
-                    </StatusBadge>
+                    <StatusBadge tone={labelOf(offer).tone}>{labelOf(offer).label}</StatusBadge>
                   </div>
                   <p>{[offer.service, offer.city].filter(Boolean).join(' · ')}</p>
                   {offer.message ? <p className="break-words">{offer.message}</p> : null}

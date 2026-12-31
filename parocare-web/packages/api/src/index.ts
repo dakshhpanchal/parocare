@@ -8,6 +8,7 @@ export {
   type RequestOptions,
   type TokenProvider,
 } from './client';
+export { contentSecurityPolicy } from './content-security-policy';
 export {
   ApiError,
   type ApiEnvelope,

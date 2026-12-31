@@ -41,9 +41,18 @@ Two weeks of worked visits, this week published, and weekly visits planned 12 we
 | Mia Novak | No engagement and no credentials |
 | Tom Baker | Inactive |
 
-Areas: West Side (V6K, V6J, V6R), Downtown (V6B, V6E, V6G, V6Z) and East Side (V5L, V5N, V5T). Both sides are 15 minutes from Downtown and 30 minutes from each other. Margaret Chen and Doris Campbell are EP0; Margaret prefers a female caregiver and, like Doris Campbell and Robert Singh, has allergies, medical notes and a care plan; James Wong has pets, and Asha Patel is allergic to them.
+| Area | Postal prefixes | Drive to Downtown | to West Side | to East Side |
+|---|---|---|---|---|
+| West Side | V6H, V6J, V6K, V6R | 15 min | | 30 min |
+| Downtown | V6B, V6E, V6G, V6Z | | 15 min | 15 min |
+| East Side | V5L, V5N, V5T, V5V | 15 min | 30 min | |
+| New Westminster | V3L, V3M | 40 min | 45 min | 30 min |
 
-Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Helen Brooks (hospitalized), Ruth Alvarez (discharged), and the rest active.
+Each address has its own postal code and gets its area from it. Doris Campbell lives in New Westminster. Margaret Chen's home is in West Side and her daughter's house in East Side. Walter Price lives in Burnaby, which no area covers, so his address shows "No area: travel unknown" on purpose. The addresses are made up: only the city and the first three characters of each postal code are meant to match real places.
+
+Margaret Chen and Doris Campbell are EP0; Margaret prefers a female caregiver and, like Doris Campbell and Robert Singh, has allergies, medical notes and a care plan; James Wong has pets, and Asha Patel is allergic to them.
+
+Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Helen Brooks (hospitalized, with an expected return date), Ruth Alvarez (discharged), and the rest active.
 
 ## Things to try
 
@@ -60,7 +69,7 @@ Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Hel
 | 9 | Scheduler | The same | Blocked, with no override |
 | 10 | Office | New visit with Priya Shah | Told to send an offer |
 | 11 | Office | Change Margaret Chen's status | Lists the future visits affected |
-| 12 | Office | Caregivers, time-off requests | Two waiting, with affected visits |
+| 12 | Office | Caregivers, time-off requests, **Approve** one | Two waiting. Approving lists the affected visits first |
 | 13 | Office | Edit one weekly visit: this, future, entire series | Only that part changes; past visits never do |
 | 14 | Lead | Today's "Clock-in test" visit | Clock in, note, clock out |
 | 15 | Priya | My offers | Accept or decline the waiting one |
@@ -71,4 +80,7 @@ Clients cover every status: Walter Price (inquiry), Nadia Petrova (on hold), Hel
 | 20 | Lead | My availability | Set weekly hours; the office sees them at once |
 | 21 | Office | A new address with postal code `V6K 1A1` and no area | West Side filled in |
 | 22 | Office | Schedule, a visit right after another across town | "Check travel" warning |
-| 23 | Any caregiver | Type `/schedule` or `/clients` in the address bar | No access |
+| 23 | Office | New client, Margaret Chen, born 1940-03-12 | A warning, then **Add anyway** |
+| 24 | Owner | Caregivers, **Skills**, merge one skill into another | Lists who is affected before anything changes |
+| 25 | Office | Coverage, an open visit of a client who isn't active | Says why it can't be assigned; no Assign button |
+| 26 | Any caregiver | Type `/schedule` or `/clients` in the address bar | No access |

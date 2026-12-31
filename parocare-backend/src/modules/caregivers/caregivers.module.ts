@@ -1,14 +1,27 @@
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
-import type { AgencyToday, CaregiverLookup, FutureVisits } from '../../shared/application/ports.js';
+import type {
+  AgencyToday,
+  AuthorizeSensitive,
+  CaregiverLookup,
+  FutureVisits,
+  KnownSkills,
+  StaffNames,
+} from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
-import type { Notifier, StaffDirectory } from '../../shared/notifications/ports.js';
+import type { ActorContext } from '../../shared/http/actor.js';
+import type { Notifier } from '../../shared/notifications/ports.js';
 import type { Filter, RecordMeta, RecordStore } from '../../shared/persistence/record-store.js';
-import { CaregiverService, type InviteCaregiver } from './application/caregiver-service.js';
+import {
+  CaregiverService,
+  type AuthorizeLink,
+  type InviteCaregiver,
+} from './application/caregiver-service.js';
 import type {
   Availability,
   Caregiver,
   Credential,
+  CredentialChange,
   CredentialType,
   Engagement,
   TimeOff,
@@ -16,6 +29,7 @@ import type {
 import {
   availabilityTable,
   caregiversTable,
+  credentialHistoryTable,
   credentialsTable,
   credentialTypesTable,
   engagementsTable,
@@ -44,11 +58,17 @@ export function createCaregiversModule(deps: {
   records: Records;
   visits: FutureVisits;
   today: AgencyToday;
-  /** Looked up when used, because identity is built after this module. */
-  staff: () => StaffDirectory;
+  authorizeLink: AuthorizeLink;
   invite: InviteCaregiver;
+  accountDetached: (actor: ActorContext, caregiverId: string, userId: string) => Promise<void>;
   notifier: Notifier;
+  /** Those of the given areas that are live, held until the unit of work ends. */
   areas: (tenantId: string, ids: readonly string[]) => Promise<string[]>;
+  /** Every live area of the agency. */
+  liveAreas: (tenantId: string) => Promise<ReadonlyArray<{ id: string }>>;
+  authorizeSensitive: AuthorizeSensitive;
+  skills: KnownSkills;
+  staffNames: StaffNames;
 }) {
   const { database } = deps;
   const stores = {
@@ -60,6 +80,11 @@ export function createCaregiversModule(deps: {
       'Credential type',
     ),
     credentials: new DrizzleRecordStore<Credential>(database, credentialsTable, 'Credential'),
+    credentialHistory: new DrizzleRecordStore<CredentialChange>(
+      database,
+      credentialHistoryTable,
+      'Credential change',
+    ),
     availability: new DrizzleRecordStore<Availability>(database, availabilityTable, 'Availability'),
     timeOff: new DrizzleRecordStore<TimeOff>(database, timeOffTable, 'Time off request'),
   };
@@ -80,6 +105,8 @@ export function createCaregiversModule(deps: {
           where: { status: 'approved', ...(only ? { caregiverId: [...only] } : {}) },
         }),
       );
+      // One removed before removal cleaned up after itself is not a usual area.
+      const live = new Set((await deps.liveAreas(tenantId)).map((area) => area.id));
       return people.map((person) => {
         const hours = availability.get(person.id)?.[0];
         return {
@@ -92,7 +119,7 @@ export function createCaregiversModule(deps: {
           gender: person.gender,
           petAllergy: person.petAllergy,
           smokeFreeOnly: person.smokeFreeOnly,
-          areaIds: person.areaIds,
+          areaIds: person.areaIds.filter((id) => live.has(id)),
           preferredWeeklyMinutes: person.preferredWeeklyMinutes,
           engagements: engagements.get(person.id) ?? [],
           credentials: (credentials.get(person.id) ?? []).map((item) => ({
@@ -110,7 +137,12 @@ export function createCaregiversModule(deps: {
       const types = await stores.credentialTypes.list(tenantId);
       return types.map(({ id, name, mandatory }) => ({ typeId: id, name, mandatory }));
     },
-    lock: async (tenantId, id) => (await stores.caregivers.lock(tenantId, id)) !== null,
+    // Assignment must serialize with other assignments and profile edits, but allow
+    // KEY SHARE for the outgoing recipient FK when two published visits swap people.
+    lock: async (tenantId, id, purpose) => {
+      const strength = purpose === 'assignment' ? 'no key update' : 'update';
+      return (await stores.caregivers.lock(tenantId, id, strength)) !== null;
+    },
     async findByUser(tenantId, userId) {
       const [person] = await stores.caregivers.list(tenantId, { where: { userId } });
       return person
@@ -137,10 +169,14 @@ export function createCaregiversModule(deps: {
       deps.records,
       deps.visits,
       deps.today,
-      deps.staff,
+      deps.authorizeLink,
       deps.invite,
+      deps.accountDetached,
       deps.notifier,
       deps.areas,
+      deps.authorizeSensitive,
+      deps.skills,
+      deps.staffNames,
     ),
     lookup,
   };

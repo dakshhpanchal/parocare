@@ -150,23 +150,42 @@ export function registerPlatformAuthRoutes(
 ): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const cookie = new RefreshCookie('parocare_admin_refresh', '/api/platform/v1/auth', options);
+  const guarded = {
+    public: true,
+    rateLimit: { max: options.attemptsPerMinute, timeWindow: '1 minute' },
+  };
   const signedIn = (reply: FastifyReply, requestId: string, result: OperatorSignedIn) => {
     cookie.set(reply, result.refreshToken, result.expiresAt);
     return success(requestId, { accessToken: result.accessToken, profile: result.profile });
   };
   const signedInResponse = { 200: successSchema(schemas.operatorSignedInSchema) };
+  const codeStepResponse = { 200: successSchema(schemas.codeStepSchema) };
 
   routes.post(
     '/api/platform/v1/auth/login',
     {
-      config: {
-        public: true,
-        rateLimit: { max: options.attemptsPerMinute, timeWindow: '1 minute' },
-      },
-      schema: { body: schemas.loginBodySchema, response: signedInResponse },
+      config: guarded,
+      schema: { body: schemas.loginBodySchema, response: codeStepResponse },
     },
+    async (request) => success(request.id, await auth.login(request.body, request.id)),
+  );
+
+  routes.post(
+    '/api/platform/v1/auth/login/code',
+    { config: guarded, schema: { body: schemas.codeBodySchema, response: signedInResponse } },
     async (request, reply) =>
-      signedIn(reply, request.id, await auth.login(request.body, request.id)),
+      signedIn(reply, request.id, await auth.verifyCode(request.body, request.id)),
+  );
+
+  routes.post(
+    '/api/platform/v1/auth/login/code/resend',
+    { config: guarded, schema: { body: schemas.challengeBodySchema, response: codeStepResponse } },
+    async (request) =>
+      success(
+        request.id,
+        await auth.resendCode(request.body.challenge, request.id),
+        'New code sent',
+      ),
   );
 
   routes.post(

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { AuditLog } from '../audit/audit-log.js';
 import { hasPermission } from '../auth/permissions.js';
 import type { Clock } from '../clock/clock.js';
@@ -13,6 +15,17 @@ import type { UnitOfWork } from '../persistence/unit-of-work.js';
 
 export type NewRecord<T extends RecordMeta> = Omit<T, keyof RecordMeta>;
 
+export type AuditDetails = Record<string, unknown>;
+
+type ChangeAudit<T> = (
+  before: T,
+  after: T,
+) => {
+  action: string;
+  /** Identifiers, or an agency's own configuration. Never personal data. */
+  identifiers: AuditDetails;
+};
+
 export type Kind<T extends RecordMeta> = {
   store: RecordStore<T>;
   /** Used in errors, for example Client. */
@@ -27,9 +40,16 @@ export function authorize(actor: ActorContext, permission: string): void {
   }
 }
 
+/** Of the fields that were sent, those that now have another value. */
+function changedFields<T extends object>(before: T, after: T, patch: Partial<T>): string[] {
+  return (Object.keys(patch) as Array<keyof T & string>).filter(
+    (field) => !isDeepStrictEqual(before[field], after[field]),
+  );
+}
+
 /**
  * The steps every change to a tenant record shares: stamping, version checks, and an audit
- * entry naming the changed fields but never their values.
+ * entry naming the fields whose values changed. Some changes also record identifiers or configuration values.
  */
 export class Records {
   constructor(
@@ -72,11 +92,16 @@ export class Records {
     } as unknown as T;
   }
 
-  create<T extends RecordMeta>(kind: Kind<T>, actor: ActorContext, data: NewRecord<T>): Promise<T> {
+  create<T extends RecordMeta>(
+    kind: Kind<T>,
+    actor: ActorContext,
+    data: NewRecord<T>,
+    details?: AuditDetails,
+  ): Promise<T> {
     const record = this.build<T>(actor, data);
     return this.run(async () => {
       await kind.store.insert(record);
-      await this.note(actor, `${kind.audit}.created`, kind.label, record.id);
+      await this.note(actor, `${kind.audit}.created`, kind.label, record.id, undefined, details);
       return record;
     });
   }
@@ -88,7 +113,7 @@ export class Records {
     id: string,
     version: number,
     patch: Partial<NewRecord<T>>,
-    action = 'updated',
+    action: string | ChangeAudit<T> = 'updated',
   ): Promise<T> {
     return this.run(async () => {
       const current = await this.require(kind, actor.tenantId, id);
@@ -102,13 +127,27 @@ export class Records {
       if (current.version !== version || !(await kind.store.update(next, version))) {
         throw new ConcurrentModificationError(kind.label, id);
       }
-      await this.note(actor, `${kind.audit}.${action}`, kind.label, id, Object.keys(patch));
+      const event =
+        typeof action === 'string' ? { action, identifiers: {} } : action(current, next);
+      await this.note(
+        actor,
+        `${kind.audit}.${event.action}`,
+        kind.label,
+        id,
+        changedFields(current, next, patch),
+        event.identifiers,
+      );
       return next;
     });
   }
 
   /** Soft delete: the row stays for history. */
-  remove<T extends RecordMeta>(kind: Kind<T>, actor: ActorContext, id: string): Promise<void> {
+  remove<T extends RecordMeta>(
+    kind: Kind<T>,
+    actor: ActorContext,
+    id: string,
+    details?: AuditDetails,
+  ): Promise<void> {
     return this.run(async () => {
       const current = await this.require(kind, actor.tenantId, id);
       const now = this.clock.now();
@@ -123,7 +162,7 @@ export class Records {
       if (!(await kind.store.update(next, current.version))) {
         throw new ConcurrentModificationError(kind.label, id);
       }
-      await this.note(actor, `${kind.audit}.deleted`, kind.label, id);
+      await this.note(actor, `${kind.audit}.deleted`, kind.label, id, undefined, details);
     });
   }
 
@@ -133,6 +172,7 @@ export class Records {
     entityType: string,
     entityId: string,
     changed?: string[],
+    details?: AuditDetails,
   ): Promise<void> {
     return this.auditLog.record({
       tenantId: actor.tenantId,
@@ -142,7 +182,7 @@ export class Records {
       entityId,
       requestId: actor.requestId,
       occurredAt: this.clock.now(),
-      ...(changed ? { details: { changed } } : {}),
+      ...(changed || details ? { details: { ...(changed ? { changed } : {}), ...details } } : {}),
     });
   }
 }

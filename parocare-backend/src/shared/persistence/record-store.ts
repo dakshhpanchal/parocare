@@ -35,6 +35,16 @@ export interface RecordStore<T extends RecordMeta> {
   find(tenantId: string, id: string): Promise<T | null>;
   /** Locks the record until the unit of work ends, to serialize changes beneath it. */
   lock(tenantId: string, id: string): Promise<T | null>;
+  /**
+   * Locks several records as `lock` does, always in the order of their ids. Use it, and only
+   * once, wherever more than one is changed: two such changes then cannot wait for each other.
+   */
+  lockAll(tenantId: string, ids: readonly string[]): Promise<T[]>;
+  /**
+   * Those of the given records that are live, held against change or removal until the unit of
+   * work ends. Others may hold them at the same time.
+   */
+  hold(tenantId: string, ids: readonly string[]): Promise<T[]>;
   insert(record: T): Promise<void>;
   /** False when the stored version is not `expectedVersion`. */
   update(record: T, expectedVersion: number): Promise<boolean>;

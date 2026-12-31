@@ -69,7 +69,7 @@ describe.each(engines)('location helpers on $engine', ({ open }) => {
       preferredName: null,
       dateOfBirth: null,
       serviceNotes: null,
-      status: 'active',
+      status: 'inquiry',
     });
     return { owner, west, east, client };
   };
@@ -87,7 +87,8 @@ describe.each(engines)('location helpers on $engine', ({ open }) => {
     const path = `/clients/${client.id}/locations`;
     expect((await ok(owner, 'POST', path, address('v6k 2a1'))).areaId).toBe(west.id);
     expect((await ok(owner, 'POST', path, address('V6K 2A1', east.id))).areaId).toBe(east.id);
-    expect((await ok(owner, 'POST', path, address('98101'))).areaId).toBeNull();
+    expect((await ok(owner, 'POST', path, address('V5L 1A1'))).areaId).toBeNull();
+    expect((await failure(owner, 'POST', path, address('98101'))).code).toBe('VALIDATION_ERROR');
   });
 
   it('on update fills only when the postal code changed and no area is chosen', async () => {
@@ -136,7 +137,8 @@ describe.each(engines)('location helpers on $engine', ({ open }) => {
 
   it('stops matching a removed area’s prefixes', async () => {
     const { owner, west, client } = await setup();
-    await ok(owner, 'DELETE', `/agency/areas/${west.id}`);
+    const { token } = await ok(owner, 'GET', `/agency/areas/${west.id}/impact`);
+    await ok(owner, 'DELETE', `/agency/areas/${west.id}?confirmed=${token}`);
     const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, address('V6K 1A1'));
     expect(place.areaId).toBeNull();
   });

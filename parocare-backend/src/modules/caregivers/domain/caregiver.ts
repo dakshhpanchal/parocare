@@ -1,6 +1,7 @@
 import { MINUTES_PER_DAY } from '../../../shared/eligibility/dates.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { RecordMeta } from '../../../shared/persistence/record-store.js';
+import { phoneKey } from '../../../shared/text/keys.js';
 
 /** Only active caregivers can be scheduled. */
 export const CAREGIVER_STATUSES = ['onboarding', 'active', 'on_leave', 'inactive'] as const;
@@ -60,6 +61,29 @@ export type Credential = RecordMeta & {
   reference: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
+  /** Who checked it, and when. Eligibility does not use it. */
+  verifiedBy: string | null;
+  verifiedAt: Date | null;
+};
+
+/** A credential's details at one moment, as kept in its history. */
+export type CredentialDetails = Pick<
+  Credential,
+  'credentialTypeId' | 'reference' | 'issuedOn' | 'expiresOn' | 'verifiedBy'
+> & { verifiedAt: string | null };
+
+export const CREDENTIAL_EVENTS = ['added', 'changed', 'verified', 'unverified'] as const;
+
+/** One change to a credential. Added to, never edited. */
+export type CredentialChange = RecordMeta & {
+  caregiverId: string;
+  credentialId: string;
+  event: (typeof CREDENTIAL_EVENTS)[number];
+  /** Null when it was added. */
+  before: CredentialDetails | null;
+  after: CredentialDetails;
+  /** Numbered by the database. */
+  seq?: number;
 };
 
 export type WeeklySlot = { weekday: number; startMinute: number; endMinute: number };
@@ -102,14 +126,92 @@ export function assertPeriod(period: Period): void {
   }
 }
 
-export function assertRanges(ranges: ReadonlyArray<{ startMinute: number; endMinute: number }>) {
-  const invalid = ranges.some(
-    (range) =>
-      range.startMinute < 0 ||
-      range.endMinute > MINUTES_PER_DAY ||
-      range.endMinute <= range.startMinute,
-  );
-  if (invalid) {
-    throw new ValidationError('Each time range must end after it starts, within one day');
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+function clock(minute: number): string {
+  if (minute === MINUTES_PER_DAY) {
+    return 'midnight';
   }
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+function rangeProblem(range: { startMinute: number; endMinute: number }): string | null {
+  const { startMinute, endMinute } = range;
+  if (startMinute < 0 || endMinute > MINUTES_PER_DAY) {
+    return 'the times have to be within one day';
+  }
+  if (endMinute === startMinute) {
+    return `it starts and ends at ${clock(startMinute)}`;
+  }
+  return endMinute < startMinute
+    ? `it ends at ${clock(endMinute)}, before it starts at ${clock(startMinute)}. Split hours that pass midnight over the two days`
+    : null;
+}
+
+/** Each range is within one day. The message names the first row that is not, and why. */
+export function assertAvailability(input: Pick<Availability, 'weekly' | 'exceptions'>): void {
+  const rows = [
+    ...input.weekly.map((range, index) => ({
+      name: `Weekly pattern, row ${index + 1} (${WEEKDAYS[range.weekday] ?? 'unknown day'})`,
+      range,
+    })),
+    ...input.exceptions.map((range, index) => ({
+      name: `Dated exceptions, row ${index + 1} (${range.date})`,
+      range,
+    })),
+  ];
+  for (const { name, range } of rows) {
+    const problem = rangeProblem(range);
+    if (problem) {
+      throw new ValidationError(`${name}: ${problem}.`);
+    }
+  }
+}
+
+/** A phone number always; an email as well once the person signs in. */
+export function assertReachable(person: Pick<Caregiver, 'phone' | 'email' | 'userId'>): void {
+  if (!phoneKey(person.phone)) {
+    throw new ValidationError('Enter a phone number for this caregiver, with at least 7 digits');
+  }
+  if (person.userId && !person.email) {
+    throw new ValidationError('Enter an email address: this caregiver has a sign-in account');
+  }
+}
+
+/**
+ * True when someone is made inactive with the contact details as they were. Details that an older
+ * record lacks must not keep a person who left from being made inactive.
+ */
+export function leavesAsRecorded(
+  current: Pick<Caregiver, 'status' | 'phone' | 'email'>,
+  next: Pick<Caregiver, 'status' | 'phone' | 'email'>,
+): boolean {
+  return (
+    next.status === 'inactive' &&
+    current.status !== 'inactive' &&
+    next.phone === current.phone &&
+    next.email === current.email
+  );
+}
+
+/** What a credential's history keeps of it. */
+export function credentialDetails(credential: Credential): CredentialDetails {
+  const { credentialTypeId, reference, issuedOn, expiresOn, verifiedBy, verifiedAt } = credential;
+  return {
+    credentialTypeId,
+    reference,
+    issuedOn,
+    expiresOn,
+    verifiedBy,
+    verifiedAt: verifiedAt?.toISOString() ?? null,
+  };
 }

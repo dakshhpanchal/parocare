@@ -93,6 +93,18 @@ export class Account {
     return this.state.status === 'active';
   }
 
+  get canLinkCaregiver(): boolean {
+    return (
+      this.state.status !== 'deactivated' &&
+      (this.state.roles.includes('caregiver') ||
+        this.permissions().some((permission) => permission.startsWith('selfService.')))
+    );
+  }
+
+  get reactivationRequiresInvite(): boolean {
+    return this.state.status === 'deactivated' && !this.state.passwordHash;
+  }
+
   get isOwner(): boolean {
     return this.state.roles.includes('owner');
   }

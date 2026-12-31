@@ -67,12 +67,28 @@ function Queue() {
                   }`,
               },
               {
+                header: 'Finding cover',
+                // While someone is still assigned there is nothing to find yet.
+                cell: ({ visit, owner }) =>
+                  visit.caregiverId || visit.ended
+                    ? ''
+                    : (owner?.name ??
+                      (visit.published ? (
+                        <StatusBadge tone="error">Owner needed</StatusBadge>
+                      ) : (
+                        'Nobody yet'
+                      ))),
+              },
+              {
                 header: 'Status',
-                cell: (item) => (
-                  <StatusBadge tone={statuses[item.status].tone}>
-                    {statuses[item.status].label}
-                  </StatusBadge>
-                ),
+                cell: (item) =>
+                  item.visit.ended ? (
+                    <StatusBadge>Ended</StatusBadge>
+                  ) : (
+                    <StatusBadge tone={statuses[item.status].tone}>
+                      {statuses[item.status].label}
+                    </StatusBadge>
+                  ),
               },
             ]}
           />

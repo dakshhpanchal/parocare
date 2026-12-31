@@ -1,6 +1,7 @@
 /** A signed-in agency user. */
 export type Principal = {
   actorId: string;
+  sessionId?: string;
   tenantId: string;
   roles: readonly string[];
   permissions: readonly string[];

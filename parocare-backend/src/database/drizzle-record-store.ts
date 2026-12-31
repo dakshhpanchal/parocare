@@ -88,14 +88,45 @@ export class DrizzleRecordStore<T extends RecordMeta> implements RecordStore<T> 
     return (rows[0] as unknown as T | undefined) ?? null;
   }
 
-  async lock(tenantId: string, id: string): Promise<T | null> {
+  async lock(
+    tenantId: string,
+    id: string,
+    strength: 'update' | 'no key update' = 'update',
+  ): Promise<T | null> {
     const rows = await this.database
       .current()
       .select()
       .from(this.table as PgTable)
       .where(activeInTenant(this.table, tenantId, eq(this.table.id, id)))
-      .for('update');
+      .for(strength);
     return (rows[0] as unknown as T | undefined) ?? null;
+  }
+
+  lockAll(tenantId: string, ids: readonly string[]): Promise<T[]> {
+    return this.inIdOrder(tenantId, ids, 'update');
+  }
+
+  hold(tenantId: string, ids: readonly string[]): Promise<T[]> {
+    return this.inIdOrder(tenantId, ids, 'share');
+  }
+
+  private async inIdOrder(
+    tenantId: string,
+    ids: readonly string[],
+    strength: 'update' | 'share',
+  ): Promise<T[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.database
+      .current()
+      .select()
+      .from(this.table as PgTable)
+      .where(activeInTenant(this.table, tenantId, inArray(this.table.id, [...new Set(ids)])))
+      // Always in the same order, so two holders cannot wait for each other.
+      .orderBy(asc(this.table.id))
+      .for(strength);
+    return rows as unknown as T[];
   }
 
   async insert(record: T): Promise<void> {

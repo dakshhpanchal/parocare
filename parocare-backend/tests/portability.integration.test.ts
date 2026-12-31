@@ -9,11 +9,11 @@ const CLIENTS =
   'Margaret Chen,1942-03-12,,,,,,,\n';
 
 const CAREGIVERS =
-  'name,email,status,skills,service_areas,preferred_weekly_hours,engagement_type,engagement_start\n' +
-  'Asha Patel,asha@example.com,active,Lifting,Vancouver;Burnaby,30,employee,2026-01-01\n' +
-  'Sam Lee,sam@example.com,,,,,,\n';
+  'name,email,phone,status,skills,service_areas,preferred_weekly_hours,engagement_type,engagement_start\n' +
+  'Asha Patel,asha@example.com,604-555-0110,active,lifting,Vancouver;Burnaby,30,employee,2026-01-01\n' +
+  'Sam Lee,sam@example.com,604-555-0111,,,,,,\n';
 
-describe.each(engines)('import and export on $engine', ({ open }) => {
+describe.each(engines)('import and export on $engine', ({ open, concurrent }) => {
   let h: Harness;
   let owner: SignedIn;
   let other: SignedIn;
@@ -56,12 +56,24 @@ describe.each(engines)('import and export on $engine', ({ open }) => {
     expect(again.json().data.rows[0].problems).toEqual(['Matches a record already in Parocare']);
   });
 
+  it('refuses a skill outside the agency’s own list', async () => {
+    await post(other, '/api/v1/skills', { name: 'Lifting' });
+    const response = await post(owner, '/api/v1/imports/caregivers', {
+      csv: CAREGIVERS,
+      commit: true,
+    });
+    // Another agency's list does not count. The rows without a problem are still imported.
+    expect(response.json().data).toMatchObject({ created: 1, errors: 1 });
+    expect(response.json().data.rows[0].problems).toEqual(['not in your skill list: lifting']);
+    expect((await post(owner, '/api/v1/skills', { name: 'Lifting' })).statusCode).toBe(201);
+  });
+
   it('imports caregivers with an engagement, and keeps agencies apart', async () => {
     const response = await post(owner, '/api/v1/imports/caregivers', {
       csv: CAREGIVERS,
       commit: true,
     });
-    expect(response.json().data.created).toBe(2);
+    expect(response.json().data).toMatchObject({ created: 1, duplicates: 1 });
     const people = (await get(owner, '/api/v1/caregivers?direction=asc')).json().data;
     expect(people.map((person: { name: string }) => person.name)).toEqual([
       'Asha Patel',
@@ -77,6 +89,17 @@ describe.each(engines)('import and export on $engine', ({ open }) => {
     const elsewhere = await post(other, '/api/v1/imports/caregivers', { csv: CAREGIVERS });
     expect(elsewhere.json().data.ready).toBe(2);
   });
+
+  it.runIf(concurrent)(
+    'creates each row once when the same file is sent twice at once',
+    async () => {
+      const csv = 'name,date_of_birth\nTwice Sent,1950-01-01\n';
+      const both = await Promise.all(
+        [1, 2].map(() => post(owner, '/api/v1/imports/clients', { csv, commit: true })),
+      );
+      expect(both.map((response) => response.json().data.created).sort()).toEqual([0, 1]);
+    },
+  );
 
   it('refuses a file it cannot read as a whole', async () => {
     const response = await post(owner, '/api/v1/imports/clients', {
@@ -95,7 +118,9 @@ describe.each(engines)('import and export on $engine', ({ open }) => {
     expect(clients.headers['content-type']).toContain('text/csv');
     expect(clients.body).toContain('Margaret Chen,,1942-03-12,active,,David Chen');
     const people = await get(owner, '/api/v1/exports/caregivers');
-    expect(people.body).toContain('Asha Patel,asha@example.com,,active,Lifting,Vancouver; Burnaby,30');
+    expect(people.body).toContain(
+      'Asha Patel,asha@example.com,604-555-0110,active,Lifting,Vancouver; Burnaby,30',
+    );
     expect((await get(other, '/api/v1/exports/clients')).body).not.toContain('Margaret');
     const visits = await get(owner, '/api/v1/exports/visits?from=2026-01-01&to=2026-01-31');
     expect(visits.body.split('\r\n')[0]).toContain('date,start,end');
@@ -122,10 +147,7 @@ describe.each(engines)('demo requests on $engine', ({ open }) => {
       name: 'Ops',
       password: PASSWORD,
     });
-    const login = await h.post('/api/platform/v1/auth/login', {
-      email: 'ops@parocare.test',
-      password: PASSWORD,
-    });
+    const login = await h.operatorLogin('ops@parocare.test');
     operator = { authorization: `Bearer ${login.json().data.accessToken as string}` };
   });
 

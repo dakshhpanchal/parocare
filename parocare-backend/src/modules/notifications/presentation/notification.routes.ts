@@ -30,6 +30,7 @@ const followUpSchema = z.object({
   kind: z.string(),
   recipientName: z.string(),
   recipientEmail: z.string(),
+  scheduleDetails: z.string().nullable(),
   attempts: z.number().int(),
   lastAttemptAt: z.iso.datetime(),
 });

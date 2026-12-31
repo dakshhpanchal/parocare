@@ -1,6 +1,6 @@
 'use client';
 
-import { DataTable, EmptyState, Pagination } from '@parocare/ui';
+import { DataTable, EmptyState, Pagination, StatusBadge } from '@parocare/ui';
 import { useState } from 'react';
 
 import { useRecordPage, type Data } from '../../records/api';
@@ -15,6 +15,23 @@ const labels: Record<Visit['status'], string> = {
   completed: 'Completed',
   cancelled: 'Cancelled',
 };
+
+/** An upcoming visit with a problem says so; a cancelled one says why. */
+function Status({ visit }: { visit: Visit }) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <span>{labels[visit.status]}</span>
+      {visit.problems.map((problem) => (
+        <StatusBadge key={`${problem.code}${problem.message}`} tone="error">
+          {problem.message}
+        </StatusBadge>
+      ))}
+      {visit.status === 'cancelled' && visit.cancelReason ? (
+        <span className="text-xs text-muted-foreground">Reason: {visit.cancelReason}</span>
+      ) : null}
+    </div>
+  );
+}
 
 export function VisitsTab({ clientId }: { clientId: string }) {
   const [page, setPage] = useState(1);
@@ -37,7 +54,7 @@ export function VisitsTab({ clientId }: { clientId: string }) {
                 },
                 { header: 'Time', cell: timeRange },
                 { header: 'Caregiver', cell: (visit) => visit.caregiverName ?? 'Open' },
-                { header: 'Status', cell: (visit) => labels[visit.status] },
+                { header: 'Status', cell: (visit) => <Status visit={visit} /> },
               ]}
             />
             <Pagination {...pagination} onPageChange={setPage} />

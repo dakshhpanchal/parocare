@@ -1,6 +1,10 @@
+import { AsyncResource } from 'node:async_hooks';
+
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { createHarness, engines, PASSWORD, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 type Json = Record<string, unknown> & { id: string; version: number };
@@ -9,6 +13,9 @@ const DAY = 24 * 60 * 60_000;
 // The harness clock starts on Saturday 2026-01-31, 06:30 in Vancouver.
 const MONDAY = '2026-02-02';
 const TUESDAY = '2026-02-03';
+
+/** Starts work outside the open transaction, as another request would. */
+const outside = new AsyncResource('request');
 
 describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
   let h: Harness;
@@ -46,17 +53,18 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       dateOfBirth: null,
       serviceNotes: null,
       status: 'active',
+      contact: CONTACT,
+      location: {
+        label: 'Home',
+        addressLine1: '1412 Oak Street',
+        addressLine2: null,
+        city: 'Vancouver',
+        province: 'BC',
+        postalCode: 'V6H 1C1',
+        accessNotes: 'Key under mat',
+      },
     });
-    const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, {
-      label: 'Home',
-      addressLine1: '1412 Oak Street',
-      addressLine2: null,
-      city: 'Vancouver',
-      province: 'BC',
-      postalCode: 'V6H 1C1',
-      accessNotes: 'Key under mat',
-      isPrimary: true,
-    });
+    const [place] = await ok(owner, 'GET', `/clients/${client.id}/locations`);
     return { label, owner, client: client as Json, place: place as Json };
   };
 
@@ -87,7 +95,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
 
   /** Invites the caregiver from their profile, activates, and signs in. */
   const login = async (w: World, person: Json): Promise<SignedIn> => {
-    await ok(w.owner, 'POST', `/caregivers/${person.id}/invitation`);
+    await ok(w.owner, 'POST', `/caregivers/${person.id}/invitation`, { version: person.version });
     await h.worker.drain();
     const response = await h.post('/api/v1/auth/invitations/accept', {
       token: h.mailer.tokenFor(String(person.email)),
@@ -131,6 +139,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       caregiverId: now.caregiverId,
       scope: 'this',
       overrideReason: null,
+      changeReason: 'Asked for by the family',
       version: now.version,
       ...over,
     };
@@ -241,6 +250,10 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         { startMinute: 700, endMinute: 600 },
         { startMinute: 1440, endMinute: 1500 },
         { startMinute: 0, endMinute: 1441 },
+        // Equal clock times, which a whole day later would be 24 hours.
+        { startMinute: 480, endMinute: 1920 },
+        { service: null },
+        { service: ' ' },
         { date: '2026-01-30' },
         { date: '2026-02-30' },
         { locationId: other.place.id },
@@ -258,9 +271,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         });
         expect(response.statusCode, JSON.stringify(over)).toBe(422);
       }
-      // Overnight and exactly 24 hours are fine.
+      // Overnight is fine, up to a minute short of 24 hours.
       await visit(w, { startMinute: 1320, endMinute: 1800 });
-      await visit(w, { startMinute: 480, endMinute: 1920 });
+      await visit(w, { startMinute: 480, endMinute: 1919 });
     });
 
     it('uses the agency’s date, not the server’s', async () => {
@@ -347,6 +360,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       ).toBe('OFFER_REQUIRED');
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${opened.id}/assign`, {
+          version: (await get(w, opened.id)).version,
           caregiverId: priya.id,
           overrideReason: null,
         }),
@@ -470,12 +484,13 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         reason: null,
       });
       const impact = await ok(w.owner, 'GET', `/time-off/${request.id}/impact`);
-      expect(impact.map((item: { visitId: string }) => item.visitId)).toEqual([
+      expect(impact.visits.map((item: { visitId: string }) => item.visitId)).toEqual([
         overnight.id,
         morning.id,
       ]);
       await ok(w.owner, 'POST', `/time-off/${request.id}/decision`, {
         decision: 'approved',
+        confirmed: impact.token,
         version: 1,
       });
       expect(await get(w, morning.id)).toMatchObject({
@@ -588,9 +603,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           endsOn: MONDAY,
           reason: null,
         });
+        const { token } = await ok(w.owner, 'GET', `/time-off/${request.id}/impact`);
         await Promise.all([
           call(w.owner, 'POST', `/time-off/${request.id}/decision`, {
             decision: 'approved',
+            confirmed: token,
             version: 1,
           }),
           call(w.owner, 'POST', '/schedule/visits', {
@@ -683,11 +700,22 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       expect(future.changed).toBe(8);
       expect(await all()).toEqual([480, 540, 540, 540, 600, 600, 600, 600, 600]);
 
-      // The first part is its own series now; its edited visit keeps its own time.
+      // Both parts are still one series; only the visit edited on its own keeps its time.
       const [, wednesday] = await week(w);
-      const whole = await put(wednesday?.id as string, { startMinute: 500, scope: 'all' });
-      expect(whole.changed).toBe(3);
-      expect(await all()).toEqual([480, 500, 500, 500, 600, 600, 600, 600, 600]);
+      const id = wednesday?.id as string;
+      const change = { startMinute: 500, scope: 'all' };
+      expect(await code(w.owner, 'PUT', `/schedule/visits/${id}`, await edit(w, id, change))).toBe(
+        'TIMES_DIFFER',
+      );
+      const impact = await ok(
+        w.owner,
+        'GET',
+        `/schedule/visits/${id}/time-impact?scope=all&startMinute=500&endMinute=660`,
+      );
+      expect(impact.groups).toHaveLength(2);
+      const whole = await put(id, { ...change, confirmedTimes: impact.token });
+      expect(whole.changed).toBe(11);
+      expect(await all()).toEqual([480, 500, 500, 500, 500, 500, 500, 500, 500]);
     });
 
     it('never rewrites completed or past visits of a series', async () => {
@@ -833,14 +861,109 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await series(w, { caregiverId: asha.id });
       await visit(w, { date: '2026-02-11', caregiverId: noah.id });
       const [first] = await week(w);
-      const result = await ok(
+      const path = `/schedule/visits/${first?.id}`;
+      const body = await edit(w, first?.id as string, { caregiverId: noah.id, scope: 'all' });
+      expect(await code(w.owner, 'PUT', path, body)).toBe('TIMES_DIFFER');
+      const review = await ok(
         w.owner,
-        'PUT',
-        `/schedule/visits/${first?.id}`,
-        await edit(w, first?.id as string, { caregiverId: noah.id, scope: 'all' }),
+        'GET',
+        path +
+          `/time-impact?scope=all&startMinute=${body.startMinute}&endMinute=${body.endMinute}&caregiverId=${noah.id}`,
       );
+      expect(review.lostAssignments).toMatchObject([{ date: '2026-02-11' }]);
+      const result = await ok(w.owner, 'PUT', path, { ...body, confirmedTimes: review.token });
       expect(result.changed).toBe(12);
       expect(result.leftOpen).toMatchObject([{ date: '2026-02-11' }]);
+    });
+
+    describe.each(['on_hold', 'hospitalized', 'discharged'])('of a client who is %s', (status) => {
+      const label = status.replace('_', ' ');
+      /** Tuesday 3 February: Monday's visit is over, and the one on the 11th is open. */
+      const paused = async () => {
+        const w = await setup();
+        const [asha, noah] = [await carer(w, 'Asha'), await carer(w, 'Noah')];
+        const clash = await visit(w, { date: '2026-02-11', caregiverId: asha.id });
+        await series(w, { caregiverId: asha.id });
+        await ok(w.owner, 'POST', `/schedule/visits/${clash.id}/cancel`, {
+          reason: 'x',
+          scope: 'this',
+          version: clash.version,
+        });
+        h.clock.advance(3 * DAY);
+        const all = async () => [
+          ...(await week(w)),
+          ...(await week(w, '2026-02-09')),
+          ...(await week(w, '2026-02-16')),
+          ...(await week(w, '2026-02-23')),
+        ];
+        const on = async (date: string) =>
+          (await all()).find((item) => item.date === date && item.status === 'scheduled') as Json;
+        expect(await on('2026-02-11')).toMatchObject({ caregiverId: null });
+        await setStatus(w, status);
+        const put = async (date: string, over: object) => {
+          const { id } = await on(date);
+          return call(w.owner, 'PUT', `/schedule/visits/${id}`, await edit(w, id, over));
+        };
+        const reviewed = async (date: string, caregiverId: string | null, scope: string) => {
+          const over = { caregiverId, scope };
+          const blocked = await put(date, over);
+          expect(blocked.statusCode).toBe(409);
+          expect(blocked.json().error.code).toBe('TIMES_DIFFER');
+          const { id } = await on(date);
+          const { locationId, startMinute, endMinute, service, instructions, version } = await edit(
+            w,
+            id,
+            over,
+          );
+          const impact = await ok(w.owner, 'POST', '/schedule/visits/' + id + '/time-impact', {
+            date,
+            locationId,
+            startMinute,
+            endMinute,
+            service,
+            instructions,
+            version,
+            ...over,
+          });
+          expect(impact.token).toBeTruthy();
+          return put(date, { ...over, confirmedTimes: impact.token });
+        };
+        return { w, asha, noah, all, on, put, reviewed };
+      };
+
+      it.each(['future', 'all'])('assigns nobody with a change to %s visits', async (scope) => {
+        const { w, asha, noah, all, on, put, reviewed } = await paused();
+        const before = await all();
+        const seriesCount = () => h.count(`visit_series WHERE client_id = '${w.client.id}'`);
+        const refused = await put('2026-02-06', { caregiverId: noah.id, scope });
+        expect(refused.statusCode).toBe(422);
+        expect(refused.json().error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: expect.stringContaining(`Nobody can be assigned while the client is ${label}`),
+        });
+        // An open visit cannot bring a caregiver in either.
+        expect((await put('2026-02-11', { caregiverId: asha.id, scope })).statusCode).toBe(422);
+        expect(await all()).toEqual(before);
+        expect(await seriesCount()).toBe(1);
+
+        await setStatus(w, 'active');
+        expect((await reviewed('2026-02-06', noah.id, scope)).statusCode).toBe(200);
+        expect(await on('2026-02-11')).toMatchObject({ caregiverId: noah.id });
+        expect((await all())[0]).toMatchObject({ date: MONDAY, caregiverId: asha.id });
+      });
+
+      it.each(['future', 'all'])('still changes the times of %s visits', async (scope) => {
+        const { asha, all, on, put, reviewed } = await paused();
+        const past = (await all())[0];
+        const date = '2026-02-06';
+        expect((await put(date, { startMinute: 600, scope })).statusCode).toBe(200);
+        expect(await on(date)).toMatchObject({ startMinute: 600, caregiverId: asha.id });
+        // Only the time was changed, so nobody is put on the visit that is open.
+        expect(await on('2026-02-11')).toMatchObject({ startMinute: 600, caregiverId: null });
+        expect((await reviewed(date, null, scope)).statusCode).toBe(200);
+        expect(await on('2026-02-16')).toMatchObject({ caregiverId: null });
+        expect((await all())[0]).toEqual(past);
+      });
     });
 
     it('lists caregivers who cannot be told', async () => {
@@ -862,7 +985,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await ok(w.owner, 'PATCH', `/caregivers/${asha.id}`, {
         name: 'Asha',
         email: now.email,
-        phone: null,
+        phone: now.phone,
         status: 'inactive',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -923,8 +1046,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
   });
 
   describe('coverage', () => {
-    const offerTo = (w: World, visitId: string, person: Json, deadlineMinutes = 240) =>
+    const offerTo = async (w: World, visitId: string, person: Json, deadlineMinutes = 240) =>
       ok(w.owner, 'POST', `/coverage/visits/${visitId}/offers`, {
+        version: (await get(w, visitId)).version,
         caregiverId: person.id,
         deadlineMinutes,
         message: 'Can you help?',
@@ -943,6 +1067,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const { version } = await get(w, made.id);
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/call-off`, {
         reason: 'Sick',
+        received: null,
         version,
       });
       expect(await ok(w.owner, 'GET', '/coverage')).toMatchObject([
@@ -953,16 +1078,19 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const { suggestions } = await ok(w.owner, 'GET', `/coverage/visits/${made.id}/suggestions`);
       expect(suggestions.map((item: { name: string }) => item.name)).toEqual(['Noah', 'Asha']);
       expect(suggestions[1].concerns).toContainEqual(
-        expect.objectContaining({ code: 'calledOff' }),
+        expect.objectContaining({ code: 'calledOff', severity: 'block' }),
       );
+      expect(suggestions[1].outcome).toBe('blocked');
       expect(JSON.stringify(suggestions)).not.toMatch(/score|percent|%/i);
 
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/assign`, {
+        version: (await get(w, made.id)).version,
         caregiverId: noah.id,
         overrideReason: null,
       });
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${made.id}/assign`, {
+          version: (await get(w, made.id)).version,
           caregiverId: asha.id,
           overrideReason: null,
         }),
@@ -1072,6 +1200,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await offerTo(w, made.id, priya);
       const [own] = await ok(p, 'GET', '/me/offers');
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/assign`, {
+        version: (await get(w, made.id)).version,
         caregiverId: noah.id,
         overrideReason: null,
       });
@@ -1135,8 +1264,9 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await login(w, priya);
       await login(w, noah);
       const made = await visit(w);
-      const attempt = (person: Json, deadlineMinutes = 60) =>
+      const attempt = async (person: Json, deadlineMinutes = 60) =>
         code(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+          version: (await get(w, made.id)).version,
           caregiverId: person.id,
           deadlineMinutes,
           message: null,
@@ -1149,6 +1279,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${made.id}/call-off`, {
           reason: 'x',
+          received: null,
           version: made.version,
         }),
       ).toBe('VALIDATION_ERROR');
@@ -1263,6 +1394,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const p = await login(w, priya);
       const made = await visit(w, { date: '2026-01-31' });
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: (await get(w, made.id)).version,
         caregiverId: priya.id,
         deadlineMinutes: 30,
         message: null,
@@ -1407,6 +1539,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const [p, s] = [await login(w, priya), await login(w, sam)];
       const made = await visit(w);
       await ok(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: (await get(w, made.id)).version,
         caregiverId: priya.id,
         deadlineMinutes: 60,
         message: null,
@@ -1434,6 +1567,237 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       ]);
     });
 
+    it('rejects a stale invitation recipient before creating an account or queueing email', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rey', null);
+      const path = `/caregivers/${person.id}`;
+      const editor = await h.join(w.owner, `editor@${w.label}.test`, ['scheduler']);
+      const updated = await ok(editor, 'PATCH', path, {
+        name: person.name,
+        email: `changed@${w.label}.test`,
+        phone: '604-555-0110',
+        status: 'active',
+        skills: [],
+        preferredWeeklyMinutes: null,
+        version: person.version,
+      });
+      const before = [await h.count('users'), await h.count('email_deliveries')];
+      expect(await code(w.owner, 'POST', path + '/invitation', {})).toBe('VALIDATION_ERROR');
+      const stale = await call(w.owner, 'POST', path + '/invitation', { version: person.version });
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json().error.code).toBe('CONFLICT');
+      expect([await h.count('users'), await h.count('email_deliveries')]).toEqual(before);
+      expect((await ok(w.owner, 'GET', path)).userId).toBeNull();
+      const invited = await ok(w.owner, 'POST', path + '/invitation', { version: updated.version });
+      const target = await ok(w.owner, 'GET', `/identity/accounts/${invited.userId}`);
+      expect(target).toMatchObject({
+        email: updated.email,
+        status: 'invited',
+        canLinkCaregiver: true,
+      });
+      const [event] = await h.context.current().query.auditLog.findMany({
+        where: (row, { and, eq }) =>
+          and(eq(row.entityId, person.id), eq(row.action, 'caregivers.profile.accountLinked')),
+      });
+      expect(event?.details).toEqual({
+        changed: ['userId'],
+        previousUserId: null,
+        userId: target.id,
+      });
+    });
+
+    /** Holds `change` uncommitted until `request` is waiting on one of its locks. */
+    const racing = async <T>(change: () => Promise<unknown>, request: () => Promise<T>) => {
+      let pending!: Promise<T>;
+      await h.context.run(async () => {
+        await change();
+        pending = outside.runInAsyncScope(request);
+        await expect
+          .poll(
+            () =>
+              h.count(
+                'pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))',
+              ),
+            { timeout: 5_000 },
+          )
+          .toBeGreaterThan(0);
+      });
+      return pending;
+    };
+
+    it.runIf(concurrent)(
+      'refuses an invitation whose recipient changes while it waits for the profile',
+      async () => {
+        const w = await setup();
+        const person = await carer(w, 'Rue', null);
+        const path = `/caregivers/${person.id}`;
+        const before = [await h.count('users'), await h.count('email_deliveries')];
+        const response = await racing(
+          () =>
+            h.context
+              .current()
+              .execute(
+                sql`update caregivers set email = 'swapped@race.test', version = version + 1 where id = ${person.id}`,
+              ),
+          () => call(w.owner, 'POST', `${path}/invitation`, { version: person.version }),
+        );
+        expect(response.statusCode).toBe(409);
+        expect(response.json().error.code).toBe('CONFLICT');
+        expect([await h.count('users'), await h.count('email_deliveries')]).toEqual(before);
+        expect(await ok(w.owner, 'GET', path)).toMatchObject({
+          email: 'swapped@race.test',
+          userId: null,
+        });
+      },
+    );
+
+    it.runIf(concurrent)(
+      'rechecks link eligibility after waiting for the account to be deactivated',
+      async () => {
+        const w = await setup();
+        const person = await carer(w, 'Rowe', null);
+        const account = await h.join(w.owner, `late@${w.label}.test`, ['caregiver']);
+        const link = () =>
+          call(w.owner, 'PUT', `/caregivers/${person.id}/account`, {
+            userId: account.id,
+            version: person.version,
+          });
+        const response = await racing(async () => {
+          const { version } = await ok(w.owner, 'GET', `/identity/accounts/${account.id}`);
+          const actor = {
+            ...(await h.identity.auth.authenticate(w.owner.token)),
+            requestId: 'deactivate',
+          };
+          await h.identity.accounts.deactivate(actor, account.id, { version });
+        }, link);
+        expect(response.statusCode).toBe(422);
+        expect(response.json().error.message).toContain('active or invited account');
+        expect((await ok(w.owner, 'GET', `/caregivers/${person.id}`)).userId).toBeNull();
+      },
+    );
+
+    it('links an account that is still invited, before its owner signs in', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rain', null);
+      const invited = (await h.invite(w.owner, `pending@${w.label}.test`, ['caregiver'])).json()
+        .data;
+      expect(invited).toMatchObject({ status: 'invited', canLinkCaregiver: true });
+      expect(
+        await ok(w.owner, 'PUT', `/caregivers/${person.id}/account`, {
+          userId: invited.id,
+          version: person.version,
+        }),
+      ).toMatchObject({ userId: invited.id });
+    });
+
+    it('rejects ineligible links and audits link, replacement and removal by identifier', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rory', null);
+      const path = `/caregivers/${person.id}/account`;
+      const scheduler = await h.join(w.owner, `scheduler@${w.label}.test`, ['scheduler']);
+      const disabled = await h.join(w.owner, `inactive@${w.label}.test`, ['caregiver']);
+      const disabledPath = `/identity/accounts/${disabled.id}`;
+      await ok(w.owner, 'POST', disabledPath + '/deactivate', {
+        version: (await ok(w.owner, 'GET', disabledPath)).version,
+      });
+      for (const user of [scheduler, disabled]) {
+        expect((await ok(w.owner, 'GET', `/identity/accounts/${user.id}`)).canLinkCaregiver).toBe(
+          false,
+        );
+        expect(await code(w.owner, 'PUT', path, { userId: user.id, version: person.version })).toBe(
+          'VALIDATION_ERROR',
+        );
+      }
+      const multi = await h.join(w.owner, `multi@${w.label}.test`, ['scheduler', 'caregiver']);
+      const linked = await ok(w.owner, 'PUT', path, { userId: multi.id, version: person.version });
+      const schedulerPath = `/identity/accounts/${scheduler.id}`;
+      const withExtra = await ok(w.owner, 'PUT', schedulerPath + '/grants', {
+        version: (await ok(w.owner, 'GET', schedulerPath)).version,
+        roles: ['scheduler'],
+        extraPermissions: ['selfService.schedule.read'],
+      });
+      expect(withExtra.canLinkCaregiver).toBe(true);
+      const replaced = await ok(w.owner, 'PUT', path, {
+        userId: scheduler.id,
+        version: linked.version,
+      });
+      expect(await code(multi, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+      expect(await code(scheduler, 'GET', '/me/schedule')).toBe('OK');
+      await ok(w.owner, 'PUT', path, { userId: null, version: replaced.version });
+      expect(await code(scheduler, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+      const entries = await h.context.current().query.auditLog.findMany({
+        where: (row, { eq }) => eq(row.entityId, person.id),
+      });
+      const events = entries.filter((entry) =>
+        entry.action.startsWith('caregivers.profile.account'),
+      );
+      expect(events).toHaveLength(3);
+      for (const [action, previousUserId, userId] of [
+        ['accountLinked', null, multi.id],
+        ['accountReplaced', multi.id, scheduler.id],
+        ['accountUnlinked', scheduler.id, null],
+      ] as const) {
+        const event = events.find((entry) => entry.action === `caregivers.profile.${action}`);
+        expect(event).toMatchObject({ actorId: w.owner.id, tenantId: w.owner.tenantId });
+        expect(event?.details).toEqual({ changed: ['userId'], previousUserId, userId });
+      }
+    });
+
+    it('keeps the profile invitation linked through activation and a fresh password login', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Meera', null);
+      const path = `/caregivers/${person.id}`;
+      const invited = await ok(w.owner, 'POST', path + '/invitation', { version: person.version });
+      expect(invited).toMatchObject({ id: person.id, userId: expect.any(String) });
+      expect(await ok(w.owner, 'GET', `/identity/accounts/${invited.userId}`)).toMatchObject({
+        status: 'invited',
+        roles: ['caregiver'],
+      });
+      await h.worker.drain();
+      const email = String(person.email);
+      const activated = h.signedIn(
+        await h.post('/api/v1/auth/invitations/accept', {
+          token: h.mailer.tokenFor(email),
+          name: 'Meera Patel',
+          password: PASSWORD,
+        }),
+      );
+      expect(activated.id).toBe(invited.userId);
+      expect(await ok(activated, 'GET', '/me/schedule')).toMatchObject({
+        name: 'Meera',
+        visits: [],
+      });
+      const signedIn = await h.login(email);
+      expect(await ok(w.owner, 'GET', path)).toMatchObject({ userId: signedIn.id });
+      expect(await ok(signedIn, 'GET', '/me/schedule')).toMatchObject({
+        name: 'Meera',
+        visits: [],
+      });
+    });
+
+    it('requires an explicit same-agency link for an existing staff sign-in, even with matching email', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Rae', null);
+      const account = await h.join(w.owner, String(person.email), ['caregiver']);
+      const missing = await call(account, 'GET', '/me/schedule');
+      expect(missing.statusCode).toBe(409);
+      expect(missing.json().error).toMatchObject({
+        code: 'NO_CAREGIVER_RECORD',
+        message: expect.stringContaining('link your sign-in account'),
+      });
+      const path = `/caregivers/${person.id}`;
+      const other = await setup();
+      const foreign = await h.join(other.owner, `rae@foreign-${other.label}.test`, ['caregiver']);
+      const link = (userId: string) => ({ userId, version: person.version });
+      expect(await code(w.owner, 'PUT', path + '/account', link(foreign.id))).toBe(
+        'VALIDATION_ERROR',
+      );
+      expect((await ok(w.owner, 'GET', path)).userId).toBeNull();
+      await ok(w.owner, 'PUT', path + '/account', link(account.id));
+      expect(await ok(account, 'GET', '/me/schedule')).toMatchObject({ name: 'Rae', visits: [] });
+      expect(await code(foreign, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+    });
+
     it('stops an unlinked, inactive or signed-out caregiver', async () => {
       const w = await setup();
       const asha = await carer(w, 'Asha');
@@ -1444,13 +1808,16 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await ok(w.owner, 'PATCH', `/caregivers/${asha.id}`, {
         name: 'Asha',
         email: now.email,
-        phone: null,
+        phone: now.phone,
         status: 'inactive',
         skills: [],
         preferredWeeklyMinutes: null,
         version: now.version,
       });
       expect(await code(a, 'GET', '/me/schedule')).toBe('NO_CAREGIVER_RECORD');
+      expect((await call(a, 'GET', '/me/schedule')).json().error.message).toContain(
+        'profile is not active',
+      );
       now = await ok(w.owner, 'GET', `/caregivers/${asha.id}`);
       const link = (actor: SignedIn, userId: string | null) =>
         code(actor, 'PUT', `/caregivers/${asha.id}/account`, { userId, version: now.version });
@@ -1459,6 +1826,29 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const other = await setup();
       expect(await link(w.owner, other.owner.id)).toBe('VALIDATION_ERROR');
       expect(await link(w.owner, null)).toBe('OK');
+    });
+
+    it('does not let a delegated account editor link or invite from a caregiver profile', async () => {
+      const w = await setup();
+      const person = await carer(w, 'Casey');
+      const staff = await h.join(w.owner, `editor@${w.label}.test`, ['scheduler']);
+      const account = `/identity/accounts/${staff.id}`;
+      await ok(w.owner, 'PUT', account + '/grants', {
+        roles: ['scheduler'],
+        extraPermissions: ['identity.accounts.update', 'identity.accounts.invite'],
+        version: (await ok(w.owner, 'GET', account)).version,
+      });
+      const path = `/caregivers/${person.id}`;
+      expect(
+        await code(staff, 'PUT', path + '/account', { userId: staff.id, version: person.version }),
+      ).toBe('FORBIDDEN');
+      expect(await code(staff, 'POST', path + '/invitation', { version: person.version })).toBe(
+        'FORBIDDEN',
+      );
+      const admin = await h.join(w.owner, `admin@${w.label}.test`, ['admin']);
+      expect(await code(admin, 'POST', path + '/invitation', { version: person.version })).toBe(
+        'OK',
+      );
     });
 
     it('links one account to one caregiver', async () => {
@@ -1471,9 +1861,12 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           version: noah.version,
         }),
       ).toBe('DUPLICATE');
-      expect(await code(w.owner, 'POST', `/caregivers/${asha.id}/invitation`)).toBe(
-        'VALIDATION_ERROR',
-      );
+      const linked = await ok(w.owner, 'GET', `/caregivers/${asha.id}`);
+      expect(
+        await code(w.owner, 'POST', `/caregivers/${asha.id}/invitation`, {
+          version: linked.version,
+        }),
+      ).toBe('VALIDATION_ERROR');
     });
 
     it.runIf(concurrent)('records one clock-in when pressed many times together', async () => {
@@ -1505,10 +1898,18 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         ['PUT', v, { ...body, scope: 'this', version: made.version }],
         ['POST', `${v}/cancel`, { reason: 'x', scope: 'this', version: made.version }],
         ['GET', `${v}/evidence`],
-        ['POST', `${c}/call-off`, { reason: 'x', version: made.version }],
+        ['POST', `${c}/call-off`, { reason: 'x', received: null, version: made.version }],
         ['GET', `${c}/suggestions`],
-        ['POST', `${c}/assign`, { caregiverId: made.id, overrideReason: null }],
-        ['POST', `${c}/offers`, { caregiverId: made.id, deadlineMinutes: 60, message: null }],
+        [
+          'POST',
+          `${c}/assign`,
+          { version: made.version, caregiverId: made.id, overrideReason: null },
+        ],
+        [
+          'POST',
+          `${c}/offers`,
+          { version: made.version, caregiverId: made.id, deadlineMinutes: 60, message: null },
+        ],
         ['POST', `/coverage/offers/${offerId}/withdraw`],
         ['POST', `/coverage/offers/${offerId}/confirm`],
       ];
@@ -1520,6 +1921,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await login(theirs, priya);
       const made = await visit(theirs);
       await ok(theirs.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: made.version,
         caregiverId: priya.id,
         deadlineMinutes: 60,
         message: null,
@@ -1586,7 +1988,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           },
         ],
         ['PUT', `/caregivers/${asha.id}/account`, { userId: null, version: 1 }],
-        ['POST', `/caregivers/${asha.id}/invitation`],
+        ['POST', `/caregivers/${asha.id}/invitation`, { version: asha.version }],
       ];
       for (const [method, url, body] of office) {
         expect((await call(a, method, url, body)).statusCode, `${method} ${url}`).toBe(403);

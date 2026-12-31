@@ -1,5 +1,5 @@
 import type { DatabaseContext } from '../../database/transaction.js';
-import type { AgencyToday } from '../../shared/application/ports.js';
+import type { AgencyToday, AuthorizeSensitive } from '../../shared/application/ports.js';
 import type { AuditLog } from '../../shared/audit/audit-log.js';
 import type { Clock } from '../../shared/clock/clock.js';
 import type { AgencyClock } from '../../shared/time/agency-clock.js';
@@ -11,11 +11,18 @@ export function createAgencyModule(deps: {
   database: DatabaseContext;
   clock: Clock;
   audit: AuditLog;
+  authorizeSensitive: AuthorizeSensitive;
 }) {
   const repository = new DrizzleSettingsRepository(deps.database);
   const zone = async (tenantId: string) =>
     (await repository.find(tenantId))?.timezone ?? 'America/Vancouver';
   const clock: AgencyClock = {
+    holdTimezone: (tenantId) => repository.holdTimezone(tenantId),
+    snapshot: async (tenantId) => {
+      const timezone = await zone(tenantId);
+      const instant = deps.clock.now();
+      return { ...toWall(timezone, instant), timezone, instant };
+    },
     now: async (tenantId) => toWall(await zone(tenantId), deps.clock.now()),
     toInstant: async (tenantId, wall) => toInstant(await zone(tenantId), wall),
     text: async (tenantId, instant) => wallText(await zone(tenantId), instant),
@@ -24,7 +31,13 @@ export function createAgencyModule(deps: {
   return {
     clock,
     today,
-    settings: new SettingsService(repository, deps.clock, deps.database, deps.audit),
+    settings: new SettingsService(
+      repository,
+      deps.clock,
+      deps.database,
+      deps.audit,
+      deps.authorizeSensitive,
+    ),
     /** Replies to Parocare mail go to the agency's operations address. */
     replyTo: async (tenantId: string): Promise<string | null> =>
       (await repository.find(tenantId))?.opsEmail ?? null,

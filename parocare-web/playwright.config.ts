@@ -36,6 +36,8 @@ export default defineConfig({
       cwd: backend,
       url: 'http://localhost:3000/ready',
       env: {
+        // The API shows sign-in codes only when this is set.
+        NODE_ENV: 'development',
         CORS_ORIGINS: 'http://localhost:3001,http://localhost:3002',
         WEB_APP_URL: 'http://localhost:3001',
         MAIL_OUTBOX_DIR: mailDirectory,

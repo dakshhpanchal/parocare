@@ -1,6 +1,14 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-import { createAgency, mailedLink, PASSWORD, signIn, uniqueEmail, WEB } from './support';
+import {
+  activateClient,
+  createAgency,
+  mailedLink,
+  PASSWORD,
+  signIn,
+  uniqueEmail,
+  WEB,
+} from './support';
 
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 const nav = (page: Page, name: string | RegExp) =>
@@ -17,6 +25,7 @@ async function addCaregiver(
   const form = dialog(page, 'New caregiver');
   await form.getByLabel('Full name').fill(name);
   await form.getByLabel('Email').fill(email);
+  await form.getByLabel('Phone').fill('604-555-0110');
   await form.getByRole('button', { name: 'Add caregiver' }).click();
   await page.getByRole('link', { name }).click();
   await page.getByRole('tab', { name: 'Engagement' }).click();
@@ -49,7 +58,6 @@ async function addClient(page: Page, name: string) {
   await page.getByRole('button', { name: 'New client' }).click();
   const form = dialog(page, 'New client');
   await form.getByLabel('Full name').fill(name);
-  await form.getByLabel('Starting status').selectOption('active');
   await form.getByRole('button', { name: 'Add client' }).click();
   await page.getByRole('link', { name }).click();
   await page.getByRole('tab', { name: 'Locations' }).click();
@@ -62,6 +70,7 @@ async function addClient(page: Page, name: string) {
   await place.getByLabel('Access instructions').fill('Key under mat');
   await place.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: /1412 Oak Street/ })).toBeVisible();
+  await activateClient(page);
 }
 
 async function openSchedule(page: Page) {
@@ -80,6 +89,7 @@ async function fillVisit(page: Page, client: string, caregiver: string | RegExp 
     const option = await form.getByRole('option', { name: caregiver }).getAttribute('value');
     await form.getByLabel('Caregiver', { exact: true }).selectOption(option);
   }
+  await form.getByLabel('Service', { exact: true }).fill('Personal care');
   return form;
 }
 
@@ -90,23 +100,86 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBe(0);
 }
 
-test('schedules a visit, publishes it, and the caregiver works it on a phone', async ({
+test('Staff directs a caregiver invitation through the profile and My schedule follows its link', async ({
   page,
   browser,
 }) => {
   test.setTimeout(90_000);
+  const owner = createAgency();
+  const email = uniqueEmail('caregiver');
+  await page.goto(`${WEB}/staff`);
+  await signIn(page, owner.email);
+  await page.getByRole('button', { name: 'Invite staff' }).click();
+  const invite = dialog(page, 'Invite staff member');
+  await invite.getByLabel('Role', { exact: true }).selectOption('caregiver');
+  await expect(invite.getByRole('button', { name: 'Send invite' })).toHaveCount(0);
+  await invite.getByRole('link', { name: 'Open caregivers' }).click();
+  await page.getByRole('button', { name: 'New caregiver' }).click();
+  const form = dialog(page, 'New caregiver');
+  await form.getByLabel('Full name').fill('Jess Lee');
+  await form.getByLabel('Email').fill(email);
+  await form.getByLabel('Phone').fill('604-555-0110');
+  await form.getByRole('button', { name: 'Add caregiver' }).click();
+  await page.getByRole('link', { name: 'Jess Lee' }).click();
+  const phone = await signInCaregiver(page, browser, email);
+  try {
+    const empty = phone.getByText('No visits in these two weeks');
+    await expect(empty).toBeVisible();
+    await phone.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(phone, email);
+    await expect(phone).toHaveURL(`${WEB}/`);
+    await expect(empty).toBeVisible();
+
+    await page.getByRole('button', { name: 'Unlink account' }).click();
+    const link = page.getByRole('button', { name: 'Link existing account' });
+    await expect(link).toBeVisible();
+    await phone.reload();
+    await expect(phone.getByText(/link your sign-in account/)).toBeVisible();
+    await expect(phone.getByText('Something went wrong')).toHaveCount(0);
+    await nav(page, 'Staff').click();
+    await page.getByRole('link', { name: 'Jess Lee' }).click();
+    await page.getByRole('link', { name: 'caregiver profile' }).click();
+    await page.getByRole('link', { name: 'Jess Lee' }).click();
+    await link.click();
+    const picker = dialog(page, 'Link an existing account');
+    const confirm = picker.getByRole('button', { name: 'Link account' });
+    await expect(confirm).toBeDisabled();
+    await picker
+      .getByLabel('Account', { exact: true })
+      .selectOption({ label: `Jess Lee (${email})` });
+    await confirm.click();
+    await expect(page.getByText(`${email} · active`)).toBeVisible();
+    await phone.getByRole('button', { name: 'Check again' }).click();
+    await expect(empty).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit profile' }).click();
+    const edit = dialog(page, 'Edit profile');
+    await edit.getByLabel('Status').selectOption('inactive');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/My schedule is unavailable/)).toBeVisible();
+    await phone.reload();
+    await expect(phone.getByText(/profile is not active/)).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    await noSidewaysScroll(phone);
+  } finally {
+    await phone.context().close();
+  }
+});
+
+async function openPublishedVisit(page: Page, browser: Browser) {
   const { email } = createAgency();
   await page.goto(`${WEB}/caregivers`);
   await signIn(page, email);
   const asha = await addCaregiver(page, 'Asha', 'employee');
   const phone = await signInCaregiver(page, browser, asha);
+  const profileUrl = page.url();
   await addClient(page, 'Margaret Chen');
   await openSchedule(page);
 
   const form = await fillVisit(page, 'Margaret Chen', /^Asha/);
   // All day, so the clock can be pressed whenever the test runs.
   await form.getByLabel('Start time').fill('00:00');
-  await form.getByLabel('End time').fill('00:00');
+  await form.getByLabel('End time').fill('23:59');
   await form.getByRole('button', { name: 'Create visit' }).click();
   // No availability is recorded, so it asks first.
   await expect(form.getByText('No availability is recorded')).toBeVisible();
@@ -119,12 +192,97 @@ test('schedules a visit, publishes it, and the caregiver works it on a phone', a
   await page.getByRole('button', { name: 'Publish week' }).click();
   const publish = dialog(page, 'Publish week');
   await expect(publish).toContainText('1 assigned visit ready');
+  await expect(publish).toContainText('Will be told by email and in the app: Asha');
   await publish.getByRole('button', { name: 'Publish and notify' }).click();
   await expect(page.getByText('Week published')).toBeVisible();
+  await expect(publish).toContainText('Being told by email and in the app: Asha');
+  await publish.getByRole('button', { name: 'Done' }).click();
 
   await phone.reload();
   await phone.getByRole('link', { name: /Margaret Chen/ }).click();
   await expect(phone.getByText('Key under mat')).toBeVisible();
+  return { phone, profileUrl, asha };
+}
+
+test('an open visit hides client details on unlink and deactivation without reloading', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { phone, profileUrl, asha } = await openPublishedVisit(page, browser);
+  const expectRevoked = async (message: RegExp) => {
+    await phone.bringToFront();
+    await expect(phone.getByText(message)).toBeVisible({ timeout: 25_000 });
+    await expect(phone.getByText('Key under mat')).toHaveCount(0);
+    await expect(phone.getByText('Margaret Chen')).toHaveCount(0);
+    await expect(phone.getByRole('button', { name: 'Clock in' })).toHaveCount(0);
+  };
+  try {
+    await page.goto(profileUrl);
+    await page.getByRole('button', { name: 'Unlink account' }).click();
+    await expectRevoked(/link your sign-in account/);
+
+    await page.getByRole('button', { name: 'Link existing account' }).click();
+    const picker = dialog(page, 'Link an existing account');
+    await picker.getByLabel('Account', { exact: true }).selectOption({ label: `Asha (${asha})` });
+    await picker.getByRole('button', { name: 'Link account' }).click();
+    await expect(page.getByText(`${asha} · active`)).toBeVisible();
+    await phone.getByRole('button', { name: 'Check again' }).click();
+    await expect(phone.getByText('Key under mat')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit profile' }).click();
+    const edit = dialog(page, 'Edit profile');
+    await edit.getByLabel('Status').selectOption('inactive');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/My schedule is unavailable/)).toBeVisible();
+    await expectRevoked(/profile is not active/);
+  } finally {
+    await phone.context().close();
+  }
+});
+
+test('an offline phone hides an open visit after five minutes and brings it back once online', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { phone } = await openPublishedVisit(page, browser);
+  const details = phone.getByText('Key under mat');
+  const note = dialog(phone, 'Add note').getByLabel('Note');
+  try {
+    // Time still runs by itself; the test can also skip ahead, as a sleeping phone does.
+    await phone.clock.install();
+    await phone.reload();
+    await expect(details).toBeVisible();
+    await phone.getByRole('button', { name: 'Add note' }).click();
+    await note.fill('Arrived, all well');
+
+    await phone.context().setOffline(true);
+    await phone.clock.fastForward('04:00');
+    await expect(details).toBeVisible();
+    await phone.clock.fastForward('01:00');
+    await expect(phone.getByText('We can’t confirm your access right now')).toBeVisible();
+    await expect(details).toHaveCount(0);
+    await expect(phone.getByText('Margaret Chen')).toHaveCount(0);
+    await expect(note).toHaveCount(0);
+    await expect(phone.getByRole('button', { name: 'Clock in' })).toHaveCount(0);
+    await expect(phone.getByRole('link', { name: 'Back to my schedule' })).toBeVisible();
+    await noSidewaysScroll(phone);
+
+    await phone.context().setOffline(false);
+    await expect(details).toBeVisible({ timeout: 20_000 });
+    await expect(note).toHaveValue('Arrived, all well');
+  } finally {
+    await phone.context().close();
+  }
+});
+
+test('schedules a visit, publishes it, and the caregiver works it on a phone', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { phone } = await openPublishedVisit(page, browser);
   await noSidewaysScroll(phone);
   await phone.getByRole('button', { name: 'Clock in' }).click();
   await expect(phone.getByText(/^Clocked in: \d{4}-\d\d-\d\d \d\d:\d\d$/)).toBeVisible();
@@ -198,13 +356,280 @@ test('repeats weekly, edits one and all, and cancels the rest', async ({ page })
   await cancel.getByLabel('Reason').fill('Moved away');
   await cancel.getByLabel('Cancel', { exact: true }).selectOption('future');
   await cancel.getByRole('button', { name: 'Confirm cancellation' }).click();
-  await expect(page.getByText('Visit cancelled')).toBeVisible();
+  await expect(page.getByText(/^\d+ visits cancelled$/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(block(page, /09:00–12:00.*Cancelled/)).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(block(page, /Cancelled/)).toHaveCount(0);
   await expect(block(page, /–1[12]:00/)).toHaveCount(3);
+});
+
+test('cancels an entire series from its first part after it was split', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { email } = createAgency();
+  await page.goto(`${WEB}/clients`);
+  await signIn(page, email);
+  await addClient(page, 'James Wong');
+  await openSchedule(page);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  const form = await fillVisit(page, 'James Wong', null);
+  await form.getByLabel('Repeat every week').check();
+  for (const day of ['Mon', 'Wed', 'Fri']) {
+    await form.getByLabel(day).check();
+  }
+  await form.getByRole('button', { name: 'Create series' }).click();
+  await expect(block(page, /09:00–11:00/)).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await block(page, /09:00–11:00/)
+    .first()
+    .click();
+  await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
+  const edit = dialog(page, 'Edit visit');
+  await edit.getByLabel('End time').fill('12:00');
+  await edit.getByLabel('Apply changes to').selectOption('future');
+  await edit.getByRole('button', { name: 'Save visit' }).click();
+  await expect(page.getByText(/^\d+ visits changed$/)).toBeVisible();
+  await expect(block(page, /09:00–12:00/)).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await block(page, /09:00–11:00/)
+    .first()
+    .click();
+  await dialog(page, 'Visit details').getByRole('button', { name: 'Cancel visit' }).click();
+  const cancel = dialog(page, 'Cancel visit');
+  await cancel.getByLabel('Reason').fill('Moved away');
+  await cancel.getByLabel('Cancel', { exact: true }).selectOption('all');
+  await cancel.getByRole('button', { name: 'Confirm cancellation' }).click();
+  await expect(page.getByText(/^\d+ visits cancelled$/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(block(page, /09:00–11:00.*Cancelled/)).toHaveCount(3);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(block(page, /09:00–12:00.*Cancelled/)).toHaveCount(3);
+});
+
+test('previews both linked ranges and saves only after explicit confirmation', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { email } = createAgency();
+  await page.goto(`${WEB}/clients`);
+  await signIn(page, email);
+  await addClient(page, 'James Wong');
+  await openSchedule(page);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  const form = await fillVisit(page, 'James Wong', null);
+  await form.getByLabel('Repeat every week').check();
+  for (const day of ['Mon', 'Wed', 'Fri']) await form.getByLabel(day).check();
+  await form.getByRole('button', { name: 'Create series' }).click();
+  await expect(block(page, /09:00–11:00/)).toHaveCount(3);
+  const edit = dialog(page, 'Edit visit');
+  const startEdit = async (index: number) => {
+    await block(page, /09:00–11:00/)
+      .nth(index)
+      .click();
+    await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
+  };
+  await startEdit(1);
+  await edit.getByLabel('Start time').fill('14:00');
+  await edit.getByLabel('End time').fill('16:00');
+  await edit.getByLabel('Apply changes to').selectOption('future');
+  await edit.getByRole('button', { name: 'Save visit' }).click();
+  await expect(block(page, /14:00–16:00/)).toHaveCount(2);
+  await startEdit(0);
+  await edit.getByLabel('Start time').fill('08:00');
+  await edit.getByLabel('Apply changes to').selectOption('all');
+  await edit.getByRole('button', { name: 'Save visit' }).click();
+  await expect(edit).toContainText('9:00 AM to 11:00 AM, 2 hours');
+  await expect(edit).toContainText('2:00 PM to 4:00 PM, 2 hours');
+  await expect(edit).toContainText('8:00 AM to 11:00 AM, 3 hours');
+  await edit.getByRole('button', { name: 'Back to editing' }).click();
+  await edit.getByRole('button', { name: 'Cancel' }).click();
+  await expect(block(page, /09:00–11:00/)).toHaveCount(1);
+  await expect(block(page, /14:00–16:00/)).toHaveCount(2);
+  await startEdit(0);
+  await edit.getByLabel('Start time').fill('08:00');
+  await edit.getByLabel('Apply changes to').selectOption('all');
+  await edit.getByRole('button', { name: 'Save visit' }).click();
+  await edit.getByRole('button', { name: 'Apply this time range' }).click();
+  await expect(block(page, /08:00–11:00/)).toHaveCount(3);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(block(page, /08:00–11:00/)).toHaveCount(3);
+});
+
+test('R3 a competing booking requires a new review before a published series loses cover', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { email } = createAgency();
+  await page.goto(`${WEB}/caregivers`);
+  await signIn(page, email);
+  await addCaregiver(page, 'Asha', 'employee');
+  await addClient(page, 'James Wong');
+  await openSchedule(page);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  const form = await fillVisit(page, 'James Wong', /^Asha/);
+  await form.getByLabel('Repeat every week').check();
+  for (const day of ['Mon', 'Wed']) await form.getByLabel(day).check();
+  await form.getByRole('button', { name: 'Create series' }).click();
+  await form.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(block(page, /09:00–11:00/)).toHaveCount(2);
+
+  const edit = dialog(page, 'Edit visit');
+  const begin = async (index: number) => {
+    await block(page, /09:00–11:00/)
+      .nth(index)
+      .click();
+    await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
+  };
+  const review = async () => {
+    await edit.getByRole('button', { name: 'Save visit' }).click();
+    await edit.getByRole('button', { name: 'Save anyway' }).click();
+  };
+  await begin(1);
+  const later = await edit.getByLabel('Date', { exact: true }).inputValue();
+  await edit.getByLabel('Start time').fill('14:00');
+  await edit.getByLabel('End time').fill('16:00');
+  await edit.getByLabel('Apply changes to').selectOption('future');
+  await review();
+  await expect(block(page, /14:00–16:00/)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Publish week' }).click();
+  const publish = dialog(page, 'Publish week');
+  await publish.getByRole('button', { name: 'Publish and notify' }).click();
+  await publish.getByRole('button', { name: 'Done' }).click();
+  await begin(0);
+  await edit.getByLabel('Start time').fill('08:00');
+  await edit.getByLabel('Apply changes to').selectOption('all');
+  await edit.getByLabel('Reason for the change').fill('New routine');
+  await review();
+  const apply = edit.getByRole('button', { name: 'Apply this time range' });
+  await expect(apply).toBeVisible();
+  await expect(edit).not.toContainText('will become open');
+
+  const other = await browser.newPage();
+  try {
+    await other.goto(`${WEB}/clients`);
+    await signIn(other, email);
+    await openSchedule(other);
+    await other.getByRole('button', { name: 'Next week' }).click();
+    const booking = await fillVisit(other, 'James Wong', /^Asha/);
+    await booking.getByLabel('Date', { exact: true }).fill(later);
+    await booking.getByLabel('Start time').fill('08:30');
+    await booking.getByLabel('End time').fill('09:30');
+    await booking.getByRole('button', { name: 'Create visit' }).click();
+    await booking.getByRole('button', { name: 'Save anyway' }).click();
+    await expect(block(other, /08:30–09:30/)).toHaveCount(1);
+  } finally {
+    await other.close();
+  }
+
+  await apply.click();
+  await expect(edit).toContainText('Review the times and affected assignments again');
+  await expect(apply).toHaveCount(0);
+  await edit.getByRole('button', { name: 'Save anyway' }).click();
+  const impact = edit.getByRole('alert');
+  await expect(impact).toContainText(later);
+  await expect(impact).toContainText(/Asha.*Already assigned/);
+  await apply.click();
+  await expect(block(page, /08:00–11:00.*Open shift/)).toHaveCount(1);
+  await expect(block(page, /08:00–11:00.*Asha/)).toHaveCount(1);
+});
+
+test('an overnight visit is booked on purpose, published, changed with a reason and called off by mistake', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { email } = createAgency();
+  await page.goto(`${WEB}/caregivers`);
+  await signIn(page, email);
+  // Without a sign-in account, so nothing can reach them but a phone call.
+  await addCaregiver(page, 'Asha', 'employee');
+  await addClient(page, 'Margaret Chen');
+  await openSchedule(page);
+
+  // Any date can be reached directly, by day and by week.
+  const later = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+  const label = new Intl.DateTimeFormat('en-CA', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(later));
+  await page.getByLabel('Show').selectOption('day');
+  await page.getByLabel('Go to date').fill(later);
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(page.getByText(label, { exact: true })).toBeVisible();
+  await page.getByLabel('Show').selectOption('week');
+
+  const form = await fillVisit(page, 'Margaret Chen', /^Asha/);
+  await form.getByLabel('Service', { exact: true }).fill('');
+  await form.getByRole('button', { name: 'Create visit' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter the service');
+  await form.getByLabel('Service', { exact: true }).fill('Night care');
+  await form.getByLabel('Start time').fill('22:00');
+  await form.getByLabel('End time').fill('06:00');
+  await form.getByRole('button', { name: 'Create visit' }).click();
+  await expect(form.getByRole('alert')).toContainText('The end is before the start');
+  await form.getByLabel('Ends next day').check();
+  await expect(form).toContainText('10:00 PM to 6:00 AM the next day, 8 hours');
+  await form.getByRole('button', { name: 'Create visit' }).click();
+  await form.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(block(page, /22:00–06:00 \(next day\).*Asha/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Publish week' }).click();
+  const publish = dialog(page, 'Publish week');
+  await expect(publish).toContainText('No new email or app notifications for this publication.');
+  await expect(publish).toContainText('please phone: Asha');
+  await publish.getByRole('button', { name: 'Publish and notify' }).click();
+  await expect(publish).toContainText('No new email or app notifications for this publication.');
+  await expect(publish).toContainText('please phone: Asha');
+  await publish.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Publish week' }).click();
+  await expect(publish).toContainText('1 already published');
+  await expect(publish).toContainText('please phone: Asha');
+  await publish.getByRole('button', { name: 'Publish and notify' }).click();
+  await expect(publish.getByRole('button', { name: 'Done' })).toBeVisible();
+  await expect(publish).toContainText('please phone: Asha');
+  await publish.getByRole('button', { name: 'Done' }).click();
+
+  await block(page, /22:00–06:00/).click();
+  const drawer = dialog(page, 'Visit details');
+  await drawer.getByRole('button', { name: 'Edit visit' }).click();
+  const edit = dialog(page, 'Edit visit');
+  await edit.getByLabel('Start time').fill('21:00');
+  await edit.getByRole('button', { name: 'Save visit' }).click();
+  await edit.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(edit.getByRole('alert')).toContainText('This changes a published visit');
+  await edit.getByLabel('Reason for the change').fill('Her daughter leaves earlier');
+  await edit.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(page.getByText(/Visit saved.*Please phone Asha/)).toBeVisible();
+  await block(page, /21:00–06:00/).click();
+  const changes = drawer.getByRole('region', { name: 'Changes' });
+  await expect(changes).toContainText('Her daughter leaves earlier');
+  await expect(changes).toContainText('22:00–06:00 (next day) → 21:00–06:00 (next day)');
+
+  await drawer.getByRole('button', { name: 'Record call-off' }).click();
+  const callOff = dialog(page, 'Record call-off');
+  await callOff.getByLabel('Reason').fill('Sick');
+  await callOff.getByLabel('When was the call received?').selectOption('earlier');
+  await callOff.getByLabel('Time received').fill('00:00');
+  await callOff.getByRole('button', { name: 'Record call-off' }).click();
+  await expect(page.getByText('Call-off recorded')).toBeVisible();
+  await drawer.getByRole('link', { name: 'Find cover' }).click();
+
+  // They can't be put back until the call-off turns out to be a mistake.
+  await expect(page.getByText('Alex Owner is finding cover')).toBeVisible();
+  const assign = page.getByRole('button', { name: 'Assign Asha' });
+  await expect(page.getByText('This caregiver called off this visit')).toBeVisible();
+  await expect(assign).toHaveCount(0);
+  await expect(page.getByText(/^Call received \d{4}-\d\d-\d\d 00:00 · Entered/)).toBeVisible();
+  await page.getByRole('button', { name: 'Correct call-off by Asha' }).click();
+  const correct = dialog(page, 'Correct call-off');
+  await correct.getByLabel('What was wrong').fill('Another Asha called');
+  await correct.getByRole('button', { name: 'Correct call-off' }).click();
+  await expect(page.getByText(/Corrected .* by Alex Owner: Another Asha called/)).toBeVisible();
+  await assign.click();
+  await expect(page.getByText('Covered by Asha')).toBeVisible();
 });
 
 test('blocks an expired credential and records an override', async ({ page }) => {
@@ -270,9 +695,8 @@ test('covers a call-off through a contractor’s offer', async ({ page, browser 
     'Uncovered',
   );
   await page.getByRole('link', { name: /Margaret Chen/ }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Called off this visit' })).toHaveCount(
-    2,
-  );
+  await expect(page.getByText('This caregiver called off this visit')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Assign Asha' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Send offer to Priya' }).click();
   const offer = dialog(page, 'Offer to Priya');
   await offer.getByRole('button', { name: 'Send offer' }).click();
@@ -280,7 +704,9 @@ test('covers a call-off through a contractor’s offer', async ({ page, browser 
   await expect(offer.getByText('Enter the hours to answer')).toBeVisible();
   await offer.getByLabel('Hours to answer').fill('4');
   await offer.getByRole('button', { name: 'Send offer' }).click();
-  await expect(page.getByText('Answer by')).toBeVisible();
+  // Asked once: what came of it takes the place of the button.
+  await expect(page.getByText('Offer: waiting')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Send .*offer to Priya$/ })).toHaveCount(0);
 
   await phone.goto(`${WEB}/my/offers`);
   await expect(phone.getByText('Vancouver')).toBeVisible();
@@ -290,6 +716,8 @@ test('covers a call-off through a contractor’s offer', async ({ page, browser 
   await expect(phone.getByText('Accepted, not confirmed yet')).toBeVisible();
 
   await page.reload();
+  await expect(page.getByText('Offer: accepted')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Send .*offer to Priya$/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Confirm Priya' }).click();
   await expect(page.getByText('Covered by Priya')).toBeVisible();
   await phone.reload();

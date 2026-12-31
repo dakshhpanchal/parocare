@@ -1,5 +1,10 @@
 import type { DatabaseContext } from '../database/transaction.js';
-import type { FutureVisits, TravelLookup } from '../shared/application/ports.js';
+import type {
+  AuthorizeSensitive,
+  FutureVisits,
+  StaffNames,
+  TravelLookup,
+} from '../shared/application/ports.js';
 import { travelFrom } from '../shared/eligibility/travel.js';
 import { createAreasModule } from './areas/areas.module.js';
 import { Records } from '../shared/application/records.js';
@@ -20,6 +25,7 @@ import { createBillingModule } from './billing/billing.module.js';
 import { createIncidentsModule } from './incidents/incidents.module.js';
 import { createTimesheetsModule } from './timesheets/timesheets.module.js';
 import { createVerificationModule } from './verification/verification.module.js';
+import { createSkillsModule } from './skills/skills.module.js';
 import { createReportingModule } from './reporting/reporting.module.js';
 import { createPortabilityModule } from './portability/portability.module.js';
 
@@ -36,8 +42,58 @@ export function createOperations(deps: {
 }) {
   const { database, outbox, notifier, agency } = deps;
   const records = new Records(deps.clock, deps.ids, deps.audit, database);
-  const areas = createAreasModule({ database, records, lockAgency: lockAgency(database) });
   const staff = () => deps.identity().directory;
+  const authorizeSensitive: AuthorizeSensitive = (actor, permission) =>
+    deps.identity().accounts.authorizeSensitive(actor, permission);
+  const areas = createAreasModule({
+    database,
+    records,
+    authorizeSensitive,
+    uses: {
+      places: (...args) => clients.clients.placesIn(...args),
+      caregivers: (...args) => caregivers.caregivers.idsIn(...args),
+      visits: async (tenantId, locationIds) => {
+        const today = await agency.today(tenantId);
+        const found = await scheduling.scheduling.atLocations(tenantId, locationIds);
+        const past = found.filter((visit) => visit.status !== 'cancelled' && visit.date <= today);
+        return {
+          upcoming: found
+            .filter((visit) => visit.status === 'scheduled' && visit.date >= today)
+            .map((visit) => visit.id),
+          unsettled: await timesheets.timesheets.openDrives(
+            tenantId,
+            new Set(locationIds),
+            past.map((visit) => visit.date),
+          ),
+        };
+      },
+      lockClient: (...args) => clients.lookup.lock(...args),
+      release: async (actor, areaId) => {
+        await clients.clients.leaveArea(actor, areaId);
+        await caregivers.caregivers.leaveArea(actor, areaId);
+      },
+    },
+  });
+  const staffNames: StaffNames = async (tenantId, ids) => {
+    const wanted = [...new Set(ids.filter((id) => id !== null))];
+    const found = wanted.length > 0 ? await staff().contacts(tenantId, wanted) : [];
+    return new Map(found.map((person) => [person.id, person.name]));
+  };
+  const skills = createSkillsModule({
+    database,
+    records,
+    authorizeSensitive,
+    lockAgency: lockAgency(database),
+    uses: {
+      caregivers: (tenantId) => caregivers.caregivers.heldSkills(tenantId),
+      clients: (tenantId) => clients.clients.neededSkills(tenantId),
+      lockClient: (...args) => clients.lookup.lock(...args),
+      replace: async (actor, from, to) => {
+        await clients.clients.replaceSkill(actor, from, to);
+        await caregivers.caregivers.replaceSkill(actor, from, to);
+      },
+    },
+  });
   const visits: FutureVisits = {
     forClient: (...args) => scheduling.scheduling.forClient(...args),
     forCaregiver: (...args) => scheduling.scheduling.forCaregiver(...args),
@@ -47,9 +103,15 @@ export function createOperations(deps: {
     records,
     visits,
     today: agency.today,
-    staff,
+    accountDetached: (actor, id, userId) => coverage.coverage.accountDetached(actor, id, userId),
+    authorizeLink: (actor, userId) =>
+      deps.identity().accounts.authorizeCaregiverLink(actor, userId),
     notifier,
-    areas: areas.lookup.existing,
+    areas: areas.lookup.hold,
+    liveAreas: areas.lookup.areas,
+    authorizeSensitive,
+    skills: (...args) => skills.skills.known(...args),
+    staffNames,
     invite: async (actor, person) => {
       const account = await deps
         .identity()
@@ -63,8 +125,11 @@ export function createOperations(deps: {
     caregivers: caregivers.lookup,
     visits,
     today: agency.today,
-    areas: areas.lookup.existing,
+    areas: areas.lookup.hold,
     areaForPostal: areas.lookup.areaForPostal,
+    skills: (...args) => skills.skills.known(...args),
+    staffNames,
+    lockAgency: lockAgency(database),
   });
   const travel: TravelLookup = async (tenantId) =>
     travelFrom({
@@ -82,10 +147,21 @@ export function createOperations(deps: {
   const scheduling: SchedulingModule = createSchedulingModule({
     database,
     records,
+    authorizeSensitive,
     ...lookups,
     notifier,
     outbox,
     listener: () => (actor, change) => coverage.coverage.visitChanged(actor, change),
+    coverOwnerFor: (actor, visit) => coverage.coverage.ownerFor(actor, visit),
+    callOffs:
+      () =>
+      (...args) =>
+        coverage.coverage.standing(...args),
+    staffNames,
+    reachable: async (tenantId, userIds) => {
+      const found = userIds.length > 0 ? await staff().contacts(tenantId, userIds) : [];
+      return new Set(found.filter((person) => person.isActive).map((person) => person.id));
+    },
   });
   const coverage: CoverageModule = createCoverageModule({
     database,
@@ -98,6 +174,7 @@ export function createOperations(deps: {
     defaultDeadline: agency.offerDeadlineMinutes,
   });
   const verification = createVerificationModule({
+    staff,
     database,
     records,
     ...lookups,
@@ -109,6 +186,7 @@ export function createOperations(deps: {
   const timesheets = createTimesheetsModule({
     database,
     records,
+    authorizeSensitive,
     reviews: verification.reviews,
     rates: caregivers.payRates,
     settings: agency.periodSettings,
@@ -123,6 +201,8 @@ export function createOperations(deps: {
     lockAgency: lockAgency(database),
     clock: agency.clock,
     travel,
+    submittedTravel: (...args) => timesheets.timesheets.submittedTravel(...args),
+    authorizeSensitive,
   });
   const incidents = createIncidentsModule({
     database,
@@ -138,13 +218,21 @@ export function createOperations(deps: {
     clock: agency.clock,
     reviews: verification.reviews,
   });
-  const portability = createPortabilityModule({ records, clients, caregivers, scheduling });
+  const portability = createPortabilityModule({
+    records,
+    clients,
+    caregivers,
+    scheduling,
+    skills,
+    lockAgency: lockAgency(database),
+  });
   const outboxHandlers: OutboxHandlers = new Map([
     ...scheduling.outboxHandlers,
     ...coverage.outboxHandlers,
   ]);
   return {
     areas,
+    skills,
     travel,
     clients,
     caregivers,

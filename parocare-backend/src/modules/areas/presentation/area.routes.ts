@@ -17,6 +17,15 @@ const pair = z.object({
   secondAreaId: z.uuid(),
   minutes: z.number().int(),
 });
+const impact = z.object({
+  name: z.string(),
+  addresses: z.number().int(),
+  caregivers: z.number().int(),
+  driveTimes: z.number().int(),
+  upcomingVisits: z.number().int(),
+  unsettledVisits: z.number().int(),
+  token: z.string(),
+});
 const list = z.object({ areas: z.array(area), travel: z.array(pair) });
 
 export function registerAreaRoutes(app: FastifyInstance, areas: AreaService): void {
@@ -67,11 +76,25 @@ export function registerAreaRoutes(app: FastifyInstance, areas: AreaService): vo
       ),
   );
 
+  routes.get(
+    `${byId}/impact`,
+    { schema: { params: idParams, response: { 200: successSchema(impact) } } },
+    async (request) =>
+      success(request.id, await areas.impact(actorFrom(request), request.params.id)),
+  );
+
   routes.delete(
     byId,
-    { schema: { params: idParams, response: { 200: successSchema(z.object({})) } } },
+    {
+      schema: {
+        params: idParams,
+        // The token of the impact that was confirmed.
+        querystring: z.strictObject({ confirmed: requiredText(100) }),
+        response: { 200: successSchema(z.object({})) },
+      },
+    },
     async (request) => {
-      await areas.remove(actorFrom(request), request.params.id);
+      await areas.remove(actorFrom(request), request.params.id, request.query.confirmed);
       return success(request.id, {}, 'Area removed');
     },
   );

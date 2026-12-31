@@ -1,13 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
-import { addDays, dayLabel, timeRange, toMinutes } from './clock-text';
+import { addDays, dayLabel, timeRange, timesInWords, timesProblem, toMinutes } from './clock-text';
 
 describe('clock text', () => {
-  it('reads an end before the start as the next day', () => {
-    expect(toMinutes('09:00', '11:00')).toEqual({ startMinute: 540, endMinute: 660 });
-    expect(toMinutes('23:00', '06:00')).toEqual({ startMinute: 1380, endMinute: 1800 });
-    expect(toMinutes('22:00', '00:00')).toEqual({ startMinute: 1320, endMinute: 1440 });
-    expect(toMinutes('08:00', '08:00')).toEqual({ startMinute: 480, endMinute: 1920 });
+  it('ends a visit the next day only when told to', () => {
+    expect(toMinutes('09:00', '11:00', false)).toEqual({ startMinute: 540, endMinute: 660 });
+    expect(toMinutes('23:00', '06:00', true)).toEqual({ startMinute: 1380, endMinute: 1800 });
+    expect(toMinutes('22:00', '00:00', true)).toEqual({ startMinute: 1320, endMinute: 1440 });
+    expect(toMinutes('11:00', '10:00', false)).toEqual({ startMinute: 660, endMinute: 600 });
+  });
+
+  it.each([
+    ['09:00', '11:00', false, null],
+    ['23:00', '06:00', true, null],
+    ['22:00', '00:00', true, null],
+    ['11:00', '10:59', true, null],
+    ['11:00', '10:00', false, /Tick “Ends next day”/],
+    ['22:00', '00:00', false, /Tick “Ends next day”/],
+    ['08:00', '08:00', false, /are the same/],
+    ['08:00', '08:00', true, /are the same/],
+    ['09:00', '11:00', true, /shorter than 24 hours/],
+  ])('%s to %s, next day %s: %s', (start, end, nextDay, problem) => {
+    const found = timesProblem(toMinutes(start, end, nextDay));
+    if (problem) {
+      expect(found).toMatch(problem);
+    } else {
+      expect(found).toBeNull();
+    }
+  });
+
+  it('says a time in words, so 2 AM is not taken for 2 PM', () => {
+    const words = (start: string, end: string, nextDay = false) =>
+      timesInWords(toMinutes(start, end, nextDay));
+    expect(words('14:00', '16:30')).toBe('2:00 PM to 4:30 PM, 2 hours 30 minutes');
+    expect(words('02:00', '03:01')).toBe('2:00 AM to 3:01 AM, 1 hour 1 minute');
+    expect(words('00:00', '12:00')).toBe('12:00 AM to 12:00 PM, 12 hours');
+    expect(words('23:00', '06:00', true)).toBe('11:00 PM to 6:00 AM the next day, 7 hours');
+    expect(words('09:00', '09:45')).toBe('9:00 AM to 9:45 AM, 45 minutes');
   });
 
   it('shows overnight visits plainly', () => {

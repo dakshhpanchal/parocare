@@ -12,6 +12,7 @@ import { newDelivery } from '../domain/delivery.js';
 import type { DeliveryRepository, NotificationRepository } from '../domain/repositories.js';
 
 export const DELIVERY_REQUESTED = 'notifications.delivery.requested';
+export const SCHEDULE_CHANGE_EMAIL = 'notifications.scheduleChange';
 export const NOTIFICATION_EMAIL = 'notifications.notification';
 
 /** Records notifications and queues email. Sending happens later, from the outbox. */
@@ -26,7 +27,7 @@ export class Dispatcher implements Notifier, EmailDispatch {
   ) {}
 
   notify(request: NotificationRequest): Promise<void> {
-    const { userIds, email, link, ...content } = request;
+    const { userIds, email, link, scheduleChangeFor, ...content } = request;
     return this.unitOfWork.run(async () => {
       for (const userId of new Set(userIds)) {
         const id = this.ids.uuid();
@@ -39,15 +40,31 @@ export class Dispatcher implements Notifier, EmailDispatch {
           readAt: null,
         });
         if (email) {
-          await this.queue({ tenantId: request.tenantId, userId, kind: NOTIFICATION_EMAIL }, id);
+          await this.queue(
+            {
+              tenantId: request.tenantId,
+              userId,
+              kind: scheduleChangeFor ? SCHEDULE_CHANGE_EMAIL : NOTIFICATION_EMAIL,
+            },
+            id,
+            scheduleChangeFor,
+          );
         }
       }
     });
   }
 
+  lockEmail(request: EmailRequest): Promise<void> {
+    return this.deliveries.lockPending(request);
+  }
+
+  cancelEmail(request: EmailRequest): Promise<void> {
+    return this.deliveries.cancelPending(request, this.clock.now());
+  }
+
   requestEmail(request: EmailRequest): Promise<void> {
     return this.unitOfWork.run(async () => {
-      await this.deliveries.cancelPending(request.userId, request.kind, this.clock.now());
+      await this.cancelEmail(request);
       await this.queue(request, null);
     });
   }
@@ -62,9 +79,13 @@ export class Dispatcher implements Notifier, EmailDispatch {
     });
   }
 
-  private async queue(request: EmailRequest, notificationId: string | null): Promise<void> {
+  private async queue(
+    request: EmailRequest,
+    notificationId: string | null,
+    scheduleCaregiverId: string | null = null,
+  ): Promise<void> {
     const delivery = newDelivery(
-      { ...request, id: this.ids.uuid(), notificationId },
+      { ...request, id: this.ids.uuid(), notificationId, scheduleCaregiverId },
       this.clock.now(),
     );
     await this.deliveries.insert(delivery);

@@ -10,8 +10,10 @@ const MINUTE_MS = 60_000;
 
 export type WallTime = { date: string; minute: number };
 
+// Moment's lookup also accepts misspellings such as America_Vancouver.
+const zoneNames = new Set(moment.tz.names());
 export function isTimezone(name: string): boolean {
-  return moment.tz.zone(name) !== null;
+  return zoneNames.has(name);
 }
 
 /** Minutes to add to UTC to get the wall clock. */
@@ -45,6 +47,21 @@ export function toInstant(timezone: string, { date, minute }: WallTime): Date {
     (instant) => instant + offsetMinutes(timezone, instant) * MINUTE_MS === naive,
   );
   return new Date(valid.length > 0 ? Math.min(...valid) : before);
+}
+
+type Slot = { date: string; startMinute: number; endMinute: number };
+
+/** Absolute minutes on one timeline, including skipped hours, repeats and overnight ends. */
+export function resolvedRange(timezone: string, { date, startMinute, endMinute }: Slot) {
+  return {
+    startMinute: toInstant(timezone, { date, minute: startMinute }).getTime() / MINUTE_MS,
+    endMinute: toInstant(timezone, { date, minute: endMinute }).getTime() / MINUTE_MS,
+  };
+}
+
+export function elapsedMinutes(timezone: string, slot: Slot): number {
+  const { startMinute, endMinute } = resolvedRange(timezone, slot);
+  return endMinute - startMinute;
 }
 
 /** "2026-12-15 13:05", for showing without further conversion. */

@@ -1,18 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import type { Writable } from 'node:stream';
 
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
-  isResponseSerializationError,
   jsonSchemaTransform,
+  ResponseSerializationError,
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import type { LogFn, Logger } from 'pino';
+
 import { MAX_BODY_BYTES, REDACT_PATHS, REQUEST_ID_PATTERN } from './config/constants.js';
 import type { Env } from './config/env.js';
 import {
@@ -23,6 +26,7 @@ import {
 import type { OperatorPrincipal, Principal } from './shared/http/actor.js';
 import type { Idempotent } from './shared/http/idempotent.js';
 import { failure } from './shared/http/response.js';
+import { serializeError } from './shared/logging/error-serializer.js';
 import { registerHealthRoutes } from './modules/health/health.routes.js';
 import type { AgencyModule } from './modules/agency/agency.module.js';
 import { registerSettingsRoutes } from './modules/agency/presentation/settings.routes.js';
@@ -38,6 +42,7 @@ import { registerTimesheetRoutes } from './modules/timesheets/presentation/times
 import { registerVerificationRoutes } from './modules/verification/presentation/verification.routes.js';
 import { registerMeRoutes } from './modules/verification/presentation/me.routes.js';
 import { registerCaregiverRoutes } from './modules/caregivers/presentation/caregiver.routes.js';
+import { registerSkillRoutes } from './modules/skills/presentation/skill.routes.js';
 import { registerClientRoutes } from './modules/clients/presentation/client.routes.js';
 import type { IdentityModule } from './modules/identity/identity.module.js';
 import { registerAccountRoutes } from './modules/identity/presentation/account.routes.js';
@@ -84,6 +89,8 @@ function rejectSupportMutation(method: string): void {
 export type AppDependencies = {
   nodeEnv: Env['NODE_ENV'];
   logLevel: Env['LOG_LEVEL'];
+  /** Where request logs go instead of stdout. Tests read what production would write. */
+  logStream?: Writable;
   corsOrigins: readonly string[];
   rateLimitMax: number;
   trustProxy: boolean;
@@ -109,16 +116,61 @@ function validationMessage(error: { validation: ReadonlyArray<{ message?: string
   return details.length > 0 ? details.join('; ') : 'Request validation failed';
 }
 
+/**
+ * The registered route only. Raw URLs can contain staff search terms and identifiers, and a
+ * failed query repeats them.
+ */
+function routeOf(request: FastifyRequest): string {
+  return request.routeOptions?.url ?? '[unmatched]';
+}
+
+/**
+ * Without a line of its own, an error's message becomes the line, and Fastify quotes the raw URL
+ * when a reply is sent twice. Everything this application logs has a fixed text and is untouched.
+ */
+function logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn): void {
+  const [first, text]: unknown[] = args;
+  if (typeof first === 'string' && first.startsWith('Reply was already sent')) {
+    method.call(this, 'Reply was already sent');
+    return;
+  }
+  const fields = first instanceof Error ? { err: first } : first;
+  if (typeof fields === 'object' && fields !== null && 'err' in fields) {
+    const { err } = fields;
+    if (text === undefined || (err instanceof Error && text === err.message)) {
+      method.call(this, fields, 'error');
+      return;
+    }
+  }
+  method.apply(this, args);
+}
+
+export function requestLogOptions(level: Env['LOG_LEVEL']) {
+  return {
+    level,
+    redact: { paths: [...REDACT_PATHS], censor: '[redacted]' },
+    serializers: {
+      req: (request: FastifyRequest) => ({
+        method: request.method,
+        url: routeOf(request),
+        remoteAddress: request.ip,
+      }),
+      err: serializeError,
+    },
+    hooks: { logMethod },
+  };
+}
+
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
     bodyLimit: MAX_BODY_BYTES,
     trustProxy: deps.trustProxy,
     logger:
-      deps.nodeEnv === 'test'
+      deps.nodeEnv === 'test' && !deps.logStream
         ? false
         : {
-            level: deps.logLevel,
-            redact: { paths: [...REDACT_PATHS], censor: '[redacted]' },
+            ...requestLogOptions(deps.logLevel),
+            ...(deps.logStream ? { stream: deps.logStream } : {}),
           },
     genReqId: (request) => {
       const header = request.headers['x-request-id'];
@@ -163,15 +215,28 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         .status(422)
         .send(failure(request.id, 'VALIDATION_ERROR', validationMessage(error)));
     }
-    if (isResponseSerializationError(error)) {
-      request.log.error({ err: error }, 'response serialization failed');
+    const at = { method: request.method, route: routeOf(request) };
+    if (error instanceof ResponseSerializationError) {
+      const problems = error.cause.issues.slice(0, 5).map(({ code, path }) => ({
+        code,
+        // Field names and positions from our own schemas, never the refused value.
+        path: path.map(String).join('.'),
+      }));
+      request.log.error({ err: error, ...at, problems }, 'response serialization failed');
       return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
     }
     if (error instanceof DomainError) {
+      // The text can name a client or a caregiver: the caller gets it, the log gets the code.
+      const fields = {
+        code: error.code,
+        statusCode: error.statusCode,
+        ...at,
+        ...('entityId' in error ? { entityId: error.entityId } : {}),
+      };
       if (error.statusCode >= 500) {
-        request.log.error({ err: error, code: error.code }, error.message);
+        request.log.error({ err: error, ...fields }, 'request failed');
       } else {
-        request.log.info({ code: error.code }, error.message);
+        request.log.info(fields, 'request refused');
       }
       return reply.status(error.statusCode).send(failure(request.id, error.code, error.message));
     }
@@ -187,7 +252,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       const message = statusCode === 429 ? 'Too many requests' : 'Request could not be processed';
       return reply.status(statusCode).send(failure(request.id, code, message));
     }
-    request.log.error({ err: error }, 'unhandled error');
+    request.log.error({ err: error, ...at }, 'unhandled error');
     return reply.status(500).send(failure(request.id, 'INTERNAL', 'Internal server error'));
   });
 
@@ -197,6 +262,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
+    // Answers name clients and staff, so no browser or proxy may keep a copy, errors included.
+    reply.header('cache-control', 'no-store');
     if (request.method === 'OPTIONS') {
       return;
     }
@@ -289,6 +356,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerBillingRoutes(app, billing.billing);
   registerIncidentRoutes(app, incidents.incidents);
   registerAreaRoutes(app, deps.operations.areas.areas);
+  registerSkillRoutes(app, deps.operations.skills.skills);
   registerClientRoutes(app, clients.clients);
   registerPortabilityRoutes(app, portability.portability);
   registerCaregiverRoutes(app, caregivers.caregivers);

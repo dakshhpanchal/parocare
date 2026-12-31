@@ -37,7 +37,8 @@ function CodeForm({ step, onRestart }: { step: CodeStep; onRestart: () => void }
       onSubmit={form.handleSubmit((values) => verify.mutate(values))}
     >
       <p>
-        We sent a 6-digit code to <strong>{current.sentTo}</strong>. It works for 10 minutes.
+        We sent a 6-digit code to <strong>{current.sentTo}</strong>. Enter it within 10 minutes of
+        entering your password.
       </p>
       {current.demoCode ? (
         <Alert tone="success">

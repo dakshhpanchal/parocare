@@ -1,4 +1,4 @@
-import { bigint, date, integer, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, date, integer, jsonb, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { auditColumns, instant } from '../../../database/columns.js';
 import type { Line, Period } from '../domain/period.js';
@@ -15,6 +15,9 @@ export const timesheetPeriodsTable = pgTable('timesheet_periods', {
   submittedBy: uuid('submitted_by'),
   approvedAt: instant('approved_at'),
   approvedBy: uuid('approved_by'),
+  travelByVisit: jsonb('travel_by_visit').$type<Period['travelByVisit']>(),
+  normalTravelMinutes: integer('normal_travel_minutes'),
+  travelCheck: varchar('travel_check', { length: 20 }).$type<Period['travelCheck']>(),
   ...auditColumns(),
 });
 

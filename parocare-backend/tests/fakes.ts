@@ -51,15 +51,39 @@ export class RecordingLogger implements Logger {
   }
 }
 
+/** A message the mail server has received but not yet answered for. */
+export type HeldSend = { started: Promise<void>; confirm(): void; fail(): void };
+
 export class CapturingMailer implements Mailer {
   readonly sent: Mail[] = [];
   failing = false;
+  private hold: { start(): void; answer: Promise<void> } | null = null;
 
   async send(mail: Mail): Promise<void> {
     if (this.failing) {
       throw new Error('mail provider unavailable');
     }
     this.sent.push(mail);
+    const { hold } = this;
+    this.hold = null;
+    hold?.start();
+    await hold?.answer;
+  }
+
+  /** Keeps the next message waiting, as a slow server does, until the test answers for it. */
+  holdNext(): HeldSend {
+    let start!: () => void;
+    const started = new Promise<void>((resolve) => {
+      start = resolve;
+    });
+    let confirm!: () => void;
+    let fail!: () => void;
+    const answer = new Promise<void>((resolve, reject) => {
+      confirm = resolve;
+      fail = () => reject(new Error('mail provider unavailable'));
+    });
+    this.hold = { start, answer };
+    return { started, confirm, fail };
   }
 
   /** The one-time token in the latest message to an address. */

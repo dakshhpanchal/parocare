@@ -1,12 +1,14 @@
 'use client';
 
 import { ApiError } from '@parocare/api';
-import { useSession } from '@parocare/auth';
+import { useSession, type CodeStep } from '@parocare/auth';
 import { Alert, Button, PageHeader, TextField } from '@parocare/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { authClient } from '@/lib/api';
+
+import { CodeForm } from './code-form';
 
 export function LoginForm() {
   const { status } = useSession();
@@ -15,6 +17,7 @@ export function LoginForm() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<CodeStep | null>(null);
 
   useEffect(() => {
     if (status === 'signedIn') router.replace('/agencies');
@@ -25,8 +28,9 @@ export function LoginForm() {
     setSubmitting(true);
     setError(null);
     try {
-      await authClient.signIn('login', { email, password });
-      router.replace('/agencies');
+      // Every operator gets a code step. The effect above moves on once there is a session.
+      setStep(await authClient.signIn('login', { email, password }));
+      setPassword('');
     } catch (cause) {
       setError(
         cause instanceof ApiError ? cause.message : 'Could not sign in. Try again.',
@@ -34,6 +38,15 @@ export function LoginForm() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (step) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
+        <PageHeader title="Check your email" description="Two-step sign-in for platform operators." />
+        <CodeForm step={step} onRestart={() => setStep(null)} />
+      </main>
+    );
   }
 
   return (

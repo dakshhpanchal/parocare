@@ -29,7 +29,18 @@
 | This fork (`dakshhpanchal/parocare`) deploys to an Azure VM instead, same Docker Compose setup, images built on the fork | Chosen 18 Dec 2026 |
 | The repository stays public | Approved 13 Dec 2026 |
 | Owners and Admins confirm sign-in with a 6-digit emailed code (10 minutes, 5 tries); Schedulers and caregivers don't | Chosen 15 Dec 2026 for the demo; founder to confirm |
+| Five wrong passwords in a row lock the account for 15 minutes, for agency accounts and platform operators alike | Approved 30 Dec 2026 |
+| Platform operators must confirm every sign-in with a second step; a password alone is never enough | Approved 30 Dec 2026; uses the same emailed 6-digit code as Owners and Admins |
+| A sign-in must be finished within 10 minutes of the password being accepted; sending a new code does not extend it | Approved 30 Dec 2026 |
+| A password change, or a new lock, ends every sign-in of that account still waiting for a code | Approved 30 Dec 2026 |
+| Only waiting ends a lock. Locks and their ends are audited, and the person is told. There is no administrator unlock yet | Approved 30 Dec 2026 |
+| Wrong emailed codes never count as wrong passwords. They have their own limit: 5 per sign-in, and a limit across sign-ins | Approved 30 Dec 2026; the numbers of the second limit are open question 4 |
+| Only a completed sign-in, including the code, sets the count of wrong passwords back to zero | Approved 30 Dec 2026 |
 | Caregivers may set their own weekly availability | Chosen 15 Dec 2026 (founder requirements §6.1) |
+| Travel pay is fixed when a pay period is submitted, with a warning first if any drive time is unknown | Approved 31 Dec 2026 |
+| New invoice drafts for a submitted or approved pay period use the drives and normal travel stored with that period | Approved 31 Dec 2026 |
+| An older approved period whose calculated travel doesn't match the travel paid is flagged for manual review. No extra travel is billed for it until a verified amount is entered | Approved 31 Dec 2026 |
+| Only Owners and Admins may stop requiring a credential of every caregiver | Approved 31 Dec 2026 |
 
 ## Scheduling eligibility rules
 
@@ -65,9 +76,11 @@ Chosen by the team on 14 December 2026 (items A1 to A4). The founder still needs
 
 **Areas.** Each agency names its own areas (for example Kitsilano or North Shore) and sets the usual drive between each pair. Inside one area the drive counts as the agency's normal travel time, 15 minutes unless changed in Settings. Each client address and caregiver can have areas.
 
-**Travel pay.** The estimated drive between two visits on the same day is paid at the caregiver's rate and shown as travel on the timesheet. The drive from home to the first visit isn't paid. For example: visits at 9:00 in West and 11:00 in East, 30 minutes apart, pay 30 minutes of travel.
+**Travel pay.** The estimated drive between two visits on the same day is paid at the caregiver's rate and shown as travel on the timesheet. The drive from home to the first visit isn't paid. For example: visits at 9:00 in West and 11:00 in East, 30 minutes apart, pay 30 minutes of travel. The estimate follows today's areas and drive times until the pay period is submitted, and is then fixed. A drive with no known time isn't paid: whoever submits the period is warned and sees which drives they are. Reopening the period works travel out again.
 
-**Travel billing.** Only the minutes above normal travel are billed, and only when the office ticked "Client was told about extra travel" on that visit. With the example above and normal travel of 15 minutes, the East client pays 15 extra minutes if they were told, and nothing extra if not.
+**Travel billing.** Only the minutes above normal travel are billed, and only when the office ticked "Client was told about extra travel" on that visit. With the example above and normal travel of 15 minutes, the East client pays 15 extra minutes if they were told, and nothing extra if not. Once the pay period is submitted, new drafts use the drives and the normal travel kept with it; before that, today's. Drafts already made keep their amounts.
+
+**Travel in older approved periods.** Older versions stored only how much travel was paid, not which drives. An upgrade works the drives out from today's settings and compares them with what was paid, for each caregiver and for employee and contractor work separately. A period that differs anywhere, or whose normal travel was changed after approval, is flagged as a whole. Its visits can be invoiced, without extra travel. An Owner or Admin lifts the flag by entering the drives and the normal travel that applied. The drives have to add up to what was paid, because pay never changes.
 
 **Postal prefixes.** An area can list postal prefixes (the first three characters, like V6K); a prefix belongs to one area. A new or imported address with no area chosen gets the area of its prefix. When an address is edited, the area is filled only if none is chosen and the postal code changed. Existing addresses are never changed in bulk.
 
@@ -105,11 +118,43 @@ Confirmed 13 Dec 2026.
 - Imported clients default to *inquiry* unless the file says otherwise.
 - An import row is a possible duplicate when a client has the same name and the same (or a blank) birth date, or a caregiver has the same email, or the same name and phone number. Duplicates are skipped, never merged.
 
+## Clients and caregivers
+
+Approved 31 Dec 2026 for remediation steps 4 and 5. How each works is in [STEP_4_5.md](./STEP_4_5.md).
+
+| Topic | Decision |
+|---|---|
+| Client status | Inquiry → Active or Discharged. Active, On hold and Hospitalized → each other or Discharged. Discharged → Active. Never back to Inquiry. Every change needs a reason |
+| Possible duplicate client | A warning, not a block, when the name and birth date match, or the name and a contact's phone. "Add anyway" is recorded. Clients are never merged, and another agency's clients are never mentioned |
+| Address and contact | An inquiry needs neither. To become active a client needs an address and a contact with a phone or email. Imports follow the same rule. Existing records are not rewritten; an active client that lacks one shows it |
+| Certificate files | Deferred to a separate task, which needs a storage decision first |
+| Verified credentials | Who verified a credential and when is recorded, with its history. For information only: an unverified credential still counts |
+| Skills | One list per agency, made from the skills in use. Only capitals and spacing are merged automatically; a person reviews any other merge. A skill outside the list is refused |
+| Caregiver contact details | A phone number is required for new, imported and edited caregivers. An email only for someone who signs in. Existing records are asked for it at their next edit, but not to make someone inactive |
+
+## Scheduling and coverage
+
+Approved 31 Dec 2026 for remediation steps 6 and 7. How each works is in [STEP_6_7.md](./STEP_6_7.md). A missing skill stays a hard block, as decided above.
+
+| Topic | Decision |
+|---|---|
+| Entire series | Cancelling includes every part that "This and future" split off. An edit applies only the fields that were changed |
+| Series time edits (M1) | Start and end form one range. When affected visits have different ranges, show the impact and require explicit confirmation before applying one range to all of them |
+| Overnight visits | Only when someone selects "Ends next day". The same start and end time is not valid |
+| Changing a published visit | Needs a reason, which is kept with the old and new values |
+| Service | Free text, required for new visits. Older visits without one are not rewritten |
+| Called-off caregiver | Can't be put back on that visit, without override, while it is on the same date. If the date changes, it is looked at again |
+| Call-off recorded by mistake | Can be corrected with a reason. The entry stays in the history |
+| Call-off timing (L2) | A scheduled visit can be called off until its actual end, including after midnight. A reason is required. From the scheduled start, record the actual time the call came in. Missed visits belong to step 9 |
+| Earliest call received (L3) | For every visit, accept calls from the earlier of the visit creation instant and midnight in the agency timezone 12 weeks before the visit date. Reject earlier times. This validation leaves existing history intact |
+| Escalation | When the last live offer is withdrawn, declined or expires. One named person is responsible for finding cover. No timed rule |
+
 ## Defaults in use; confirm if needed
 
 | Default | Where it matters |
 |---|---|
-| Rates, offer deadlines, geofence and approvers remain unset until an agency configures them | Settings, scheduling, billing |
+| Rates, offer deadlines and approvers remain unset until an agency configures them | Settings, scheduling, billing |
+| There is no geofence setting and no location is collected. Building either needs its own approved decision | Visits |
 | Pay periods default to every two weeks from Monday 5 January 2026; weekly and twice-monthly periods are also available | Timesheets |
 | Owners and Admins approve timesheets; Schedulers may submit | Timesheets |
 | Pay and bill rates remain blank until entered; without rates, totals show hours only | Timesheets and invoice drafts |
@@ -123,6 +168,7 @@ Answered on 13 December 2026; see **Decided** above. Still open:
 1. A domain name for production. Until one is chosen, the deployment uses `sslip.io` names built from the server's IP address.
 2. Which parts of the general [frontend handover](./reference/Frontend-Observability-Handover.md) apply to Parocare.
 3. The region of the server (Oracle VPS, or the Azure VM for this fork). A Canadian region keeps data in Canada, which simplifies the BC privacy (PIPA) review.
+4. How many wrong emailed codes across sign-ins stop new codes, and for how long. It is built with 10 wrong codes in 15 minutes, which nobody has confirmed.
 
 ## Reporting definitions
 

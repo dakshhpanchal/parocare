@@ -3,7 +3,7 @@
 import { Can, Permission, useCan } from '@parocare/permissions';
 import { Button, DataTable, EmptyState, StatusBadge } from '@parocare/ui';
 
-import { areaName, areaOptions, useAreas } from '../../agency/areas/model';
+import { areaName, useAreas } from '../../agency/areas/model';
 import { useRecord } from '../../records/api';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
@@ -25,7 +25,6 @@ export function LocationsTab({ clientId }: { clientId: string }) {
   const path = `/clients/${clientId}/locations`;
   const locations = useRecord<Location[]>(path);
   const areas = useAreas(useCan(Permission.agency.settings.read));
-  const areaChoices = areaOptions(areas.data);
 
   return (
     <>
@@ -34,8 +33,8 @@ export function LocationsTab({ clientId }: { clientId: string }) {
           <FormDialog
             title="Add location"
             trigger={<Button variant="outline">Add location</Button>}
-            schema={locationSchema}
-            fields={locationFields(areaChoices)}
+            schema={locationSchema(areas.data)}
+            fields={locationFields(areas.data)}
             initial={locationValues()}
             write={(values) => ({ method: 'POST', path, body: locationBody(values) })}
             done="Location added"
@@ -83,13 +82,17 @@ export function LocationsTab({ clientId }: { clientId: string }) {
                             Edit
                           </Button>
                         }
-                        schema={locationSchema}
-                        fields={locationFields(areaChoices)}
+                        schema={locationSchema(areas.data, location)}
+                        fields={locationFields(areas.data, location)}
                         initial={locationValues(location)}
                         write={(values) => ({
                           method: 'PATCH',
                           path: `${path}/${location.id}`,
-                          body: { ...locationBody(values), version: location.version },
+                          body: {
+                            ...locationBody(values),
+                            keepArea: values.keepArea,
+                            version: location.version,
+                          },
                         })}
                         done="Location saved"
                       />

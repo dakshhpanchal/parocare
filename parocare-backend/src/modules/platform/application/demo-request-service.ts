@@ -4,6 +4,7 @@ import type { Clock } from '../../../shared/clock/clock.js';
 import { ConcurrentModificationError, NotFoundError } from '../../../shared/errors/domain-error.js';
 import type { OperatorPrincipal } from '../../../shared/http/actor.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
+import { errorCode } from '../../../shared/logging/error-code.js';
 import type { Logger } from '../../../shared/logging/logger.js';
 import type { Mailer } from '../../../shared/mail/mailer.js';
 import type {
@@ -65,7 +66,7 @@ export class DemoRequestService {
       .catch((error: unknown) =>
         logger.error('demo request email failed', {
           requestId: request.id,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorCode(error),
         }),
       );
   }

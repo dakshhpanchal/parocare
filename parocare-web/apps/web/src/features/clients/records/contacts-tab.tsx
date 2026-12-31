@@ -2,12 +2,63 @@
 
 import { Can, Permission } from '@parocare/permissions';
 import { Alert, Button, DataTable, EmptyState } from '@parocare/ui';
+import { z } from 'zod';
 
 import { useRecord, useWrite } from '../../records/api';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
-import { contactBody, contactFields, contactSchema, contactValues } from './forms';
-import type { Contact } from './model';
+import {
+  contactBody,
+  contactFields,
+  contactSchema,
+  contactValues,
+  primaryContactFields,
+} from './forms';
+import { confirmDuplicate, type Contact } from './model';
+
+const removeSchema = z.object({ primaryId: z.string().min(1, 'Choose the new primary contact') });
+
+/** Removing the primary contact when several others could take over. */
+function ReplacePrimary({
+  path,
+  contact,
+  others,
+}: {
+  path: string;
+  contact: Contact;
+  others: readonly Contact[];
+}) {
+  return (
+    <FormDialog
+      title={`Remove ${contact.name}`}
+      description="This is the primary contact. Choose who takes over."
+      trigger={
+        <Button variant="ghost" size="small" aria-label={`Remove ${contact.name}`}>
+          Remove
+        </Button>
+      }
+      schema={removeSchema}
+      initial={{ primaryId: '' }}
+      fields={[
+        {
+          name: 'primaryId',
+          label: 'New primary contact',
+          type: 'select',
+          options: [
+            { value: '', label: 'Choose a contact' },
+            ...others.map(({ id, name }) => ({ value: id, label: name })),
+          ],
+        },
+      ]}
+      write={({ primaryId }) => ({
+        method: 'DELETE',
+        path: `${path}/${contact.id}?primaryId=${primaryId}`,
+      })}
+      done="Contact removed"
+      submit="Remove contact"
+    />
+  );
+}
 
 export function ContactsTab({ clientId }: { clientId: string }) {
   const path = `/clients/${clientId}/contacts`;
@@ -25,6 +76,7 @@ export function ContactsTab({ clientId }: { clientId: string }) {
             fields={contactFields}
             initial={contactValues()}
             write={(values) => ({ method: 'POST', path, body: contactBody(values) })}
+            confirm={confirmDuplicate('Add anyway')}
             done="Contact added"
           />
         </div>
@@ -69,29 +121,49 @@ export function ContactsTab({ clientId }: { clientId: string }) {
                             </Button>
                           }
                           schema={contactSchema}
-                          fields={contactFields}
+                          {...(contact.isPrimary
+                            ? {
+                                description:
+                                  'The primary contact. To change that, make another contact the primary one.',
+                                fields: primaryContactFields,
+                              }
+                            : { fields: contactFields })}
                           initial={contactValues(contact)}
                           write={(values) => ({
                             method: 'PATCH',
                             path: `${path}/${contact.id}`,
                             body: { ...contactBody(values), version: contact.version },
                           })}
+                          confirm={confirmDuplicate('Save anyway')}
                           done="Contact saved"
                         />
                       </Can>
                       <Can need={Permission.clients.contacts.delete}>
-                        <Button
-                          variant="ghost"
-                          size="small"
-                          aria-label={`Remove ${contact.name}`}
-                          onClick={() => {
-                            if (window.confirm(`Remove ${contact.name} from this client?`)) {
-                              remove.mutate({ method: 'DELETE', path: `${path}/${contact.id}` });
-                            }
-                          }}
-                        >
-                          Remove
-                        </Button>
+                        {contact.isPrimary && items.length > 2 ? (
+                          <ReplacePrimary
+                            path={path}
+                            contact={contact}
+                            others={items.filter((item) => item.id !== contact.id)}
+                          />
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="small"
+                            aria-label={`Remove ${contact.name}`}
+                            onClick={() => {
+                              const next =
+                                contact.isPrimary && items.find((item) => item.id !== contact.id);
+                              const then = next ? ` ${next.name} becomes the primary contact.` : '';
+                              if (
+                                window.confirm(`Remove ${contact.name} from this client?${then}`)
+                              ) {
+                                remove.mutate({ method: 'DELETE', path: `${path}/${contact.id}` });
+                              }
+                            }}
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </Can>
                     </div>
                   ),

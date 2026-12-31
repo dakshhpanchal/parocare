@@ -1,25 +1,29 @@
-import { getSupportSessionHeaders, requestSupportTokenRefresh } from '@/features/support/access-state';
-import { API_BASE_URL } from '@/lib/config';
-import { auth, sessionStore } from '@/lib/session';
+import { getSupportSessionHeaders, requestSupportTokenRefresh } from '../support/access-state';
+import { getRequestScope } from '../../lib/api';
+import { API_BASE_URL } from '../../lib/config';
+import { auth, sessionStore } from '../../lib/session';
 
 /** A GET that answers with a file, not JSON. Renews the session once if it has expired. */
 export async function fetchFile(path: string): Promise<Response> {
-  const send = () => {
+  const scope = getRequestScope();
+  const send = async () => {
     const token = sessionStore.getState().token;
-    return fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...getSupportSessionHeaders(),
       },
       credentials: 'include',
     });
+    if (getRequestScope() !== scope) throw new Error('The signed-in account changed. Try again.');
+    return response;
   };
   const response = await send();
-  if (response.status !== 401) return response;
+  if (!scope || response.status !== 401 || getRequestScope() !== scope) return response;
   const refreshed = getSupportSessionHeaders()['x-support-session-id']
     ? await requestSupportTokenRefresh()
     : await auth.restoreForRequest();
-  return refreshed ? send() : response;
+  return refreshed && getRequestScope() === scope ? send() : response;
 }
 
 /** Hands a file to the browser to save. */

@@ -20,6 +20,8 @@ const period = z.object({
   actualMinutes: z.number().int(),
   needsReview: z.number().int(),
   pending: z.number().int(),
+  /** Extra travel is not billed for this period until someone verifies what was paid. */
+  travelToReview: z.boolean(),
 });
 const row = z.object({
   caregiverId: z.uuid(),
@@ -45,6 +47,37 @@ const detail = z.object({
   submittedAt: z.string().nullable(),
   approvedAt: z.string().nullable(),
   rows: z.array(row),
+  /** Drives with no estimate, which are paid as no travel. Empty once approved. */
+  unknownDrives: z.array(
+    z.object({
+      visitId: z.uuid(),
+      caregiverId: z.uuid(),
+      name: z.string(),
+      date: z.string(),
+      startMinute: z.number().int(),
+    }),
+  ),
+  /**
+   * Only for an approved period whose travel could not be matched with what was paid. `waiting`
+   * until a person verifies it. Estimates follow today's settings and are never billed.
+   */
+  travelReview: z
+    .object({
+      waiting: z.boolean(),
+      normalMinutes: z.number().int().nullable(),
+      drives: z.array(
+        z.object({
+          visitId: z.uuid(),
+          caregiverId: z.uuid(),
+          name: z.string(),
+          date: z.string(),
+          startMinute: z.number().int(),
+          estimateMinutes: z.number().int().nullable(),
+          verifiedMinutes: z.number().int().nullable(),
+        }),
+      ),
+    })
+    .nullable(),
 });
 const one = <T extends z.ZodType>(schema: T) => ({ 200: successSchema(schema) });
 
@@ -84,4 +117,26 @@ export function registerTimesheetRoutes(app: FastifyInstance, timesheets: Timesh
       },
     );
   }
+
+  routes.post(
+    `${base}/verify-travel`,
+    {
+      schema: {
+        body: z.strictObject({
+          ...span,
+          version,
+          normalMinutes: z.number().int().min(0).max(120),
+          drives: z
+            .array(z.strictObject({ visitId: z.uuid(), minutes: z.number().int().min(0).max(600) }))
+            .max(5000),
+        }),
+        response: one(ok),
+      },
+    },
+    async (request) => {
+      const { startsOn, endsOn, version: seen, ...entered } = request.body;
+      await timesheets.verifyTravel(actorFrom(request), { startsOn, endsOn }, seen, entered);
+      return success(request.id, {}, 'Travel verified');
+    },
+  );
 }

@@ -187,6 +187,57 @@ describe('API client', () => {
     expect(requestSignal?.aborted).toBe(true);
   });
 
+  it.each([
+    ['agency:userA', 'agency:userB'],
+    ['agency:userA', 'support:session1'],
+    ['support:session1', 'support:session2'],
+    ['support:session1', 'agency:userA'],
+  ])('does not replay a write from %s as %s', async (start, next) => {
+    let scope = start;
+    const fetchMock = respond({ success: false, error: { code: 'UNAUTHENTICATED', message: 'No' }, meta }, 401);
+    const api = createApiClient({
+      baseUrl: 'http://api.test',
+      getToken: () => 'token',
+      getRequestScope: () => scope,
+      onUnauthorized: async () => {
+        scope = next;
+        return true;
+      },
+    });
+    await expect(api.post('/items', { name: 'A' })).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a response after the principal changes before the API replies', async () => {
+    let scope = 'old';
+    const onUnauthorized = vi.fn(async () => true);
+    const fetchMock = vi.fn(async () => {
+      scope = 'new';
+      return Response.json({ success: true, data: 'private', meta });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const api = createApiClient({
+      baseUrl: 'http://api.test',
+      getToken: () => 'token',
+      getRequestScope: () => scope,
+      onUnauthorized,
+    });
+    await expect(api.get('/items')).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('refuses to retry a write without a principal binding', async () => {
+    const fetchMock = respond({ success: false, error: { code: 'UNAUTHENTICATED', message: 'No' }, meta }, 401);
+    const api = createApiClient({
+      baseUrl: 'http://api.test',
+      getToken: () => 'token',
+      onUnauthorized: async () => true,
+    });
+    await expect(api.patch('/items', { name: 'A' })).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('retries once with a new token after a 401', async () => {
     let token = 'old';
     const fetchMock = vi.fn<typeof fetch>(async (_url, init) =>

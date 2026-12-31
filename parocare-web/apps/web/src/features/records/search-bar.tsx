@@ -1,4 +1,5 @@
 import { Button, SelectField, TextField } from '@parocare/ui';
+import type { ReactNode } from 'react';
 
 export function SearchBar({
   label,
@@ -6,12 +7,15 @@ export function SearchBar({
   statuses,
   onSearch,
   onStatus,
+  children,
 }: {
   label: string;
   status: string;
   statuses: ReadonlyArray<{ value: string; label: string }>;
   onSearch: (text: string) => void;
   onStatus: (status: string) => void;
+  /** More filters, beside the status. */
+  children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
@@ -23,7 +27,17 @@ export function SearchBar({
           onSearch(String(new FormData(event.currentTarget).get('q') ?? '').trim());
         }}
       >
-        <TextField label={label} name="q" type="search" />
+        <TextField
+          label={label}
+          name="q"
+          type="search"
+          onChange={(event) => {
+            // Emptying the box, also with its own clear button, brings the whole list back.
+            if (!event.target.value) {
+              onSearch('');
+            }
+          }}
+        />
         <Button type="submit" variant="outline">
           Search
         </Button>
@@ -34,6 +48,7 @@ export function SearchBar({
         onChange={(event) => onStatus(event.target.value)}
         options={[{ value: '', label: 'All' }, ...statuses]}
       />
+      {children}
     </div>
   );
 }

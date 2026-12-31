@@ -32,10 +32,18 @@ const location = {
   accessNotes: null,
   isPrimary: true,
 };
+const first = <T extends { isPrimary: boolean }>({ isPrimary: _, ...details }: T) => details;
+/** An active client comes with an address and someone to reach. */
+const active = {
+  ...profile,
+  status: 'active',
+  contact: first(contact),
+  location: first(location),
+};
 const carer = {
   name: 'Asha Patel',
   email: 'asha@example.com',
-  phone: null,
+  phone: '604-555-0110',
   status: 'active',
   skills: ['Lifting'],
   preferredWeeklyMinutes: 2250,
@@ -64,9 +72,11 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
 
   /** One of every record, for the isolation and permission checks. */
   const seed = async (owner: SignedIn) => {
-    const client = await create(owner, '/clients', { ...profile, status: 'active' });
-    const person = await create(owner, `/clients/${client.id}/contacts`, contact);
-    const place = await create(owner, `/clients/${client.id}/locations`, location);
+    const client = await create(owner, '/clients', active);
+    const [person] = await read(owner, `/clients/${client.id}/contacts`);
+    const [place] = await read(owner, `/clients/${client.id}/locations`);
+    const skill = await create(owner, '/skills', { name: 'Lifting' });
+    const spare = await create(owner, '/skills', { name: 'Spare' });
     const caregiver = await create(owner, '/caregivers', carer);
     const type = await create(owner, '/credential-types', { name: 'First Aid', mandatory: true });
     const engagement = await create(owner, `/caregivers/${caregiver.id}/engagements`, {
@@ -85,7 +95,18 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
       endsOn: '2026-02-13',
       reason: 'Personal',
     });
-    return { client, person, place, caregiver, type, engagement, credential, timeOff };
+    return {
+      client,
+      person,
+      place,
+      caregiver,
+      type,
+      engagement,
+      credential,
+      timeOff,
+      skill,
+      spare,
+    };
   };
 
   type Seed = Awaited<ReturnType<typeof seed>>;
@@ -114,6 +135,8 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
       ['PATCH', c, { ...profile, version: 1 }],
       ['GET', `${c}/status-impact`],
       ['POST', `${c}/status`, { status: 'on_hold', reason: 'x', version: 1 }],
+      ['PATCH', `${c}/expected-return`, { expectedReturnOn: null, reason: 'x', version: 1 }],
+      ['GET', `${c}/health-history`],
       ['GET', `${c}/status-history`],
       ['GET', `${c}/contacts`],
       ['POST', `${c}/contacts`, contact],
@@ -133,11 +156,21 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
       ['GET', `${g}/credentials`],
       ['POST', `${g}/credentials`, credential],
       ['PATCH', `${g}/credentials/${s.credential.id}`, { ...credential, version: 1 }],
+      ['GET', `${g}/credentials/history`],
+      ['POST', `${g}/credentials/${s.credential.id}/verification`, { verified: true, version: 1 }],
+      ['PATCH', `/skills/${s.skill.id}`, { name: 'x', version: 1 }],
+      ['DELETE', `/skills/${s.spare.id}`],
+      ['GET', `/skills/${s.spare.id}/merge-impact?into=${s.skill.id}`],
+      ['POST', `/skills/${s.spare.id}/merge`, { intoId: s.skill.id, confirmed: 'x' }],
       ['GET', `${g}/availability`],
       ['PUT', `${g}/availability`, { weekly: [], exceptions: [], version: 0 }],
       ['POST', `${g}/time-off`, { startsOn: TODAY, endsOn: TODAY, reason: null }],
       ['GET', `/time-off/${s.timeOff.id}/impact`],
-      ['POST', `/time-off/${s.timeOff.id}/decision`, { decision: 'approved', version: 1 }],
+      [
+        'POST',
+        `/time-off/${s.timeOff.id}/decision`,
+        { decision: 'approved', confirmed: 'x', version: 1 },
+      ],
     ];
   };
 
@@ -163,6 +196,7 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
       expect((await call(mine, 'GET', url)).json().pagination.totalItems).toBe(0);
     }
     expect(await read(mine, '/credential-types')).toEqual([]);
+    expect(await read(mine, '/skills')).toEqual([]);
     expect(await read(mine, '/time-off')).toEqual([]);
     // Naming their records from inside my own is refused too.
     const client = await create(mine, '/clients', { ...profile, status: 'inquiry' });
@@ -184,12 +218,14 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
     const all: Array<[Method, string, object?]> = [
       ...routes(s),
       ['GET', '/clients'],
-      ['POST', '/clients', { ...profile, status: 'active' }],
+      ['POST', '/clients', active],
       ['GET', '/caregivers'],
       ['POST', '/caregivers', carer],
       ['GET', '/credential-types'],
       ['POST', '/credential-types', { name: 'CPR', mandatory: false }],
       ['GET', '/time-off'],
+      ['GET', '/skills'],
+      ['POST', '/skills', { name: 'CPR' }],
     ];
 
     for (const [method, url, body] of all) {
@@ -200,7 +236,11 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
 
   it('keeps status history and never rewrites it', async () => {
     const owner = await h.agency('status');
-    const client = await create(owner, '/clients', { ...profile, status: 'inquiry' });
+    const client = await create(owner, '/clients', {
+      ...profile,
+      ...{ contact: active.contact, location: active.location },
+      status: 'inquiry',
+    });
     const change = (status: string, reason: string, version: number) =>
       call(owner, 'POST', `/clients/${client.id}/status`, { status, reason, version });
 
@@ -268,6 +308,16 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
     expect(await read(owner, url)).toMatchObject({ ...body, version: 1 });
     expect(await h.count("audit_log WHERE details::text LIKE '%Confidential%'")).toBe(0);
     expect(await h.count("audit_log WHERE action = 'clients.requirements.created'")).toBe(1);
+
+    // Lists sent again with the same content did not change.
+    const saved = await call(owner, 'PUT', url, { ...body, careNotes: 'Other', version: 1 });
+    expect(saved.statusCode).toBe(200);
+    expect(
+      await h.count(
+        `audit_log WHERE action = 'clients.requirements.updated'
+         AND tenant_id = '${owner.tenantId}' AND details->'changed' = '["careNotes"]'`,
+      ),
+    ).toBe(1);
   });
 
   it('allows one engagement at a time', async () => {
@@ -297,12 +347,22 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
     const summary = async () =>
       (await call(owner, 'GET', '/caregivers')).json().data[0].credentials;
 
-    expect(await summary()).toEqual({ expired: 0, expiring: 0, missingMandatory: 1 });
+    expect(await summary()).toEqual({
+      expired: 0,
+      expiring: 0,
+      notYetValid: 0,
+      missingMandatory: 1,
+    });
     const body = { credentialTypeId: cpr.id, reference: null, issuedOn: null };
     expect((await create(owner, url, { ...body, expiresOn: '2026-02-10' })).status).toBe(
       'expiring',
     );
-    expect(await summary()).toEqual({ expired: 0, expiring: 1, missingMandatory: 0 });
+    expect(await summary()).toEqual({
+      expired: 0,
+      expiring: 1,
+      notYetValid: 0,
+      missingMandatory: 0,
+    });
 
     const duplicate = await call(owner, 'POST', '/credential-types', {
       name: 'first aid',
@@ -330,7 +390,12 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
     expect(await read(owner, url)).toMatchObject({ ...week, version: 1 });
 
     const decide = `/time-off/${s.timeOff.id}/decision`;
-    const approved = await call(owner, 'POST', decide, { decision: 'approved', version: 1 });
+    const { token } = await read(owner, `/time-off/${s.timeOff.id}/impact`);
+    const approved = await call(owner, 'POST', decide, {
+      decision: 'approved',
+      confirmed: token,
+      version: 1,
+    });
     expect(approved.json().data).toMatchObject({
       status: 'approved',
       caregiverName: 'Asha Patel',
@@ -364,7 +429,7 @@ describe.each(engines)('clients and caregivers on $engine', ({ open, concurrent 
 
   it.runIf(concurrent)('keeps engagements apart when two are added at once', async () => {
     const owner = await h.agency('engagement-race');
-    const caregiver = await create(owner, '/caregivers', carer);
+    const caregiver = await create(owner, '/caregivers', { ...carer, skills: [] });
     const url = `/caregivers/${caregiver.id}/engagements`;
     const body = { type: 'employee', startsOn: '2026-01-01', endsOn: null };
 

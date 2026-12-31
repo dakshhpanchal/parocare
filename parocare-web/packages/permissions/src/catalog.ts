@@ -32,6 +32,7 @@ export const Permission = {
       create: 'caregivers.profiles.create',
       read: 'caregivers.profiles.read',
       update: 'caregivers.profiles.update',
+      linkAccount: 'caregivers.profiles.linkAccount',
     },
     engagements: {
       read: 'caregivers.engagements.read',

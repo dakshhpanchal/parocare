@@ -1,11 +1,14 @@
 import { MINUTES_PER_DAY, weekday } from '../../../shared/eligibility/dates.js';
-import type {
-  EngagementPeriod,
-  FindingCode,
-  VisitSlot,
+import {
+  INVALID_DURATION,
+  type EngagementPeriod,
+  type FindingCode,
+  type VisitSlot,
 } from '../../../shared/eligibility/policy.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { RecordMeta } from '../../../shared/persistence/record-store.js';
+import type { AgencyTime } from '../../../shared/time/agency-clock.js';
+import { elapsedMinutes, toInstant } from '../../../shared/time/zoned.js';
 
 export const VISIT_STATUSES = ['scheduled', 'in_progress', 'completed', 'cancelled'] as const;
 export const SCOPES = ['this', 'future', 'all'] as const;
@@ -42,7 +45,22 @@ export type Visit = RecordMeta &
     extraTravelAgreed: boolean;
     /** What the family agreed when an EP1 visit was moved to another day. */
     moveNote: string | null;
+    /** The staff member finding cover while nobody is assigned. */
+    coverOwnerId: string | null;
   };
+
+/** What a person changes about a visit by editing it. */
+export type VisitEdit = VisitTerms & Pick<Visit, 'date' | 'caregiverId'>;
+
+/** Why a visit was changed, with each changed field before and after. Only ever added to. */
+export type VisitChangeEntry = RecordMeta & {
+  visitId: string;
+  reason: string;
+  before: Partial<VisitEdit>;
+  after: Partial<VisitEdit>;
+  /** Assigned by the database, in the order entries were added. */
+  seq?: number;
+};
 
 export type VisitSeries = RecordMeta &
   VisitTerms & {
@@ -53,6 +71,8 @@ export type VisitSeries = RecordMeta &
     startsOn: string;
     endsOn: string | null;
     generatedThrough: string | null;
+    /** The first part, when "this and future" split this one off it. */
+    rootId: string | null;
   };
 
 /** Blocks an authorized person may override with a reason. Never a clash or an exclusion. */
@@ -62,15 +82,50 @@ export function slotOf(visit: Pick<Visit, 'date' | 'startMinute' | 'endMinute'>)
   return { date: visit.date, startMinute: visit.startMinute, endMinute: visit.endMinute };
 }
 
-export function assertTimes({ startMinute, endMinute }: VisitTerms): void {
+/** Whether a visit's time is up, also when it began the evening before. */
+export function isOver(visit: Pick<Visit, 'date' | 'endMinute'>, now: AgencyTime): boolean {
+  return toInstant(now.timezone, { date: visit.date, minute: visit.endMinute }) <= now.instant;
+}
+
+export function hasStarted(visit: Pick<Visit, 'date' | 'startMinute'>, now: AgencyTime): boolean {
+  return toInstant(now.timezone, { date: visit.date, minute: visit.startMinute }) <= now.instant;
+}
+
+export function assertDuration(visit: VisitSlot, timezone: string): void {
+  if (elapsedMinutes(timezone, visit) <= 0) {
+    throw new ValidationError(visit.date + ': ' + INVALID_DURATION);
+  }
+}
+
+export function assertTimes({
+  startMinute,
+  endMinute,
+}: Pick<VisitTerms, 'startMinute' | 'endMinute'>): void {
   if (
     startMinute < 0 ||
     startMinute >= MINUTES_PER_DAY ||
     endMinute <= startMinute ||
-    endMinute > startMinute + MINUTES_PER_DAY
+    endMinute >= startMinute + MINUTES_PER_DAY
   ) {
-    throw new ValidationError('A visit must end after it starts, within 24 hours');
+    throw new ValidationError('A visit must end after it starts, and be shorter than 24 hours');
   }
+}
+
+const EDITED = [
+  'date',
+  'startMinute',
+  'endMinute',
+  'locationId',
+  'service',
+  'instructions',
+  'caregiverId',
+] as const;
+
+/** Of what a person can edit, the fields that differ, as they are in `after`. */
+export function editedFields(before: VisitEdit, after: VisitEdit): Partial<VisitEdit> {
+  return Object.fromEntries(
+    EDITED.filter((field) => before[field] !== after[field]).map((field) => [field, after[field]]),
+  );
 }
 
 export function occursOn(series: VisitSeries, date: string): boolean {

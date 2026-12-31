@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
@@ -47,17 +48,18 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       dateOfBirth: null,
       serviceNotes: null,
       status: 'active',
+      contact: CONTACT,
+      location: {
+        label: 'Home',
+        addressLine1: '1 Oak',
+        addressLine2: null,
+        city: 'Vancouver',
+        province: 'BC',
+        postalCode: 'V6H 1C1',
+        accessNotes: null,
+      },
     });
-    const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, {
-      label: 'Home',
-      addressLine1: '1 Oak',
-      addressLine2: null,
-      city: 'Vancouver',
-      province: 'BC',
-      postalCode: 'V6H',
-      accessNotes: null,
-      isPrimary: true,
-    });
+    const [place] = await ok(owner, 'GET', `/clients/${client.id}/locations`);
     const people: Record<string, { id: string; actor: SignedIn }> = {};
     for (const [name, type, rate] of [
       ['Asha', 'employee', 2500],
@@ -67,7 +69,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       const p = await ok(owner, 'POST', '/caregivers', {
         name,
         email,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -78,7 +80,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
         endsOn: null,
         payRateCents: rate,
       });
-      await ok(owner, 'POST', `/caregivers/${p.id}/invitation`);
+      await ok(owner, 'POST', `/caregivers/${p.id}/invitation`, { version: p.version });
       await h.worker.drain();
       const actor = h.signedIn(
         await h.post('/api/v1/auth/invitations/accept', {
@@ -99,7 +101,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
         locationId: place.id,
         startMinute: start,
         endMinute: end,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         clientId: client.id,
         date,
@@ -109,6 +111,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       await code(owner, 'POST', '/schedule/publication', { date });
       if (who === 'Priya') {
         await ok(owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+          version: (await ok(owner, 'GET', `/schedule/visits/${made.id}`)).version,
           caregiverId: people.Priya!.id,
           deadlineMinutes: 60,
           message: null,
@@ -347,7 +350,11 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
 
     it('keeps employee and contractor lines separate when a caregiver switches engagement mid-period', async () => {
       const w = await setup();
-      const [employeeEng] = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}/engagements`);
+      const [employeeEng] = await ok(
+        w.owner,
+        'GET',
+        `/caregivers/${w.people.Asha!.id}/engagements`,
+      );
       await ok(w.owner, 'PATCH', `/caregivers/${w.people.Asha!.id}/engagements/${employeeEng.id}`, {
         type: 'employee',
         startsOn: '2025-12-01',
@@ -367,7 +374,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
         locationId: w.place.id,
         startMinute: 540,
         endMinute: 600,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         clientId: w.client.id,
         date: '2026-01-13',
@@ -376,6 +383,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       });
       await code(w.owner, 'POST', '/schedule/publication', { date: '2026-01-13' });
       await ok(w.owner, 'POST', `/coverage/visits/${conVisit.id}/offers`, {
+        version: (await ok(w.owner, 'GET', `/schedule/visits/${conVisit.id}`)).version,
         caregiverId: w.people.Asha!.id,
         deadlineMinutes: 60,
         message: null,
@@ -782,6 +790,11 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       ['POST', '/timesheets/submit', PERIOD],
       ['POST', '/timesheets/approve', { ...PERIOD, version: 1 }],
       ['POST', '/timesheets/reopen', { ...PERIOD, version: 1 }],
+      [
+        'POST',
+        '/timesheets/verify-travel',
+        { ...PERIOD, version: 1, normalMinutes: 15, drives: [] },
+      ],
       ['GET', '/billing/agreements'],
       ['GET', '/billing/drafts'],
       ['GET', '/incidents'],

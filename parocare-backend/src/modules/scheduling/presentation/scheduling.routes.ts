@@ -14,7 +14,11 @@ import {
 import type { Idempotent } from '../../../shared/http/idempotent.js';
 import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, pageQueryShape, successSchema } from '../../../shared/http/schemas.js';
-import type { SchedulingService, VisitView } from '../application/scheduling-service.js';
+import {
+  CHANGED_FIELDS,
+  type SchedulingService,
+  type VisitView,
+} from '../application/scheduling-service.js';
 import { SCOPES, VISIT_STATUSES } from '../domain/visit.js';
 
 const minute = z.number().int().min(0).max(2880);
@@ -25,6 +29,8 @@ const termsBody = {
   service: optionalText(200),
   instructions: optionalText(5000),
 };
+/** Only visits made before a service was required can lack one. */
+const newTermsBody = { ...termsBody, service: requiredText(200) };
 const reason = optionalText(500);
 const scope = z.enum(SCOPES);
 
@@ -48,6 +54,10 @@ export const visitSchema = z.object({
   overrideReason: z.string().nullable(),
   published: z.boolean(),
   escalated: z.boolean(),
+  scheduledMinutes: z.number().int(),
+  started: z.boolean(),
+  /** Its time is up, so it can be neither covered nor called off. */
+  ended: z.boolean(),
   cancelReason: z.string().nullable(),
   priority: z.enum(['EP0', 'EP1']),
   extraTravelAgreed: z.boolean(),
@@ -65,15 +75,19 @@ export function visitBody(visit: VisitView) {
 }
 
 const bulk = {
+  unreachable: z.array(z.string()),
   changed: z.number().int(),
   leftOpen: z.array(z.object({ date: z.string(), reason: z.string() })),
 };
 const summary = z.object({
   weekStart: z.string(),
   ready: z.number().int(),
+  remainingDrafts: z.number().int(),
   open: z.number().int(),
   alreadyPublished: z.number().int(),
   caregivers: z.number().int(),
+  notified: z.array(z.string()),
+  publishedEarlier: z.array(z.string()),
   unreachable: z.array(z.string()),
   conflicts: z.array(
     z.object({
@@ -81,6 +95,51 @@ const summary = z.object({
       date: z.string(),
       clientName: z.string(),
       message: z.string(),
+    }),
+  ),
+});
+const timeImpact = z.object({
+  affected: z.array(
+    z.object({
+      visitId: z.uuid(),
+      date: calendarDate,
+      startMinute: minute,
+      endMinute: minute,
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+    }),
+  ),
+  lostAssignments: z.array(
+    z.object({
+      visitId: z.uuid(),
+      date: calendarDate,
+      startMinute: minute,
+      endMinute: minute,
+      caregiverName: z.string(),
+      reason: z.string(),
+    }),
+  ),
+  groups: z.array(
+    z.object({
+      startMinute: z.number().int(),
+      endMinute: z.number().int(),
+      visits: z.number().int(),
+      from: z.string(),
+      to: z.string().nullable(),
+    }),
+  ),
+  token: z.string().nullable(),
+});
+const change = z.object({
+  id: z.uuid(),
+  reason: z.string(),
+  at: z.string(),
+  by: z.string().nullable(),
+  changes: z.array(
+    z.object({
+      field: z.enum(CHANGED_FIELDS as [string, ...string[]]),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
     }),
   ),
 });
@@ -215,7 +274,7 @@ export function registerSchedulingRoutes(
     {
       schema: {
         body: z.strictObject({
-          ...termsBody,
+          ...newTermsBody,
           clientId: z.uuid(),
           date: calendarDate,
           caregiverId: z.uuid().nullable(),
@@ -235,7 +294,7 @@ export function registerSchedulingRoutes(
     {
       schema: {
         body: z.strictObject({
-          ...termsBody,
+          ...newTermsBody,
           clientId: z.uuid(),
           caregiverId: z.uuid().nullable(),
           weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
@@ -257,6 +316,58 @@ export function registerSchedulingRoutes(
     success(request.id, visitBody(await scheduling.get(actorFrom(request), request.params.id))),
   );
 
+  routes.get(
+    `${visits}/:id/changes`,
+    { schema: { params, response: one(z.array(change)) } },
+    async (request) =>
+      success(request.id, await scheduling.history(actorFrom(request), request.params.id)),
+  );
+
+  routes.get(
+    `${visits}/:id/time-impact`,
+    {
+      schema: {
+        params,
+        querystring: z.object({
+          startMinute: z.coerce.number().pipe(minute),
+          endMinute: z.coerce.number().pipe(minute),
+          scope: scope.exclude(['this']),
+          caregiverId: z.union([z.uuid(), z.literal('open')]).optional(),
+          locationId: z.uuid().optional(),
+        }),
+        response: one(timeImpact),
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        await scheduling.timeImpact(actorFrom(request), request.params.id, request.query),
+      ),
+  );
+
+  // Send the entire draft in a body so service and care instructions stay out of URLs.
+  routes.post(
+    `${visits}/:id/time-impact`,
+    {
+      schema: {
+        params,
+        body: z.strictObject({
+          ...termsBody,
+          date: calendarDate,
+          caregiverId: z.uuid().nullable(),
+          scope: scope.exclude(['this']),
+          version,
+        }),
+        response: one(timeImpact),
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        await scheduling.timeImpact(actorFrom(request), request.params.id, request.body),
+      ),
+  );
+
   routes.put(
     `${visits}/:id`,
     {
@@ -268,6 +379,9 @@ export function registerSchedulingRoutes(
           caregiverId: z.uuid().nullable(),
           scope,
           overrideReason: reason,
+          changeReason: reason.default(null),
+          // The token of the time impact that was confirmed.
+          confirmedTimes: optionalText(100).default(null),
           version,
         }),
         response: one(z.object({ visit: visitSchema, ...bulk })),

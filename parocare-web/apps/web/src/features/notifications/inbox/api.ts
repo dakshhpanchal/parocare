@@ -1,9 +1,11 @@
 import type { paths } from '@parocare/api';
 import { useSession } from '@parocare/auth';
 import { Permission } from '@parocare/permissions';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
-import { api } from '@/lib/api';
+import { api } from '../../../lib/api';
+import { useCheckedQuery } from '../../records/api';
 
 type Data<T> = T extends { content: { 'application/json': { data: infer D } } } ? D : never;
 type Base = '/api/v1/notifications';
@@ -31,25 +33,38 @@ export function useUnreadCount() {
   });
 }
 
-export function useInbox(page: number, pageSize: number) {
-  const key = useKey();
-  return useQuery({
-    queryKey: [...key, 'inbox', page],
-    queryFn: ({ signal }) => api.getPage<Notification>(base, { signal, query: { page, pageSize } }),
-    placeholderData: keepPreviousData,
-    refetchInterval: POLL_MS,
+/**
+ * Notices and follow-ups hold names, addresses, visit times and what the office typed, so they
+ * follow the same five-minute rule as a caregiver's own records.
+ */
+function useCheckedPage<T>(
+  list: 'inbox' | 'followUps',
+  path: string,
+  query: { page: number; pageSize: number },
+  enabled: boolean,
+) {
+  const { user } = useSession();
+  const userId = user?.id;
+  const { page, pageSize } = query;
+  const queryKey = useMemo(
+    () => ['notifications', userId, list, page, pageSize],
+    [userId, list, page, pageSize],
+  );
+  return useCheckedQuery({
+    queryKey,
+    load: (signal) => api.getPage<T>(path, { signal, query: { page, pageSize } }),
+    everyMs: POLL_MS,
+    enabled,
+    keepPrevious: true,
   });
 }
 
+export function useInbox(page: number, pageSize: number, enabled: boolean) {
+  return useCheckedPage<Notification>('inbox', base, { page, pageSize }, enabled);
+}
+
 export function useFollowUps(page: number, pageSize: number) {
-  const key = useKey();
-  return useQuery({
-    queryKey: [...key, 'followUps', page],
-    queryFn: ({ signal }) =>
-      api.getPage<FollowUp>(`${base}/follow-ups`, { signal, query: { page, pageSize } }),
-    placeholderData: keepPreviousData,
-    refetchInterval: POLL_MS,
-  });
+  return useCheckedPage<FollowUp>('followUps', `${base}/follow-ups`, { page, pageSize }, true);
 }
 
 function useRefreshing<Input>(change: (input: Input) => Promise<unknown>) {

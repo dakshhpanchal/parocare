@@ -13,12 +13,10 @@ import {
 } from '@parocare/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
-import { useRecord, useWrite } from '../../records/api';
+import { useRecord } from '../../records/api';
 import { addDays, dayLabel, timeRange } from '../../records/clock-text';
 import { Loaded } from '../../records/query-state';
-import { blankToNull } from '../../records/values';
 import {
   hasWarnings,
   rowsFor,
@@ -81,36 +79,11 @@ function Grid({
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const write = useWrite();
   const canCreate = useCan(Permission.scheduling.visits.create);
   const rows = rowsFor(view, searchVisits(week.visits, search)).filter((row) =>
     row.visits.some((item) => days.includes(item.date)),
   );
   const visit = week.visits.find((item) => item.id === selected);
-
-  async function makeOpen(target: Visit) {
-    try {
-      await write.mutateAsync({
-        method: 'PUT',
-        path: `/schedule/visits/${target.id}`,
-        body: {
-          locationId: target.locationId,
-          startMinute: target.startMinute,
-          endMinute: target.endMinute,
-          service: blankToNull(target.service ?? ''),
-          instructions: blankToNull(target.instructions ?? ''),
-          date: target.date,
-          caregiverId: null,
-          scope: 'this',
-          overrideReason: null,
-          version: target.version,
-        },
-      });
-      toast.success('The visit is open');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not change the visit');
-    }
-  }
 
   return (
     <>
@@ -212,7 +185,6 @@ function Grid({
               visit: null,
             })
           }
-          onOpenShift={(target) => void makeOpen(target)}
         />
       ) : null}
       {editing ? (
@@ -246,6 +218,7 @@ function Schedule() {
   const [span, setSpan] = useState<Span>('week');
   const [view, setView] = useState<View>('client');
   const [search, setSearch] = useState('');
+  const [wanted, setWanted] = useState('');
   const week = useRecord<Week>(`/schedule/week${focus ? `?date=${focus}` : ''}`);
   return (
     <Loaded query={week}>
@@ -289,6 +262,27 @@ function Schedule() {
                   ? `${dayLabel(data.weekStart)} – ${dayLabel(addDays(data.weekStart, 6))}`
                   : dayLabel(day)}
               </p>
+              {/* Goes there on request: a date field also reports every year typed on the way. */}
+              <form
+                className="flex items-end gap-1"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (wanted) {
+                    setFocus(wanted);
+                    setWanted('');
+                  }
+                }}
+              >
+                <TextField
+                  label="Go to date"
+                  type="date"
+                  value={wanted}
+                  onChange={(event) => setWanted(event.target.value)}
+                />
+                <Button type="submit" variant="outline">
+                  Go
+                </Button>
+              </form>
               <SelectField
                 label="Show"
                 value={span}

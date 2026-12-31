@@ -2,9 +2,11 @@
 
 import { Can, Permission, useCan } from '@parocare/permissions';
 import {
+  Alert,
   Button,
   DataTable,
   Details,
+  EmptyState,
   NoAccessState,
   PageHeader,
   StatusBadge,
@@ -21,10 +23,18 @@ import { AgreementsTable } from '../../billing/agreements/agreements-table';
 import { ContactsTab } from './contacts-tab';
 import { profileBody, profileFields, profileSchema, profileValues } from './forms';
 import { LocationsTab } from './locations-tab';
-import { STATUSES, type Client, type StatusChange } from './model';
+import {
+  confirmDuplicate,
+  HEALTH_FIELDS,
+  momentText,
+  STATUSES,
+  type Client,
+  type HealthChange,
+  type StatusChange,
+} from './model';
 import { RequirementsTab } from './requirements-tab';
 import { VisitsTab } from './visits-tab';
-import { StatusDialog } from './status-dialog';
+import { ExpectedReturn, StatusDialog } from './status-dialog';
 
 function ProfileTab({ client }: { client: Client }) {
   return (
@@ -53,6 +63,7 @@ function ProfileTab({ client }: { client: Client }) {
               path: `/clients/${client.id}`,
               body: { ...profileBody(values), version: client.version },
             })}
+            confirm={confirmDuplicate('Save anyway')}
             done="Profile saved"
           />
         </div>
@@ -73,7 +84,7 @@ function HistoryTab({ clientId }: { clientId: string }) {
           columns={[
             {
               header: 'Date',
-              cell: (item) => new Date(item.changedAt).toLocaleDateString('en-CA'),
+              cell: (item) => momentText(item.changedAt),
             },
             {
               header: 'From',
@@ -81,12 +92,48 @@ function HistoryTab({ clientId }: { clientId: string }) {
             },
             { header: 'To', cell: (item) => STATUSES[item.toStatus].label },
             { header: 'Reason', cell: (item) => item.reason },
+            { header: 'Expected return', cell: (item) => formatDate(item.expectedReturnOn) || '—' },
+            { header: 'Changed by', cell: (item) => item.changedBy ?? 'Unknown' },
           ]}
         />
       )}
     </Loaded>
   );
 }
+
+function HealthHistoryTab({ clientId }: { clientId: string }) {
+  const history = useRecord<HealthChange[]>(`/clients/${clientId}/health-history`);
+  return (
+    <Loaded query={history}>
+      {(items) =>
+        items.length === 0 ? (
+          <EmptyState
+            title="No changes recorded"
+            message="Changes to allergies, medical notes and the care plan appear here."
+          />
+        ) : (
+          <DataTable
+            caption="Health history"
+            rows={items}
+            rowKey={(item) => item.id}
+            columns={[
+              { header: 'Date', cell: (item) => momentText(item.changedAt) },
+              { header: 'Detail', cell: (item) => HEALTH_FIELDS[item.field] },
+              { header: 'Before', cell: (item) => item.before ?? '—' },
+              { header: 'After', cell: (item) => item.after ?? '—' },
+              { header: 'Changed by', cell: (item) => item.changedBy ?? 'Unknown' },
+            ]}
+          />
+        )
+      }
+    </Loaded>
+  );
+}
+
+const MISSING = {
+  address: 'an address (Locations tab)',
+  contact: 'a contact with a phone number or email (Contacts tab)',
+} as const;
 
 function Detail({ id }: { id: string }) {
   const client = useRecord<Client>(`/clients/${id}`);
@@ -123,6 +170,11 @@ function Detail({ id }: { id: string }) {
             content: <AgreementsTable clientId={id} />,
           },
           { value: 'history', label: 'Status history', content: <HistoryTab clientId={id} /> },
+          {
+            value: 'health-history',
+            label: 'Health history',
+            content: <HealthHistoryTab clientId={id} />,
+          },
         ];
         return (
           <>
@@ -139,6 +191,13 @@ function Detail({ id }: { id: string }) {
                 {STATUSES[record.status].label}
               </StatusBadge>
             </div>
+            {record.status === 'hospitalized' ? <ExpectedReturn client={record} /> : null}
+            {record.missing.length > 0 ? (
+              <Alert>
+                This client is active but is missing{' '}
+                {record.missing.map((detail) => MISSING[detail]).join(' and ')}. Please add it.
+              </Alert>
+            ) : null}
             <Tabs label="Client record" tabs={tabs.filter((tab) => tab !== false)} />
           </>
         );

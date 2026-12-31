@@ -97,7 +97,7 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  // Owners and Admins get a code step; the test API runs in demo mode, so the code is shown.
+  // Owners, Admins and operators get a code step; the test API runs in demo mode, so the code is shown.
   const demo = page.getByText(/Demo mode: your code is/);
   const done = await Promise.race([
     demo.waitFor().then(() => 'code' as const),
@@ -113,4 +113,22 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
     await page.getByLabel('Sign-in code').fill(code);
     await page.getByRole('button', { name: 'Verify and sign in' }).click();
   }
+}
+
+/** From an open client with an address: adds someone to reach, then makes the client active. */
+export async function activateClient(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Contacts' }).click();
+  await page.getByRole('button', { name: 'Add contact' }).click();
+  const contact = page.getByRole('dialog', { name: 'Add contact' });
+  await contact.getByLabel('Name').fill('David Chen');
+  await contact.getByLabel('Phone').fill('604-555-0100');
+  await contact.getByRole('button', { name: 'Save' }).click();
+  // The first contact is the primary one without being asked.
+  await expect(page.getByRole('cell', { name: 'David Chen (primary)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change status' }).click();
+  const status = page.getByRole('dialog', { name: 'Change client status' });
+  await status.getByLabel('New status').selectOption('active');
+  await status.getByLabel('Reason').fill('Agreement signed');
+  await status.getByRole('button', { name: 'Confirm status' }).click();
+  await expect(status).toHaveCount(0);
 }

@@ -1,4 +1,4 @@
-import type { TravelLookup } from '../../shared/application/ports.js';
+import type { AuthorizeSensitive, TravelLookup } from '../../shared/application/ports.js';
 import { DrizzleRecordStore } from '../../database/drizzle-record-store.js';
 import type { DatabaseContext } from '../../database/transaction.js';
 import type { Records } from '../../shared/application/records.js';
@@ -10,11 +10,13 @@ import {
   type PeriodSettings,
 } from './application/timesheet-service.js';
 import type { Line, Period } from './domain/period.js';
+import { DrizzlePaidTravel } from './infrastructure/paid-travel.js';
 import { timesheetLinesTable, timesheetPeriodsTable } from './infrastructure/tables.js';
 
 export function createTimesheetsModule(deps: {
   database: DatabaseContext;
   records: Records;
+  authorizeSensitive: AuthorizeSensitive;
   reviews: ReviewService;
   rates: PayRates;
   settings: PeriodSettings;
@@ -43,6 +45,8 @@ export function createTimesheetsModule(deps: {
       deps.records,
       deps.clock,
       deps.travel,
+      new DrizzlePaidTravel(deps.database),
+      deps.authorizeSensitive,
     ),
   };
 }

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -67,18 +68,19 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         dateOfBirth: null,
         serviceNotes: null,
         status: 'active',
+        contact: CONTACT,
+        location: {
+          label: 'Home',
+          addressLine1: '1 Oak',
+          addressLine2: null,
+          city: 'Vancouver',
+          province: 'BC',
+          postalCode: 'V6H 1C1',
+          accessNotes: null,
+          areaId,
+        },
       });
-      const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, {
-        label: 'Home',
-        addressLine1: '1 Oak',
-        addressLine2: null,
-        city: 'Vancouver',
-        province: 'BC',
-        postalCode: 'V6H',
-        accessNotes: null,
-        isPrimary: true,
-        areaId,
-      });
+      const [place] = await ok(owner, 'GET', `/clients/${client.id}/locations`);
       await ok(owner, 'PUT', `/clients/${client.id}/requirements`, requirements(needs));
       return { ...client, locationId: place.id };
     };
@@ -93,7 +95,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
       const person = await ok(owner, 'POST', '/caregivers', {
         name,
         email,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -107,7 +109,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
       });
       let actor: SignedIn | null = null;
       if (login) {
-        await ok(owner, 'POST', `/caregivers/${person.id}/invitation`);
+        await ok(owner, 'POST', `/caregivers/${person.id}/invitation`, { version: person.version });
         await h.worker.drain();
         actor = h.signedIn(
           await h.post('/api/v1/auth/invitations/accept', {
@@ -132,7 +134,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         date,
         startMinute: start,
         endMinute: end,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         caregiverId,
         overrideReason: null,
@@ -175,7 +177,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
       await message(w.owner, 'PATCH', `/caregivers/${w.people.Ben!.id}`, {
         name: 'Ben',
         email: `ben@${w.label}.test`,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -190,7 +192,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         addressLine2: null,
         city: 'Vancouver',
         province: 'BC',
-        postalCode: 'V6H',
+        postalCode: 'V6H 1C1',
         accessNotes: null,
         isPrimary: false,
         areaId: other.west.id,
@@ -207,7 +209,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     const profile = (areaIds: string[], version: number) => ({
       name: 'Asha',
       email: `asha@${w.label}.test`,
-      phone: null,
+      phone: '604-555-0110',
       status: 'active',
       skills: [],
       preferredWeeklyMinutes: null,
@@ -226,35 +228,21 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     );
 
     // Removing an area clears its travel times.
-    await ok(w.owner, 'DELETE', `/agency/areas/${w.east.id}`);
+    const { token } = await ok(w.owner, 'GET', `/agency/areas/${w.east.id}/impact`);
+    await ok(w.owner, 'DELETE', `/agency/areas/${w.east.id}?confirmed=${token}`);
     expect(await ok(w.owner, 'GET', '/agency/areas')).toMatchObject({
       areas: [{ name: 'West' }],
       travel: [],
     });
 
-    // Records still in the removed area can be saved; the old area is dropped.
+    // Nothing is left in the removed area.
     const [home] = await ok(w.owner, 'GET', `/clients/${w.james.id}/locations`);
-    expect(home.areaId).toBe(w.east.id);
-    const saved = await ok(w.owner, 'PATCH', `/clients/${w.james.id}/locations/${home.id}`, {
-      label: home.label,
-      addressLine1: home.addressLine1,
-      addressLine2: null,
-      city: home.city,
-      province: home.province,
-      postalCode: home.postalCode,
-      accessNotes: null,
-      isPrimary: true,
-      areaId: w.east.id,
-      version: home.version,
-    });
-    expect(saved.areaId).toBeNull();
-    const kept = await ok(
-      w.owner,
-      'PATCH',
-      `/caregivers/${w.people.Asha!.id}`,
-      profile([w.west.id, w.east.id], both.version),
-    );
-    expect(kept.areaIds).toEqual([w.west.id]);
+    expect(home.areaId).toBeNull();
+    const asha = await ok(w.owner, 'GET', `/caregivers/${w.people.Asha!.id}`);
+    expect(asha.areaIds).toEqual([w.west.id]);
+    // A form opened before the removal is out of date.
+    const stale = profile([w.west.id, w.east.id], both.version);
+    expect(await code(w.owner, 'PATCH', `/caregivers/${asha.id}`, stale)).toBe('CONFLICT');
   });
 
   it('blocks a missing skill or a strict gender rule, and warns about the rest', async () => {
@@ -278,6 +266,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     expect(await codes('Asha')).toEqual(expect.arrayContaining(['outsideArea']));
     expect(await codes('Asha', w.margaret)).not.toContain('outsideArea');
 
+    await ok(w.owner, 'POST', '/skills', { name: 'Lifting' });
     await ok(
       w.owner,
       'PUT',
@@ -303,7 +292,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         date: '2026-01-14',
         startMinute: 600,
         endMinute: 660,
-        service: null,
+        service: 'Personal care',
         instructions: null,
         caregiverId: w.people.Asha!.id,
         overrideReason: 'Short-staffed',

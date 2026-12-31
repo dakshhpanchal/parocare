@@ -19,4 +19,10 @@ export class AccountDirectory implements StaffDirectory {
       .filter((account) => account.permissions().includes(permission))
       .map((account) => account.snapshot().id);
   }
+
+  async holds(tenantId: string, id: string, permission: string): Promise<boolean> {
+    await this.accounts.hold(tenantId, id);
+    const account = await this.accounts.findById(tenantId, id);
+    return account !== null && account.isActive && account.permissions().includes(permission);
+  }
 }

@@ -15,7 +15,7 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
   beforeEach(async () => {
     h = await createHarness(open);
     operatorId = await h.identity.provisioning.createOperator({ email: 'support@session.test', name: 'Support Operator', password: PASSWORD });
-    const login = await h.post('/api/platform/v1/auth/login', { email: 'support@session.test', password: PASSWORD });
+    const login = await h.operatorLogin('support@session.test');
     headers = { authorization: `Bearer ${login.json().data.accessToken as string}` };
   });
   afterEach(async () => h.close());
@@ -102,7 +102,7 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     const [stored] = await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.id, session.id));
     expect(stored).toMatchObject({ endedByOperatorId: operatorId, endRequestId });
     const otherId = await h.identity.provisioning.createOperator({ email: 'other@session.test', name: 'Other', password: PASSWORD });
-    const otherLogin = await h.post('/api/platform/v1/auth/login', { email: 'other@session.test', password: PASSWORD });
+    const otherLogin = await h.operatorLogin('other@session.test');
     const other = { authorization: `Bearer ${otherLogin.json().data.accessToken as string}` };
     expect((await h.post(`/api/platform/v1/support-sessions/${session.id}/end`, undefined, { headers: other })).statusCode).toBe(403);
     expect(otherId).not.toBe(operatorId);
@@ -163,10 +163,7 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
       name: 'Different Support Operator',
       password: PASSWORD,
     });
-    const secondOperatorLogin = await h.post('/api/platform/v1/auth/login', {
-      email: 'different-support-operator@test.example',
-      password: PASSWORD,
-    });
+    const secondOperatorLogin = await h.operatorLogin('different-support-operator@test.example');
     const wrongOperatorRead = await h.app.inject({
       method: 'GET',
       url: '/api/v1/agency/settings',

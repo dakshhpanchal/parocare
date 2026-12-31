@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { maskEmail } from '../src/modules/identity/application/login-codes.js';
+import { maskEmail } from '../src/modules/identity/application/code-check.js';
 import { createHarness, engines, PASSWORD, type Harness } from './harness.js';
 
 const login = (h: Harness, email: string, password = PASSWORD) =>
@@ -54,6 +54,20 @@ describe.each(engines)('sign-in codes on $engine (demo mode)', ({ open }) => {
     const locked = await enter(h, challenge, demoCode);
     expect(locked.statusCode).toBe(401);
     expect(locked.json().error.message).toContain('Sign in again');
+  });
+
+  it('keeps counting wrong codes after a new code is sent', async () => {
+    await h.agency('code-resend');
+    const { challenge, demoCode } = (await login(h, 'owner@code-resend.test')).json().data;
+    for (let i = 0; i < 4; i += 1) {
+      await enter(h, challenge, wrongOf(demoCode));
+    }
+    const resent = await h.post('/api/v1/auth/login/code/resend', { challenge });
+    const fresh = resent.json().data.demoCode as string;
+    const last = await enter(h, challenge, wrongOf(fresh));
+    expect(last.json().error.message).toContain('Sign in again');
+    expect((await enter(h, challenge, fresh)).statusCode).toBe(401);
+    expect((await h.post('/api/v1/auth/login/code/resend', { challenge })).statusCode).toBe(401);
   });
 
   it('lets a code expire after 10 minutes, and a resend gives a new one', async () => {
@@ -114,5 +128,28 @@ describe('sign-in codes by email', () => {
     expect(code).toBeDefined();
     expect((await enter(h, data.challenge, wrongOf(code!))).statusCode).toBe(401);
     expect((await enter(h, data.challenge, code!)).statusCode).toBe(200);
+  });
+
+  it('keeps counting wrong codes when a new one is emailed', async () => {
+    await h.identity.provisioning.createAgency({
+      agencyName: 'remailed',
+      ownerEmail: 'owner@remailed.test',
+      ownerName: 'Alex Owner',
+      password: PASSWORD,
+    });
+    const { challenge } = (await login(h, 'owner@remailed.test')).json().data;
+    const emailed = async () => {
+      await h.worker.drain();
+      const mail = h.mailer.sent.filter((item) => item.to === 'owner@remailed.test').at(-1);
+      return /(\d{6})/.exec(mail?.subject ?? '')?.[1] ?? '';
+    };
+    const code = await emailed();
+    for (let i = 0; i < 4; i += 1) {
+      await enter(h, challenge, wrongOf(code));
+    }
+    await h.post('/api/v1/auth/login/code/resend', { challenge });
+    const fresh = await emailed();
+    await enter(h, challenge, wrongOf(fresh));
+    expect((await enter(h, challenge, fresh)).statusCode).toBe(401);
   });
 });

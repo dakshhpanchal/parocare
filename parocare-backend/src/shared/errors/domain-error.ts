@@ -10,9 +10,14 @@ export class DomainError extends Error {
   }
 }
 
+/** The id is for the log: a person reading the message can do nothing with it. */
 export class NotFoundError extends DomainError {
-  constructor(resource: string, id: string, options?: ErrorOptions) {
-    super('NOT_FOUND', 404, `${resource} not found: ${id}`, options);
+  constructor(
+    resource: string,
+    readonly entityId: string,
+    options?: ErrorOptions,
+  ) {
+    super('NOT_FOUND', 404, `${resource} not found`, options);
   }
 }
 
@@ -29,8 +34,17 @@ export class DuplicateError extends DomainError {
 }
 
 export class ConcurrentModificationError extends DomainError {
-  constructor(resource: string, id: string, options?: ErrorOptions) {
-    super('CONFLICT', 409, `${resource} was modified concurrently: ${id}`, options);
+  constructor(
+    resource: string,
+    readonly entityId: string,
+    options?: ErrorOptions,
+  ) {
+    super(
+      'CONFLICT',
+      409,
+      `Someone else changed the ${resource.toLowerCase()} in the meantime. Close this, open it again and repeat your change.`,
+      options,
+    );
   }
 }
 
@@ -48,6 +62,17 @@ export class ConflictError extends DomainError {
   }
 }
 
+/** Other changes to the same records were in the way. Nothing was saved; trying again works. */
+export class BusyError extends ConflictError {
+  constructor(options?: ErrorOptions) {
+    super(
+      'BUSY',
+      'Someone else was changing the same records at that moment, so nothing was saved. Try again.',
+      options,
+    );
+  }
+}
+
 export class IdempotencyKeyReuseError extends DomainError {
   constructor(options?: ErrorOptions) {
     super(
@@ -62,6 +87,12 @@ export class IdempotencyKeyReuseError extends DomainError {
 export class AuthenticationError extends DomainError {
   constructor(message = 'Invalid or missing credentials', options?: ErrorOptions) {
     super('UNAUTHENTICATED', 401, message, options);
+  }
+}
+
+export class TooManyAttemptsError extends DomainError {
+  constructor(message: string, options?: ErrorOptions) {
+    super('RATE_LIMITED', 429, message, options);
   }
 }
 
