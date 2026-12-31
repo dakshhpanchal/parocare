@@ -613,7 +613,7 @@ function Cover({ id }: { id: string }) {
               </section>
             )}
             {!visit.ended && blocked.length > 0 ? (
-              <details open>
+              <details>
                 <summary className="cursor-pointer font-medium">
                   Not eligible — why ({blocked.length})
                 </summary>

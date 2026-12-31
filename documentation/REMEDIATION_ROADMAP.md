@@ -257,7 +257,7 @@ Items the roadmap or Meri's review already marks as undecided. Each step's audit
 | 3 | Whether prefix changes affect existing addresses. DECISIONS.md already says they never do in bulk; confirm or change it | OPEN / DECISION REQUIRED |
 | 5 | Certificate files: where they are stored, which types and sizes, how long they are kept, who may open them | OPEN / DECISION REQUIRED |
 | 5 | What the availability scenarios in item 5.12 of Meri's review are | OPEN / DECISION REQUIRED |
-| 7 | FD-6, cited by Meri's review next to the eligibility list: what it says | OPEN / DECISION REQUIRED |
+| 7 | FD-6 | DONE 1 Jan 2027: the review's own label for "the Not eligible list is too long; people without the skill show as Qualified". The skill check was fixed in steps 6–7 (test 'calls only someone with the credentials and skills qualified'); the Not eligible list is now closed by default |
 | 7 | FD-7 | DECIDED 1 Jan 2027: employees may be assigned or offered; contractors offered only |
 | 7 | Whether an uncovered visit should also escalate after a set time, and after how long | OPEN / DECISION REQUIRED |
 | 9 | GST/PST on home care: ask an accountant | OPEN / DECISION REQUIRED |

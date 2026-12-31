@@ -70,6 +70,7 @@ Checked on PGlite only: Docker was off, so the 74 PostgreSQL tests and the Playw
 - **Search:** billing agreements, invoice drafts and the coverage queue now have a search box, like clients, caregivers, incidents, visits and the audit log. Short lists inside one record (contacts, addresses, engagements) and the pay-period list have none.
 - **Email failure flow:** already covered by `tests/notifications.integration.test.ts`: retries, a phone follow-up when email keeps failing (acceptance scenario H), success on a later attempt, a manual retry, or recording that someone phoned.
 - **Fixed on the way:** the visit review dialog could show a correctly clocked time as "Corrected", because it filled its fields before the clock records arrived. It now waits for them.
+- **FD-6** turned out to be Meri's label for a finding, not a missing document. People without the skill were already no longer shown as suitable; the long "Not eligible" list on the cover page is now closed until opened.
 - **Not done:** the founder's own acceptance run, which only the founder can do.
 
 ## Earlier decisions built here
