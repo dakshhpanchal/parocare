@@ -25,6 +25,8 @@ export const EXCEPTION_CODES = [
   'earlyFinish',
   'short',
   'long',
+  'outsideArea',
+  'noLocation',
 ] as const;
 export type ExceptionCode = (typeof EXCEPTION_CODES)[number];
 
@@ -56,9 +58,43 @@ export function durationText(total: number): string {
  * What a person should look at, from the schedule and the clock alone. Nothing here is
  * stored, so a different tolerance applies to every visit at once.
  */
+type Press = Pick<ClockEvent, 'type' | 'occurredAt'> &
+  Partial<Pick<ClockEvent, 'locationStatus' | 'distanceMeters'>>;
+
+/** Only where the agency checks employees' location: a press away from the client, or none given. */
+function placeIssues(events: readonly Press[]): Exception[] {
+  const found: Exception[] = [];
+  for (const event of events) {
+    const press = event.type === 'in' ? 'Clocked in' : 'Clocked out';
+    if (event.locationStatus === 'outside') {
+      const away = event.distanceMeters ?? 0;
+      const distance = away >= 1000 ? `${(away / 1000).toFixed(1)} km` : `${away} m`;
+      found.push({
+        code: 'outsideArea',
+        message: `${press} ${distance} from the client's address`,
+      });
+    } else if (event.locationStatus === 'missing') {
+      found.push({ code: 'noLocation', message: `${press} without sharing a location` });
+    }
+  }
+  return found;
+}
+
 export function findExceptions(
   planned: Planned,
-  events: readonly Pick<ClockEvent, 'type' | 'occurredAt'>[],
+  events: readonly Press[],
+  now: Date,
+  tolerance: number,
+): Exception[] {
+  const finished = events.some((e) => e.type === 'in') && events.some((e) => e.type === 'out');
+  // Like the times, the place is looked at once the visit is over.
+  if (planned.status === 'cancelled' || (now < planned.end && !finished)) return [];
+  return [...timeIssues(planned, events, now, tolerance), ...placeIssues(events)];
+}
+
+function timeIssues(
+  planned: Planned,
+  events: readonly Press[],
   now: Date,
   tolerance: number,
 ): Exception[] {

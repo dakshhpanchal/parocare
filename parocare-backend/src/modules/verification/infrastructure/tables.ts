@@ -1,4 +1,13 @@
-import { bigint, date, integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  date,
+  doublePrecision,
+  integer,
+  pgTable,
+  text,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 
 import { auditColumns, instant } from '../../../database/columns.js';
 import type { ReviewAction } from '../domain/review.js';
@@ -17,6 +26,13 @@ export const clockEventsTable = pgTable('clock_events', {
   scheduledDate: date('scheduled_date', { mode: 'string' }).notNull(),
   scheduledStartMinute: integer('scheduled_start_minute').notNull(),
   scheduledEndMinute: integer('scheduled_end_minute').notNull(),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  accuracyMeters: integer('accuracy_meters'),
+  distanceMeters: integer('distance_meters'),
+  locationStatus: varchar('location_status', { length: 10 }).$type<
+    'inside' | 'outside' | 'missing' | 'unpinned'
+  >(),
   ...auditColumns(),
 });
 

@@ -225,18 +225,38 @@ export function contactBody(values: ContactValues) {
   };
 }
 
-const locationShape = z.object({
-  label: required('a label', 100),
-  addressLine1: required('the street address'),
-  addressLine2: optional(),
-  city: required('a city', 100),
-  province: required('a province', 50),
-  postalCode: required('a postal code', 20),
-  accessNotes: optional(2000),
-  isPrimary: z.boolean(),
-  areaId: z.string(),
-  keepArea: z.boolean(),
-});
+const locationShape = z
+  .object({
+    label: required('a label', 100),
+    addressLine1: required('the street address'),
+    addressLine2: optional(),
+    city: required('a city', 100),
+    province: required('a province', 50),
+    postalCode: required('a postal code', 20),
+    accessNotes: optional(2000),
+    isPrimary: z.boolean(),
+    areaId: z.string(),
+    keepArea: z.boolean(),
+    /** The pin for the employee location check, as decimal degrees. */
+    latitude: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === '' || /^-?\d{1,3}(\.\d+)?$/.test(value),
+        'Use a number like 49.2569',
+      ),
+    longitude: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === '' || /^-?\d{1,3}(\.\d+)?$/.test(value),
+        'Use a number like 49.2569',
+      ),
+  })
+  .refine((values) => (values.latitude === '') === (values.longitude === ''), {
+    path: ['longitude'],
+    message: 'Give both numbers, or neither',
+  });
 export type LocationValues = z.infer<typeof locationShape>;
 
 function areaOf(areas: AreaList | undefined, postalCode: string): Area | undefined {
@@ -336,6 +356,16 @@ export const locationFields =
           ]
         : []),
       { name: 'accessNotes', label: 'Access instructions', type: 'textarea' },
+      {
+        name: 'latitude',
+        label: 'Pin: latitude',
+        hint: 'Only needed if your agency checks where employees clock in. In Google Maps, right-click the front door and copy the first number.',
+      },
+      {
+        name: 'longitude',
+        label: 'Pin: longitude',
+        hint: 'The second number, for example -123.1465',
+      },
       { name: 'isPrimary', label: 'Primary location', type: 'checkbox' },
     ];
   };
@@ -352,6 +382,8 @@ export function locationValues(location?: Location): LocationValues {
     isPrimary: location?.isPrimary ?? false,
     areaId: location?.areaId ?? '',
     keepArea: false,
+    latitude: location?.latitude == null ? '' : String(location.latitude),
+    longitude: location?.longitude == null ? '' : String(location.longitude),
   };
 }
 
@@ -361,5 +393,7 @@ export function locationBody({ keepArea: _, ...values }: LocationValues) {
     addressLine2: blankToNull(values.addressLine2),
     accessNotes: blankToNull(values.accessNotes),
     areaId: blankToNull(values.areaId),
+    latitude: values.latitude === '' ? null : Number(values.latitude),
+    longitude: values.longitude === '' ? null : Number(values.longitude),
   };
 }

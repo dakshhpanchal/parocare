@@ -162,6 +162,7 @@ describe.each(upgradeEngines)('upgrading from step 5 on $engine', ({ open }) => 
       '0030_agreement_rounding_method.sql',
       '0031_incident_kind_and_times.sql',
       '0032_agency_province.sql',
+      '0033_location_check.sql',
     ]);
 
     expect(await database.rows(all)).toEqual(rows);
@@ -365,6 +366,7 @@ describe.each(upgradeEngines)('upgrading from step 5 on $engine', ({ open }) => 
       '0030_agreement_rounding_method.sql',
       '0031_incident_kind_and_times.sql',
       '0032_agency_province.sql',
+      '0033_location_check.sql',
     ]);
     expect(await history()).toEqual(original);
     expect(await database.rows('SELECT * FROM missed_open_visit_intervals')).toEqual([]);

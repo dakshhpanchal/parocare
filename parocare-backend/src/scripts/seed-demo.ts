@@ -295,7 +295,10 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   const downtown = await areas.add(office, 'Downtown', ['V6B', 'V6E', 'V6G', 'V6Z']);
   const east = await areas.add(office, 'East Side', ['V5L', 'V5N', 'V5T', 'V5V']);
   const newWest = await areas.add(office, 'New Westminster', ['V3L', 'V3M']);
+  const richmond = await areas.add(office, 'Richmond', ['V6X', 'V6Y', 'V7A', 'V7C', 'V7E']);
   for (const [from, to, minutes] of [
+    [downtown, richmond, 30],
+    [west, richmond, 25],
     [west, downtown, 15],
     [downtown, east, 15],
     [west, east, 30],
@@ -589,13 +592,22 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     credentials: ['CPR'],
     priority: 'EP0',
   });
-  await addClient('Frank Miller', vancouver('620 Cambie Street', 'V6B 2P1'), 'Companionship');
+  await addClient(
+    'Frank Miller',
+    { line: '6551 No. 3 Road', city: 'Richmond', postalCode: 'V6Y 2B6' },
+    'Companionship',
+  );
   await addClient('Yuki Tanaka', vancouver('2975 Granville Street', 'V6H 3J6'), 'Personal care');
   // No area covers Burnaby, so this address has none until someone chooses.
   const kingsway = { line: '4700 Kingsway', city: 'Burnaby', postalCode: 'V5H 4M1' };
   await addClient('Walter Price', kingsway, 'To be assessed', {}, 'inquiry');
   await addClient('Ruth Alvarez', vancouver('1160 Nelson Street', 'V6E 1J3'), 'Personal care');
-  await addClient('Nadia Petrova', vancouver('990 Beach Avenue', 'V6Z 2N9'), 'Companionship');
+  // North Vancouver has no area yet, like Burnaby: someone chooses one when needed.
+  await addClient(
+    'Nadia Petrova',
+    { line: '135 West 14th Street', city: 'North Vancouver', postalCode: 'V7M 1N9' },
+    'Companionship',
+  );
   await clients.addLocation(office, client('Margaret Chen').id, {
     ...place(vancouver('3350 Fraser Street', 'V5V 4C4'), 'Daughter’s house'),
     isPrimary: false,

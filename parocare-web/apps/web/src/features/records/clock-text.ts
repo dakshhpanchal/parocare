@@ -97,3 +97,20 @@ export function wallText(text: string | null | undefined): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return text;
   return `${formatDate(date)}, ${timeText(minuteOf(clock.slice(0, 5)))}`;
 }
+
+type PressPlace = {
+  status: 'inside' | 'outside' | 'missing' | 'unpinned';
+  distanceMeters: number | null;
+} | null;
+
+/** "At the address", "1.2 km away", or empty where location is not checked. */
+export function placeText(place: PressPlace | undefined): string {
+  if (!place) return '';
+  if (place.status === 'missing') return 'No location shared';
+  if (place.status === 'unpinned') return 'Address not pinned, so not compared';
+  const away = place.distanceMeters ?? 0;
+  const distance = away >= 1000 ? `${(away / 1000).toFixed(1)} km` : `${away} m`;
+  return place.status === 'inside'
+    ? `At the address (${distance})`
+    : `${distance} from the address`;
+}

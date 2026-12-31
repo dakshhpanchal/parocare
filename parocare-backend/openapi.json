@@ -4013,7 +4013,7 @@
                   },
                   "extraPermissions": {
                     "default": [],
-                    "maxItems": 85,
+                    "maxItems": 86,
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -4663,7 +4663,7 @@
                   },
                   "extraPermissions": {
                     "default": [],
-                    "maxItems": 85,
+                    "maxItems": 86,
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -5631,6 +5631,14 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "locationCheck": {
+                          "type": "boolean"
+                        },
+                        "locationRadiusMeters": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -5646,6 +5654,8 @@
                         "timesheetPeriod",
                         "timesheetAnchor",
                         "normalTravelMinutes",
+                        "locationCheck",
+                        "locationRadiusMeters",
                         "version"
                       ],
                       "additionalProperties": false
@@ -5740,6 +5750,16 @@
                     "minimum": 0,
                     "maximum": 120
                   },
+                  "locationCheck": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "locationRadiusMeters": {
+                    "default": 200,
+                    "type": "integer",
+                    "minimum": 50,
+                    "maximum": 2000
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 0,
@@ -5816,6 +5836,14 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "locationCheck": {
+                          "type": "boolean"
+                        },
+                        "locationRadiusMeters": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -5831,9 +5859,282 @@
                         "timesheetPeriod",
                         "timesheetAnchor",
                         "normalTravelMinutes",
+                        "locationCheck",
+                        "locationRadiusMeters",
                         "version"
                       ],
                       "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency/audit-log": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "actorId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "entityType",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "actorId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "actorName": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "actorId",
+                          "actorName",
+                          "action",
+                          "entityType",
+                          "what",
+                          "entityId",
+                          "fields"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "totalItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "pageSize",
+                        "totalItems"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "pagination",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency/audit-log/kinds": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "message": {
                       "type": "string"
@@ -14070,6 +14371,20 @@
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "latitude": {
+                        "default": null,
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "default": null,
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
                       }
                     },
                     "required": [
@@ -15903,6 +16218,14 @@
                           "areaId": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "latitude": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "longitude": {
+                            "nullable": true,
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -16011,6 +16334,20 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "latitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
                   }
                 },
                 "required": [
@@ -16096,6 +16433,14 @@
                         "areaId": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "latitude": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "nullable": true,
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -16206,6 +16551,20 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "latitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
                   "keepArea": {
                     "type": "boolean"
                   },
@@ -16310,6 +16669,14 @@
                         "areaId": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "latitude": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "nullable": true,
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -26992,7 +27359,9 @@
                                         "lateStart",
                                         "earlyFinish",
                                         "short",
-                                        "long"
+                                        "long",
+                                        "outsideArea",
+                                        "noLocation"
                                       ]
                                     },
                                     "message": {
@@ -27339,7 +27708,9 @@
                                       "lateStart",
                                       "earlyFinish",
                                       "short",
-                                      "long"
+                                      "long",
+                                      "outsideArea",
+                                      "noLocation"
                                     ]
                                   },
                                   "message": {
@@ -27840,7 +28211,9 @@
                                       "lateStart",
                                       "earlyFinish",
                                       "short",
-                                      "long"
+                                      "long",
+                                      "outsideArea",
+                                      "noLocation"
                                     ]
                                   },
                                   "message": {
@@ -28264,6 +28637,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -28284,7 +28660,8 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -28327,211 +28704,6 @@
     },
     "/api/v1/me/visits/{id}/clock-in": {
       "post": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        "date": {
-                          "type": "string"
-                        },
-                        "startMinute": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "endMinute": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "scheduled",
-                            "in_progress",
-                            "completed",
-                            "cancelled"
-                          ]
-                        },
-                        "service": {
-                          "nullable": true,
-                          "type": "string"
-                        },
-                        "clientName": {
-                          "type": "string"
-                        },
-                        "address": {
-                          "type": "string"
-                        },
-                        "timeOff": {
-                          "type": "boolean"
-                        },
-                        "instructions": {
-                          "nullable": true,
-                          "type": "string"
-                        },
-                        "accessNotes": {
-                          "nullable": true,
-                          "type": "string"
-                        },
-                        "allergies": {
-                          "nullable": true,
-                          "type": "string"
-                        },
-                        "medicalNotes": {
-                          "nullable": true,
-                          "type": "string"
-                        },
-                        "carePlan": {
-                          "nullable": true,
-                          "type": "string"
-                        },
-                        "clock": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "enum": [
-                                  "in",
-                                  "out"
-                                ]
-                              },
-                              "at": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "type",
-                              "at"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "notes": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                              },
-                              "body": {
-                                "type": "string"
-                              },
-                              "at": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "body",
-                              "at"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "canClockIn": {
-                          "type": "boolean"
-                        },
-                        "canClockOut": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "date",
-                        "startMinute",
-                        "endMinute",
-                        "status",
-                        "service",
-                        "clientName",
-                        "address",
-                        "timeOff",
-                        "instructions",
-                        "accessNotes",
-                        "allergies",
-                        "medicalNotes",
-                        "carePlan",
-                        "clock",
-                        "notes",
-                        "canClockIn",
-                        "canClockOut"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "timestamp": {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                        },
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "required": [
-                        "timestamp",
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data",
-                    "message",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/me/visits/{id}/clock-out": {
-      "post": {
         "requestBody": {
           "required": true,
           "content": {
@@ -28540,11 +28712,33 @@
                 "nullable": true,
                 "type": "object",
                 "properties": {
-                  "reason": {
+                  "position": {
                     "nullable": true,
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "accuracyMeters": {
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "latitude",
+                      "longitude",
+                      "accuracyMeters"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -28694,6 +28888,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -28714,7 +28911,265 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/visits/{id}/clock-out": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "position": {
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "accuracyMeters": {
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "latitude",
+                      "longitude",
+                      "accuracyMeters"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "date": {
+                          "type": "string"
+                        },
+                        "startMinute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "endMinute": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "in_progress",
+                            "completed",
+                            "cancelled"
+                          ]
+                        },
+                        "service": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "clientName": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
+                        "instructions": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "accessNotes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "allergies": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "medicalNotes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "carePlan": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "clock": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "in",
+                                  "out"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "notes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "body",
+                              "at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "canClockIn": {
+                          "type": "boolean"
+                        },
+                        "canClockOut": {
+                          "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "date",
+                        "startMinute",
+                        "endMinute",
+                        "status",
+                        "service",
+                        "clientName",
+                        "address",
+                        "timeOff",
+                        "instructions",
+                        "accessNotes",
+                        "allergies",
+                        "medicalNotes",
+                        "carePlan",
+                        "clock",
+                        "notes",
+                        "canClockIn",
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -28920,6 +29375,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -28940,7 +29398,8 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -29875,6 +30334,39 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "location": {
+                                "nullable": true,
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "inside",
+                                      "outside",
+                                      "missing",
+                                      "unpinned"
+                                    ]
+                                  },
+                                  "distanceMeters": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "accuracyMeters": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "distanceMeters",
+                                  "accuracyMeters"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -29882,7 +30374,8 @@
                               "at",
                               "scheduledDate",
                               "scheduledStartMinute",
-                              "scheduledEndMinute"
+                              "scheduledEndMinute",
+                              "location"
                             ],
                             "additionalProperties": false
                           }

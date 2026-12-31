@@ -189,6 +189,9 @@ export const Permission = {
       read: 'agency.settings.read',
       update: 'agency.settings.update',
     },
+    audit: {
+      read: 'agency.audit.read',
+    },
   },
 } as const;
 

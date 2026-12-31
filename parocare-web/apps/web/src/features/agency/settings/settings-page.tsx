@@ -5,6 +5,7 @@ import { Permission, useCan } from '@parocare/permissions';
 import {
   Alert,
   Button,
+  CheckboxField,
   ErrorState,
   LoadingState,
   NoAccessState,
@@ -82,6 +83,18 @@ function Form({ settings }: { settings: Settings }) {
           hint="Travel up to this is normal. Anything longer is billed to the client, but only if they were told first"
           error={errors.normalTravel?.message}
           {...form.register('normalTravel')}
+        />
+        <CheckboxField
+          label="Check where employees are when they clock in and out"
+          hint="Off unless you turn it on. Only employees are asked; contractors never are. The phone shares its location once per press, nothing is tracked in between. A press away from the client's pinned address, or without a location, goes to the Visits page for review."
+          {...form.register('locationCheck')}
+        />
+        <TextField
+          label="How far from the address still counts (metres)"
+          inputMode="numeric"
+          hint="200 m suits most homes. Pin each client's address on its Addresses tab first"
+          error={errors.locationRadius?.message}
+          {...form.register('locationRadius')}
         />
         <SelectField label="Pay period" options={PERIODS} {...form.register('timesheetPeriod')} />
         <TextField

@@ -180,6 +180,7 @@ export function createOperations(deps: {
     ...lookups,
     scheduling: scheduling.scheduling,
     tolerance: agency.visitTolerance,
+    locationCheck: agency.locationCheck,
     settled: () => (tenantId, date) => timesheets.timesheets.isSettled(tenantId, date),
     notifier,
   });

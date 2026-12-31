@@ -135,6 +135,8 @@ export type LocationFacts = {
   city: string;
   accessNotes: string | null;
   areaId: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export interface ClientLookup {

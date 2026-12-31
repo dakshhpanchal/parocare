@@ -26,6 +26,14 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .refine((value) => /^\d+$/.test(value) && Number(value) <= 120, 'Use 0 to 120 minutes'),
+  locationCheck: z.boolean(),
+  locationRadius: z
+    .string()
+    .trim()
+    .refine(
+      (value) => /^\d+$/.test(value) && Number(value) >= 50 && Number(value) <= 2000,
+      'Use 50 to 2000 metres',
+    ),
   timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
   timesheetAnchor: z.iso
     .date('Choose a date')
@@ -47,6 +55,8 @@ type Stored = {
   offerDeadlineMinutes: number | null;
   visitToleranceMinutes: number;
   normalTravelMinutes: number;
+  locationCheck: boolean;
+  locationRadiusMeters: number;
   timesheetPeriod: SettingsForm['timesheetPeriod'];
   timesheetAnchor: string;
 };
@@ -60,6 +70,8 @@ export function toForm(stored: Stored): SettingsForm {
       stored.offerDeadlineMinutes === null ? '' : String(stored.offerDeadlineMinutes / 60),
     tolerance: String(stored.visitToleranceMinutes),
     normalTravel: String(stored.normalTravelMinutes),
+    locationCheck: stored.locationCheck,
+    locationRadius: String(stored.locationRadiusMeters),
     timesheetPeriod: stored.timesheetPeriod,
     timesheetAnchor: stored.timesheetAnchor,
   };
@@ -75,6 +87,8 @@ export function fromForm(form: SettingsForm): Stored {
       : null,
     visitToleranceMinutes: Number(form.tolerance),
     normalTravelMinutes: Number(form.normalTravel),
+    locationCheck: form.locationCheck,
+    locationRadiusMeters: Number(form.locationRadius),
     timesheetPeriod: form.timesheetPeriod,
     timesheetAnchor: form.timesheetAnchor,
   };

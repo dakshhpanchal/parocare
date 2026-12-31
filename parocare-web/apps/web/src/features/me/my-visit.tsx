@@ -34,6 +34,25 @@ function early(visit: Visit): boolean {
 
 const noteSchema = z.object({ body: required('a note', 5000) });
 
+type Position = { latitude: number; longitude: number; accuracyMeters: number | null };
+
+/** Asks the phone once. Refused, unavailable or slow means none: the press still counts. */
+function where(): Promise<Position | null> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (found) =>
+        resolve({
+          latitude: found.coords.latitude,
+          longitude: found.coords.longitude,
+          accuracyMeters: Number.isFinite(found.coords.accuracy) ? found.coords.accuracy : null,
+        }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  });
+}
+
 function Detail({ id }: { id: string }) {
   const path = `/me/visits/${id}` as const;
   const visit = useOwnRecord<Visit>(path);
@@ -44,10 +63,15 @@ function Detail({ id }: { id: string }) {
   const [why, setWhy] = useState('');
   const press = async (action: 'clock-in' | 'clock-out', reason?: string) => {
     try {
+      const position = visit.data?.askLocation ? await where() : null;
+      const body = {
+        ...(reason ? { reason } : {}),
+        ...(visit.data?.askLocation ? { position } : {}),
+      };
       await write.mutateAsync({
         method: 'POST',
         path: `${path}/${action}`,
-        ...(reason ? { body: { reason } } : {}),
+        ...(Object.keys(body).length > 0 ? { body } : {}),
       });
       toast.success(action === 'clock-in' ? 'Clocked in' : 'Clocked out');
       setLeaving(false);
@@ -71,6 +95,13 @@ function Detail({ id }: { id: string }) {
               </StatusBadge>
             </div>
             {write.error ? <Alert>{write.error.message}</Alert> : null}
+            {canClock && data.askLocation && data.status !== 'completed' ? (
+              <p className="text-sm text-muted-foreground">
+                Your agency checks that clock presses happen at the client’s address. When you
+                press, your phone is asked for its location once. It is not tracked at any other
+                time. If you say no, the press still counts and the office will review it.
+              </p>
+            ) : null}
             {canClock ? (
               <div className="flex flex-col gap-3">
                 {at('in') ? <p>Clocked in: {at('in')}</p> : null}

@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+import { clockEventsTable } from '../src/modules/verification/infrastructure/tables.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
@@ -476,6 +478,153 @@ describe.each(engines)('review steps 8 to 12 on $engine', ({ open }) => {
       expect(file.body).toContain('Visits by status, 2 Feb 2026 to 2 Feb 2026');
       expect(file.body).toContain('Scheduled');
       expect(file.body).not.toContain('in_progress');
+    });
+  });
+
+  describe('earlier decisions', () => {
+    it('FD-7 lets an employee be offered a visit, not only assigned', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const actor = await login(w, asha);
+      const made = await visit(w);
+      await publish(w);
+      await ok(w.owner, 'POST', `/coverage/visits/${made.id}/offers`, {
+        version: (await ok(w.owner, 'GET', `/schedule/visits/${made.id}`)).version,
+        caregiverId: asha.id,
+        deadlineMinutes: 240,
+        message: null,
+      });
+      const own = await ok(actor, 'GET', '/me/offers');
+      expect(own[0].status).toBe('pending');
+      await ok(actor, 'POST', `/me/offers/${own[0].id}/accept`);
+      await ok(w.owner, 'POST', `/coverage/offers/${own[0].id}/confirm`);
+      expect((await ok(w.owner, 'GET', `/schedule/visits/${made.id}`)).caregiverId).toBe(asha.id);
+    });
+  });
+
+  describe('employee location check (founder 6.3)', () => {
+    /** Turns the check on and pins Margaret's home at 1412 Oak Street. */
+    const turnOn = async (w: World) => {
+      const settings = await ok(w.owner, 'GET', '/agency/settings');
+      await ok(w.owner, 'PUT', '/agency/settings', {
+        name: settings.name,
+        timezone: settings.timezone,
+        opsEmail: settings.opsEmail,
+        offerDeadlineMinutes: settings.offerDeadlineMinutes,
+        visitToleranceMinutes: settings.visitToleranceMinutes,
+        timesheetPeriod: settings.timesheetPeriod,
+        timesheetAnchor: settings.timesheetAnchor,
+        normalTravelMinutes: settings.normalTravelMinutes,
+        locationCheck: true,
+        locationRadiusMeters: 150,
+        version: settings.version,
+      });
+      const place = w.place;
+      await ok(w.owner, 'PATCH', `/clients/${w.client.id}/locations/${place.id}`, {
+        label: place.label,
+        addressLine1: place.addressLine1,
+        addressLine2: place.addressLine2,
+        city: place.city,
+        province: place.province,
+        postalCode: place.postalCode,
+        accessNotes: place.accessNotes,
+        isPrimary: place.isPrimary,
+        areaId: place.areaId,
+        keepArea: true,
+        latitude: 49.2569,
+        longitude: -123.1465,
+        version: place.version,
+      });
+    };
+    const near = { latitude: 49.2571, longitude: -123.1466, accuracyMeters: 20 };
+    const far = { latitude: 49.2827, longitude: -123.1207, accuracyMeters: 15 };
+
+    it('is off unless the agency turns it on', async () => {
+      const w = await setup();
+      const asha = await carer(w, 'Asha');
+      const me = await login(w, asha);
+      const made = await visit(w, { caregiverId: asha.id });
+      await publish(w);
+      expect((await ok(me, 'GET', `/me/visits/${made.id}`)).askLocation).toBe(false);
+      await press(me, made.id, 'in', feb(2, 9), { position: far });
+      const evidence = await ok(w.owner, 'GET', `/schedule/visits/${made.id}/evidence`);
+      expect(evidence.clock[0].location).toBeNull();
+    });
+
+    it('flags an employee who clocks in away from the client, or without a location', async () => {
+      const w = await setup();
+      await turnOn(w);
+      const asha = await carer(w, 'Asha');
+      const me = await login(w, asha);
+      const made = await visit(w, { caregiverId: asha.id });
+      await publish(w);
+      expect((await ok(me, 'GET', `/me/visits/${made.id}`)).askLocation).toBe(true);
+      await press(me, made.id, 'in', feb(2, 9), { position: far });
+      await press(me, made.id, 'out', feb(2, 11));
+      const evidence = await ok(w.owner, 'GET', `/schedule/visits/${made.id}/evidence`);
+      expect(evidence.clock[0].location).toMatchObject({ status: 'outside' });
+      expect(evidence.clock[0].location.distanceMeters).toBeGreaterThan(2000);
+      const review = await ok(w.owner, 'GET', `/verification/visits/${made.id}`);
+      const messages = review.outcome.exceptions.map((item: Json) => item.message);
+      expect(messages).toContain('Clocked out without sharing a location');
+      expect(
+        messages.some((text: string) =>
+          /^Clocked in 3\.\d km from the client's address$/.test(text),
+        ),
+      ).toBe(true);
+    });
+
+    it('passes an employee at the address, and never keeps a contractor’s position', async () => {
+      const w = await setup();
+      await turnOn(w);
+      const asha = await carer(w, 'Asha');
+      const sam = await carer(w, 'Sam', 'contractor');
+      const ashaIn = await login(w, asha);
+      const samIn = await login(w, sam);
+      const first = await visit(w, { caregiverId: asha.id });
+      const second = await visit(w, { startMinute: 720, endMinute: 840 });
+      await publish(w);
+      await ok(w.owner, 'POST', `/coverage/visits/${second.id}/offers`, {
+        version: (await ok(w.owner, 'GET', `/schedule/visits/${second.id}`)).version,
+        caregiverId: sam.id,
+        deadlineMinutes: 240,
+        message: null,
+      });
+      const [offered] = await ok(samIn, 'GET', '/me/offers');
+      await ok(samIn, 'POST', `/me/offers/${offered.id}/accept`);
+      await ok(w.owner, 'POST', `/coverage/offers/${offered.id}/confirm`);
+      await press(ashaIn, first.id, 'in', feb(2, 9), { position: near });
+      await press(ashaIn, first.id, 'out', feb(2, 11), { position: near });
+      const clean = await ok(w.owner, 'GET', `/verification/visits/${first.id}`);
+      expect(clean.outcome.exceptions).toEqual([]);
+      expect((await ok(samIn, 'GET', `/me/visits/${second.id}`)).askLocation).toBe(false);
+      await press(samIn, second.id, 'in', feb(2, 12), { position: far });
+      const evidence = await ok(w.owner, 'GET', `/schedule/visits/${second.id}/evidence`);
+      expect(evidence.clock[0].location).toBeNull();
+      const rows = await h.context
+        .current()
+        .select()
+        .from(clockEventsTable)
+        .where(eq(clockEventsTable.visitId, second.id));
+      expect(rows[0]?.latitude).toBeNull();
+    });
+  });
+
+  describe('step 12: whole app', () => {
+    it('12.1 shows the owner who did what, by name, and keeps other agencies out', async () => {
+      const w = await setup();
+      const other = await setup();
+      const log = await ok(w.owner, 'GET', '/agency/audit-log');
+      expect(log.length).toBeGreaterThan(0);
+      expect(log[0]).toMatchObject({ actorName: expect.any(String), action: expect.any(String) });
+      expect(log.some((entry: Json) => entry.what === 'Client' && entry.action === 'Added')).toBe(
+        true,
+      );
+      const theirs = await ok(other.owner, 'GET', '/agency/audit-log');
+      const mine = new Set(log.map((entry: Json) => entry.entityId));
+      expect(theirs.some((entry: Json) => mine.has(entry.entityId))).toBe(false);
+      const kinds = await ok(w.owner, 'GET', '/agency/audit-log/kinds');
+      expect(kinds.map((kind: Json) => kind.label)).toContain('Client');
     });
   });
 });

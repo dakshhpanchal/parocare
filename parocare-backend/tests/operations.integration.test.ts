@@ -1271,11 +1271,12 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           deadlineMinutes,
           message: null,
         });
-      expect(await attempt(noah)).toBe('VALIDATION_ERROR');
       expect(await attempt(silent)).toBe('VALIDATION_ERROR');
       expect(await attempt(priya, 5 * 24 * 60)).toBe('VALIDATION_ERROR');
       expect(await attempt(priya)).toBe('OK');
       expect(await attempt(priya)).toBe('OFFER_EXISTS');
+      // FD-7: an employee with a sign-in may be offered the visit too.
+      expect(await attempt(noah)).toBe('OK');
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${made.id}/call-off`, {
           reason: 'x',
@@ -1459,10 +1460,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           { scheduledStartMinute: 540, scheduledEndMinute: 660 },
         ],
       });
+      // Location is only ever kept for employees where the agency checks it; never for contractors.
       expect(
         await h.count(
-          `information_schema.columns WHERE table_name = 'clock_events'
-           AND column_name ~ 'lat|lon|geo|coord'`,
+          `clock_events WHERE visit_id = '${made.id}'
+           AND (latitude IS NOT NULL OR longitude IS NOT NULL OR location_status IS NOT NULL)`,
         ),
       ).toBe(0);
     });

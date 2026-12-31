@@ -106,6 +106,8 @@ export function createClientsModule(deps: {
         city: place.city,
         accessNotes: place.accessNotes,
         areaId: place.areaId,
+        latitude: place.latitude ?? null,
+        longitude: place.longitude ?? null,
       }));
     },
     async locationAreas(tenantId) {

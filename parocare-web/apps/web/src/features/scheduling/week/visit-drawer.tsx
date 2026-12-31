@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { dayLabel, hoursText, minuteOf, timeRange } from '../../records/clock-text';
+import { dayLabel, hoursText, minuteOf, timeRange, placeText } from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { required } from '../../records/values';
 import {
@@ -68,12 +68,16 @@ function Worked({ visit }: { visit: Visit }) {
   }
   const { clock, actualMinutes, notes } = evidence.data;
   const at = (type: 'in' | 'out') => clock.find((item) => item.type === type)?.at ?? '';
+  const where = (type: 'in' | 'out') =>
+    placeText(clock.find((item) => item.type === type)?.location);
   return (
     <>
       <Details
         items={[
           ['Clocked in', at('in')],
+          ['Where', where('in')],
           ['Clocked out', at('out')],
+          ['Where', where('out')],
           ['Scheduled', hoursText(visit.scheduledMinutes)],
           ['Actual', actualMinutes === null ? '' : `${actualMinutes} min`],
         ]}

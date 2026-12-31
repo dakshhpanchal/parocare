@@ -637,9 +637,7 @@ export class CoverageService {
       if (!person) {
         throw new ValidationError('Unknown caregiver');
       }
-      if (engagementOn(person, visit.date) !== 'contractor') {
-        throw new ValidationError('Offers are for contractors. Employees are assigned directly.');
-      }
+      // FD-7: employees may be offered a visit too; only contractors must be offered rather than assigned.
       // Hold access through creation, so deactivation cannot slip between the check and the offer.
       if (
         !person.userId ||

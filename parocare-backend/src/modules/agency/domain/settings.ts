@@ -17,6 +17,10 @@ export type SettingsValues = {
   timesheetAnchor: string;
   /** Travel up to this is normal. Above it, the client is told first and pays the extra. */
   normalTravelMinutes: number;
+  /** Employees' phones are asked where they are at clock-in and clock-out. Off by default. */
+  locationCheck: boolean;
+  /** How far from the client's pin still counts as there. */
+  locationRadiusMeters: number;
 };
 
 export type Settings = SettingsValues & { version: number };
@@ -51,6 +55,13 @@ export function validateSettings(input: SettingsValues): SettingsValues {
     input.normalTravelMinutes > 120
   ) {
     throw new ValidationError('Normal travel has to be between 0 and 120 minutes.');
+  }
+  if (
+    !Number.isInteger(input.locationRadiusMeters) ||
+    input.locationRadiusMeters < 50 ||
+    input.locationRadiusMeters > 2000
+  ) {
+    throw new ValidationError('The distance has to be between 50 and 2000 metres.');
   }
   if (new Date(`${input.timesheetAnchor}T00:00:00Z`).getUTCDay() !== 1) {
     throw new ValidationError('Pay periods must start on a Monday');

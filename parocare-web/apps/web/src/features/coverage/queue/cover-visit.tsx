@@ -192,7 +192,8 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
       {open &&
       person.outcome !== 'blocked' &&
       !visit.started &&
-      person.engagement === 'contractor' &&
+      // FD-7: contractors are only offered; employees may be assigned or offered.
+      (person.engagement === 'contractor' || person.canSignIn) &&
       !isLive(person.offer) ? (
         person.canSignIn ? (
           <Can need={Permission.coverage.offers.create}>

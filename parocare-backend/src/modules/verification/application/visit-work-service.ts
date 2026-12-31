@@ -13,6 +13,7 @@ import type { StaffDirectory } from '../../../shared/notifications/ports.js';
 import type { AgencyClock, AgencyTime } from '../../../shared/time/agency-clock.js';
 import { elapsedMinutes } from '../../../shared/time/zoned.js';
 import type { SchedulingService } from '../../scheduling/application/scheduling-service.js';
+import { engagementOn } from '../../scheduling/application/board.js';
 import { isOver, type Visit } from '../../scheduling/domain/visit.js';
 import type { ClockEvent, VisitNote } from '../domain/clock-event.js';
 
@@ -43,7 +44,30 @@ export type OwnVisitDetail = OwnVisit & {
   notes: Array<{ id: string; body: string; at: string }>;
   canClockIn: boolean;
   canClockOut: boolean;
+  /** The agency checks this employee's location, so the app asks the phone for it first. */
+  askLocation: boolean;
 };
+
+/** Where the phone said it was, as the browser gives it. */
+export type Position = { latitude: number; longitude: number; accuracyMeters: number | null };
+
+export type LocationCheck = (
+  tenantId: string,
+) => Promise<{ enabled: boolean; radiusMeters: number }>;
+
+/** Metres between two points on the earth, near enough for a few hundred metres. */
+export function metresBetween(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLon = (b.longitude - a.longitude) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * 6_371_000 * Math.asin(Math.sqrt(h)));
+}
 
 /** Days after the visit during which a forgotten clock-out may still be recorded. */
 const CLOCK_OUT_GRACE_DAYS = 1;
@@ -59,6 +83,10 @@ export class VisitWorkService {
     private readonly records: Records,
     private readonly clock: AgencyClock,
     private readonly staff: () => StaffDirectory,
+    private readonly locationCheck: LocationCheck = async () => ({
+      enabled: false,
+      radiusMeters: 200,
+    }),
   ) {}
 
   /** The caregiver behind the signed-in account, from the account alone. */
@@ -96,13 +124,22 @@ export class VisitWorkService {
   }
 
   /** Safe to repeat: a second press, or a retry after a lost reply, changes nothing. */
-  clockIn(actor: ActorContext, id: string): Promise<OwnVisitDetail> {
-    return this.press(actor, id, 'in');
+  clockIn(
+    actor: ActorContext,
+    id: string,
+    position: Position | null = null,
+  ): Promise<OwnVisitDetail> {
+    return this.press(actor, id, 'in', null, position);
   }
 
   /** A reason for leaving before the scheduled end is kept as a note on the visit. */
-  clockOut(actor: ActorContext, id: string, reason: string | null = null): Promise<OwnVisitDetail> {
-    return this.press(actor, id, 'out', reason?.trim() || null);
+  clockOut(
+    actor: ActorContext,
+    id: string,
+    reason: string | null = null,
+    position: Position | null = null,
+  ): Promise<OwnVisitDetail> {
+    return this.press(actor, id, 'out', reason?.trim() || null, position);
   }
 
   async addNote(actor: ActorContext, id: string, body: string): Promise<OwnVisitDetail> {
@@ -137,6 +174,13 @@ export class VisitWorkService {
           scheduledDate: event.scheduledDate,
           scheduledStartMinute: event.scheduledStartMinute,
           scheduledEndMinute: event.scheduledEndMinute,
+          location: event.locationStatus
+            ? {
+                status: event.locationStatus,
+                distanceMeters: event.distanceMeters ?? null,
+                accuracyMeters: event.accuracyMeters ?? null,
+              }
+            : null,
         })),
       ),
       actualMinutes: this.actualMinutes(events),
@@ -149,6 +193,7 @@ export class VisitWorkService {
     id: string,
     type: 'in' | 'out',
     earlyReason: string | null = null,
+    position: Position | null = null,
   ): Promise<OwnVisitDetail> {
     authorize(actor, P.selfService.visits.clock);
     return this.records.run(async () => {
@@ -190,6 +235,7 @@ export class VisitWorkService {
         scheduledDate: visit.date,
         scheduledStartMinute: visit.startMinute,
         scheduledEndMinute: visit.endMinute,
+        ...(await this.place(actor.tenantId, visit, me.id, position)),
       });
       await this.scheduling.progress(actor, id, type === 'in' ? 'in_progress' : 'completed');
       return this.detail(actor, await this.scheduling.lockVisit(actor.tenantId, id));
@@ -261,6 +307,43 @@ export class VisitWorkService {
     }));
   }
 
+  /** Whether this press is checked: only employees, and only where the agency turned it on. */
+  private async checked(tenantId: string, visit: Visit, caregiverId: string) {
+    const check = await this.locationCheck(tenantId);
+    if (!check.enabled) return null;
+    const [person] = await this.caregivers.facts(tenantId, [caregiverId]);
+    return person && engagementOn(person, visit.date) === 'employee' ? check : null;
+  }
+
+  /** What is kept of the phone's position. Nothing at all for contractors or when the check is off. */
+  private async place(
+    tenantId: string,
+    visit: Visit,
+    caregiverId: string,
+    position: Position | null,
+  ) {
+    const check = await this.checked(tenantId, visit, caregiverId);
+    if (!check) return {};
+    if (!position) return { locationStatus: 'missing' as const };
+    const [pin] = await this.clients.locations(tenantId, [visit.locationId]);
+    const kept = {
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracyMeters: position.accuracyMeters === null ? null : Math.round(position.accuracyMeters),
+    };
+    if (pin?.latitude == null || pin.longitude == null) {
+      return { ...kept, locationStatus: 'unpinned' as const };
+    }
+    const distance = metresBetween(position, { latitude: pin.latitude, longitude: pin.longitude });
+    // A weak fix gets the benefit of the doubt, up to 100 m more.
+    const allowed = check.radiusMeters + Math.min(kept.accuracyMeters ?? 0, 100);
+    return {
+      ...kept,
+      distanceMeters: distance,
+      locationStatus: distance <= allowed ? ('inside' as const) : ('outside' as const),
+    };
+  }
+
   private async detail(actor: ActorContext, visit: Visit): Promise<OwnVisitDetail> {
     const [brief] = await this.brief(actor.tenantId, [visit]);
     const events = await this.events(actor.tenantId, visit.id);
@@ -287,6 +370,10 @@ export class VisitWorkService {
       notes: await this.noteViews(actor.tenantId, visit.id),
       canClockIn: this.whyNotIn(visit, now) === null,
       canClockOut: this.whyNotOut(visit, now.date) === null,
+      askLocation:
+        visit.caregiverId !== null &&
+        visit.status !== 'completed' &&
+        (await this.checked(actor.tenantId, visit, visit.caregiverId)) !== null,
     };
   }
 
