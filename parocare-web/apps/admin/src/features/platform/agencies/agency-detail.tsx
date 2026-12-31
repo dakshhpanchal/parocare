@@ -3,7 +3,7 @@
 import { ApiError } from '@parocare/api';
 import { useCan } from '@parocare/permissions/platform';
 import { PlatformPermission } from '@parocare/permissions/platform';
-import { Alert, Button, Dialog, ErrorState, LoadingState, NoAccessState, PageHeader, StatusBadge, TextAreaField } from '@parocare/ui';
+import { Alert, Button, Dialog, ErrorState, LoadingState, momentText, NoAccessState, PageHeader, StatusBadge, TextAreaField } from '@parocare/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -16,7 +16,7 @@ import { supportSessionsApi } from '../supportSessions/api';
 const MIN_REASON = 20;
 
 const when = (value: string) =>
-  new Date(value).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+  momentText(value);
 
 export function AgencyDetail() {
   const { id } = useParams<{ id: string }>();

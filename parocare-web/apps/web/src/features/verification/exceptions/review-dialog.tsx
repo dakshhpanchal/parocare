@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite, type Data } from '../../records/api';
-import { addDays, dayLabel, durationText, timeRange } from '../../records/clock-text';
+import { addDays, dayLabel, durationText, timeRange, wallText } from '../../records/clock-text';
 import { Loaded } from '../../records/query-state';
 import { ACTIONS, type Detail } from './model';
 
@@ -34,13 +34,29 @@ function span(startDate: string, start: string, endDate: string, end: string): n
   return at(endDate, end) - at(startDate, start);
 }
 
+/** The fields start from the clock records, so the form waits for them. */
 function Form({ detail, close }: { detail: Detail; close: () => void }) {
   const evidence = useRecord<Evidence>(`/schedule/visits/${detail.visit.id}/evidence`);
+  return (
+    <Loaded query={evidence} what="clock records">
+      {(data) => <Decision detail={detail} evidence={data} close={close} />}
+    </Loaded>
+  );
+}
+
+function Decision({
+  detail,
+  evidence,
+  close,
+}: {
+  detail: Detail;
+  evidence: Evidence;
+  close: () => void;
+}) {
   const canCorrect = useCan(Permission.verification.clock.correct);
   const write = useWrite();
   const { visit } = detail;
-  const clocked = (type: 'in' | 'out') =>
-    evidence.data?.clock.find((item) => item.type === type)?.at;
+  const clocked = (type: 'in' | 'out') => evidence.clock.find((item) => item.type === type)?.at;
   const recordedIn = clocked('in');
   const recordedOut = clocked('out');
   const assigned = visit.caregiverId !== null;
@@ -130,8 +146,8 @@ function Form({ detail, close }: { detail: Detail; close: () => void }) {
       <Details
         items={[
           ['Scheduled', `${dayLabel(visit.date)} · ${timeRange(visit)}`],
-          ['Clocked in', recordedIn ?? 'No clock-in'],
-          ['Clocked out', recordedOut ?? 'No clock-out'],
+          ['Clocked in', recordedIn ? wallText(recordedIn) : 'No clock-in'],
+          ['Clocked out', recordedOut ? wallText(recordedOut) : 'No clock-out'],
           ['Issues', detail.outcome.exceptions.map((item) => item.message).join('. ')],
         ]}
       />
@@ -253,8 +269,10 @@ function History({ detail }: { detail: Detail }) {
         {detail.history.map((item) => (
           <li key={`${item.at}${item.reason}`} className="rounded-md border p-2">
             {ACTIONS[item.action]}
-            {item.actualStart ? `: ${item.actualStart} to ${item.actualEnd ?? ''}` : ''} ·{' '}
-            {item.reason} <span className="text-muted-foreground">({item.at})</span>
+            {item.actualStart
+              ? `: ${wallText(item.actualStart)} to ${wallText(item.actualEnd)}`
+              : ''}{' '}
+            · {item.reason} <span className="text-muted-foreground">({wallText(item.at)})</span>
           </li>
         ))}
       </ul>

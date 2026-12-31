@@ -89,7 +89,7 @@ test('verifies a credential and keeps the dates a renewal replaced', async ({ pa
   await expect(row).toContainText('Not verified');
   await page.getByRole('button', { name: 'History' }).click();
   const history = dialog(page, 'Credential history');
-  await expect(history).toContainText('Expires: Jan 1, 2030 → Jan 1, 2033');
+  await expect(history).toContainText('Expires: 1 Jan 2030 → 1 Jan 2033');
   await expect(history).toContainText('Marked as verified');
 });
 

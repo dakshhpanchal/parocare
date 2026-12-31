@@ -4,6 +4,7 @@ import { Can, Permission, useCan } from '@parocare/permissions';
 import {
   Alert,
   Button,
+  clockText,
   DataTable,
   Details,
   Dialog,
@@ -17,7 +18,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { dayLabel, hoursText, timeRange, timeText } from '../../records/clock-text';
+import { dayLabel, hoursText, timeRange, wallText } from '../../records/clock-text';
 import { downloadCsv } from '../../records/download';
 import { moneyText } from '../../records/money';
 import { Loaded } from '../../records/query-state';
@@ -36,7 +37,7 @@ function UnknownDrives({ drives }: { drives: PeriodDetail['unknownDrives'] }) {
     <ul aria-label="Drives with no time" className="list-disc pl-5">
       {drives.slice(0, LISTED).map((drive) => (
         <li key={drive.visitId}>
-          {drive.name}, {formatDate(drive.date)}, to the {timeText(drive.startMinute)} visit
+          {drive.name}, {formatDate(drive.date)}, to the {clockText(drive.startMinute)} visit
         </li>
       ))}
       {more > 0 ? <li>and {more} more</li> : null}
@@ -210,8 +211,8 @@ function Body({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
                 ['Employee hours', hoursText(sum((row) => row.employeePayableMinutes))],
                 ['Contractor hours', hoursText(sum((row) => row.contractorPayableMinutes))],
                 ['Travel between visits', hoursText(sum((row) => row.travelMinutes))],
-                ['Submitted', period.submittedAt ?? '—'],
-                ['Approved', period.approvedAt ?? '—'],
+                ['Submitted', wallText(period.submittedAt) || '—'],
+                ['Approved', wallText(period.approvedAt) || '—'],
               ]}
             />
             {period.rows.length === 0 ? (

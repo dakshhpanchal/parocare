@@ -6,6 +6,7 @@ import {
   Button,
   Details,
   Dialog,
+  momentText,
   NoAccessState,
   PageHeader,
   SelectField,
@@ -196,7 +197,7 @@ function Body({ id }: { id: string }) {
                   <p className="font-medium">{KINDS[entry.kind]}</p>
                   <p>{entry.body}</p>
                   <p className="text-muted-foreground">
-                    {entry.by} · {new Date(entry.at).toLocaleString('en-CA')}
+                    {entry.by} · {momentText(entry.at)}
                   </p>
                 </li>
               ))}

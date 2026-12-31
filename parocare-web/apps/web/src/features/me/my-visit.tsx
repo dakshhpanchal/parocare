@@ -4,6 +4,7 @@ import { Permission, useCan } from '@parocare/permissions';
 import {
   Alert,
   Button,
+  clockText,
   Details,
   Dialog,
   NoAccessState,
@@ -17,7 +18,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { useOwnRecord, useWrite, type Data } from '../records/api';
-import { dayLabel, timeRange, timeText } from '../records/clock-text';
+import { dayLabel, timeRange, wallText } from '../records/clock-text';
 import { FormDialog } from '../records/form-dialog';
 import { Loaded } from '../records/query-state';
 import { required } from '../records/values';
@@ -104,8 +105,8 @@ function Detail({ id }: { id: string }) {
             ) : null}
             {canClock ? (
               <div className="flex flex-col gap-3">
-                {at('in') ? <p>Clocked in: {at('in')}</p> : null}
-                {at('out') ? <p>Clocked out: {at('out')}</p> : null}
+                {at('in') ? <p>Clocked in: {wallText(at('in'))}</p> : null}
+                {at('out') ? <p>Clocked out: {wallText(at('out'))}</p> : null}
                 {data.canClockIn ? (
                   <Button
                     className="h-14 text-base"
@@ -126,7 +127,7 @@ function Detail({ id }: { id: string }) {
                 ) : null}
                 <Dialog
                   title="Leaving before the visit ends?"
-                  description={`This visit is booked until ${timeText(data.endMinute)}. Tell the office why, so they don’t have to call you.`}
+                  description={`This visit is booked until ${clockText(data.endMinute)}. Tell the office why, so they don’t have to call you.`}
                   open={leaving}
                   onOpenChange={setLeaving}
                 >
@@ -182,7 +183,7 @@ function Detail({ id }: { id: string }) {
               {data.notes.map((note) => (
                 <div key={note.id} className="rounded-md border bg-card p-3">
                   <p className="whitespace-pre-wrap break-words">{note.body}</p>
-                  <p className="text-xs text-muted-foreground">{note.at}</p>
+                  <p className="text-xs text-muted-foreground">{wallText(note.at)}</p>
                 </div>
               ))}
               {canNote ? (

@@ -580,9 +580,9 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
         // Only the start: 14:00 to 16:00 must not become 8:00 to 16:00.
         const refused = await tryPut(w, first.id, { startMinute: 480, scope: 'all' });
         expect(refused).toMatchObject({ status: 409, code: 'TIMES_DIFFER' });
-        expect(refused.message).toContain('09:00–11:00 (4 visits, 2 Feb 2026 to 9 Feb 2026)');
-        expect(refused.message).toContain('14:00–16:00 (8 visits, 11 Feb 2026 to 27 Feb 2026)');
-        expect(refused.message).toContain('give all of them 08:00–11:00');
+        expect(refused.message).toContain('9:00 AM–11:00 AM (4 visits, 2 Feb 2026 to 9 Feb 2026)');
+        expect(refused.message).toContain('2:00 PM–4:00 PM (8 visits, 11 Feb 2026 to 27 Feb 2026)');
+        expect(refused.message).toContain('give all of them 8:00 AM–11:00 AM');
         expect(await month(w)).toEqual(before);
 
         const { groups, token } = await impact(w, first.id, 480, 660);
@@ -848,7 +848,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
           reason: 'The family asked for more time',
           at: '2026-01-31 06:30',
           changes: [
-            { field: 'time', before: '09:10–11:00', after: '09:10–11:30' },
+            { field: 'time', before: '9:10 AM–11:00 AM', after: '9:10 AM–11:30 AM' },
             { field: 'caregiver', before: 'Asha', after: 'Noah' },
           ],
         },

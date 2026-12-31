@@ -74,14 +74,14 @@ test('keeps who changed health details and status, with the expected return', as
   await status.getByLabel('Expected return').fill('2099-01-10');
   await status.getByLabel('Reason').fill('Admitted');
   await status.getByRole('button', { name: 'Confirm status' }).click();
-  await expect(page.getByText('Expected return: Jan 10, 2099')).toBeVisible();
+  await expect(page.getByText('Expected return: 10 Jan 2099')).toBeVisible();
 
   await page.getByRole('button', { name: 'Change expected return' }).click();
   const later = dialog(page, 'Change expected return');
   await later.getByLabel('Expected return').fill('2099-02-20');
   await later.getByLabel('Reason').fill('Longer stay');
   await later.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Expected return: Feb 20, 2099')).toBeVisible();
+  await expect(page.getByText('Expected return: 20 Feb 2099')).toBeVisible();
   await page.getByRole('tab', { name: 'Status history' }).click();
   const stay = page.getByRole('row').filter({ hasText: 'Longer stay' });
   await expect(stay).toContainText('Alex Owner');

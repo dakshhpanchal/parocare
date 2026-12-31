@@ -3,7 +3,7 @@
 import { ApiError } from '@parocare/api';
 import { useSession } from '@parocare/auth';
 import { PlatformPermission, useCan } from '@parocare/permissions/platform';
-import { Alert, Button, Dialog, ErrorState, LoadingState, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
+import { Alert, Button, Dialog, ErrorState, LoadingState, momentText, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -15,7 +15,7 @@ import { useSupportSession } from './support-session-context';
 const STATUS_WORDS = { active: 'Open', expired: 'Timed out', ended: 'Ended' } as const;
 
 const when = (value: string) =>
-  new Date(value).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+  momentText(value);
 
 /** "/api/v1/clients/:id" as "Clients · one record". */
 function pageName(route: string): string {

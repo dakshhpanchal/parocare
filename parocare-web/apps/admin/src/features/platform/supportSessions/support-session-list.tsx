@@ -2,7 +2,7 @@
 
 import { ApiError } from '@parocare/api';
 import { PlatformPermission, useCan } from '@parocare/permissions/platform';
-import { DataTable, EmptyState, ErrorState, LoadingState, NoAccessState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
+import { DataTable, EmptyState, ErrorState, LoadingState, momentText, NoAccessState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ const columns = [
     header: 'Session',
     cell: (session: SupportSession) => (
       <Link className="font-medium underline-offset-4 hover:underline" href={`/support-sessions/${session.id}`}>
-        {new Date(session.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}
+        {momentText(session.createdAt)}
       </Link>
     ),
   },

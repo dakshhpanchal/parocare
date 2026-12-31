@@ -197,7 +197,7 @@ it('requires a fresh preview after going back or getting a conflict, and sends t
   });
   expect(screen.getByText('9:00 AM to 11:00 AM, 2 hours')).toBeDefined();
   expect(screen.getByText('2:00 PM to 4:00 PM, 2 hours')).toBeDefined();
-  expect(screen.getByText(/2027-01-31 onwards.*5 visits/)).toBeDefined();
+  expect(screen.getByText(/31 Jan 2027 onwards.*5 visits/)).toBeDefined();
   await user.click(await button('Back to editing'));
   expect(bodies()).toEqual([]);
   type('End time', '10:00');
@@ -209,7 +209,7 @@ it('requires a fresh preview after going back or getting a conflict, and sends t
   expect(screen.queryByRole('button', { name: 'Apply this time range' })).toBeNull();
   await save('fresh');
   expect(screen.getByRole('alert').textContent).toMatch(
-    /become open.*2027-02-07.*Asha.*Overlapping visit/,
+    /become open.*7 Feb 2027.*Asha.*Overlapping visit/,
   );
   api.request.mockResolvedValueOnce({ changed: 8, unreachable: ['Asha'] });
   await user.click(await button('Apply this time range'));

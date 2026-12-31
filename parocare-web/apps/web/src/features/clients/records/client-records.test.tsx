@@ -122,7 +122,7 @@ describe('a client’s page', () => {
   it('shows when a hospitalized client is expected, and who changed health details', async () => {
     const user = await open({ ...client, status: 'hospitalized', expectedReturnOn: '2027-01-10' });
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText(/Expected return: Jan/)).toBeTruthy();
+    expect(screen.getByText(/Expected return: 10 Jan 2027/)).toBeTruthy();
     await user.click(screen.getByRole('tab', { name: 'Health history' }));
     const row = await screen.findByRole('row', { name: /Penicillin/ });
     expect(row.textContent).toContain('Latex');

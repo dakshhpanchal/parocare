@@ -18,7 +18,7 @@ import {
   toMinutes,
 } from '../../records/clock-text';
 import { useMounted } from '../../records/draft';
-import { blankToNull } from '../../records/values';
+import { blankToNull, formatDate } from '../../records/values';
 import {
   clientPaused,
   withPhoneList,
@@ -290,8 +290,12 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
             <li key={group.startMinute + '-' + group.endMinute} className="rounded-md border p-3">
               <strong>{timesInWords(group)}</strong>
               <p>
-                {group.from}
-                {group.to === null ? ' onwards' : group.to === group.from ? '' : ` to ${group.to}`}
+                {formatDate(group.from)}
+                {group.to === null
+                  ? ' onwards'
+                  : group.to === group.from
+                    ? ''
+                    : ` to ${formatDate(group.to)}`}
                 {' · '}
                 {group.visits} {group.visits === 1 ? 'visit' : 'visits'} scheduled
                 {!sameTimes &&
@@ -308,7 +312,7 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
           <ul>
             {impact.affected.map((item) => (
               <li key={item.visitId}>
-                {item.date} · {timesInWords(item)} · {item.before ?? 'Open'} →{' '}
+                {formatDate(item.date)} · {timesInWords(item)} · {item.before ?? 'Open'} →{' '}
                 {item.after ?? 'Open'}
               </li>
             ))}
@@ -320,7 +324,8 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
             <ul>
               {impact.lostAssignments.map((item) => (
                 <li key={item.visitId}>
-                  {item.date} · {timesInWords(item)} · {item.caregiverName} — {item.reason}
+                  {formatDate(item.date)} · {timesInWords(item)} · {item.caregiverName} —{' '}
+                  {item.reason}
                 </li>
               ))}
             </ul>

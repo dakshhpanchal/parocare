@@ -1,3 +1,4 @@
+import { dateText } from '@parocare/ui';
 import { z } from 'zod';
 
 /** Form fields hold strings; the API takes null for blank. */
@@ -25,12 +26,7 @@ export function toList(value: string): string[] {
   ];
 }
 
+/** "2 Feb 2026". A calendar date has no timezone; it is written as it is. */
 export function formatDate(date: string | null): string {
-  if (!date) {
-    return '';
-  }
-  // A calendar date has no timezone; format it as written.
-  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
+  return dateText(date);
 }

@@ -413,7 +413,9 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     );
     const moved = (await move(jamesVisit.id, jamesVisit.version)).json().data;
     expect(moved).toMatchObject({ date: '2026-01-21', caregiverId: null });
-    expect(moved.moveNote).toMatch(/^Moved from 2026-01-14 10:15\. Daughter agreed by phone$/);
+    expect(moved.moveNote).toMatch(
+      /^Moved from Wed 14 Jan, 10:15 AM–[0-9:]+ [AP]M\. Daughter agreed by phone$/,
+    );
 
     const carer = w.people.Asha!.actor as SignedIn;
     expect(

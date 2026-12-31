@@ -21,7 +21,6 @@ import type { AgencyClock } from '../../../shared/time/agency-clock.js';
 import {
   elapsedMinutes,
   resolvedRange,
-  timeText,
   toInstant,
   visitText,
   type WallTime,
@@ -749,7 +748,7 @@ export class CoverageService {
         confirmedTimes: null,
         version: input.version,
       });
-      const dated = `${visit.date} ${timeText(visit.startMinute)}`;
+      const dated = visitText(visit);
       return this.scheduling.noteMove(actor, visitId, `Moved from ${dated}. ${note}`.slice(0, 500));
     });
   }

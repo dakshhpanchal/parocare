@@ -169,10 +169,10 @@ it('shows when the call came in apart from when it was entered, and corrects a m
   const user = await show();
   const list = within(await screen.findByRole('region', { name: 'Call-offs' }));
   expect(
-    list.getByText('Call received 2027-01-04 07:10 · Entered 2027-01-04 08:30 by Alex Owner'),
+    list.getByText('Call received 4 Jan 2027, 7:10 AM · Entered 4 Jan 2027, 8:30 AM by Alex Owner'),
   ).toBeDefined();
   expect(list.getByText(/Time of the call wasn’t recorded/)).toBeDefined();
-  expect(list.getByText(/Corrected 2027-01-04 09:00 by Alex Owner: Wrong Ben/)).toBeDefined();
+  expect(list.getByText(/Corrected 4 Jan 2027, 9:00 AM by Alex Owner: Wrong Ben/)).toBeDefined();
   expect(list.queryByRole('button', { name: 'Correct call-off by Ben' })).toBeNull();
   await user.click(list.getByRole('button', { name: 'Correct call-off by Asha' }));
   const form = within(screen.getByRole('dialog', { name: 'Correct call-off' }));

@@ -285,7 +285,7 @@ test('schedules a visit, publishes it, and the caregiver works it on a phone', a
   const { phone } = await openPublishedVisit(page, browser);
   await noSidewaysScroll(phone);
   await phone.getByRole('button', { name: 'Clock in' }).click();
-  await expect(phone.getByText(/^Clocked in: \d{4}-\d\d-\d\d \d\d:\d\d$/)).toBeVisible();
+  await expect(phone.getByText(/^Clocked in: \d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d\d [AP]M$/)).toBeVisible();
   await phone.getByRole('button', { name: 'Add note' }).click();
   await dialog(phone, 'Add note').getByLabel('Note').fill('Arrived, all well');
   await dialog(phone, 'Add note').getByRole('button', { name: 'Save' }).click();
@@ -612,7 +612,7 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   await block(page, /21:00–06:00/).click();
   const changes = drawer.getByRole('region', { name: 'Changes' });
   await expect(changes).toContainText('Her daughter leaves earlier');
-  await expect(changes).toContainText('22:00–06:00 (next day) → 21:00–06:00 (next day)');
+  await expect(changes).toContainText('10:00 PM–6:00 AM (next day) → 9:00 PM–6:00 AM (next day)');
 
   await drawer.getByRole('button', { name: 'Record call-off' }).click();
   const callOff = dialog(page, 'Record call-off');
@@ -628,7 +628,7 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   const assign = page.getByRole('button', { name: 'Assign Asha' });
   await expect(page.getByText('This caregiver called off this visit')).toBeVisible();
   await expect(assign).toHaveCount(0);
-  await expect(page.getByText(/^Call received \d{4}-\d\d-\d\d 00:00 · Entered/)).toBeVisible();
+  await expect(page.getByText(/^Call received \d{1,2} [A-Z][a-z]{2} \d{4}, 12:00 AM · Entered/)).toBeVisible();
   await page.getByRole('button', { name: 'Correct call-off by Asha' }).click();
   const correct = dialog(page, 'Correct call-off');
   await correct.getByLabel('What was wrong').fill('Another Asha called');

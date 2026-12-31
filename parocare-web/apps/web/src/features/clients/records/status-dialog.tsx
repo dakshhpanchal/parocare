@@ -1,11 +1,10 @@
 'use client';
 
 import { Can, Permission } from '@parocare/permissions';
-import { Alert, Button } from '@parocare/ui';
+import { Alert, Button, clockText } from '@parocare/ui';
 import { z } from 'zod';
 
 import { useRecord } from '../../records/api';
-import { timeText } from '../../records/clock-text';
 import { FormDialog, type Field } from '../../records/form-dialog';
 import { blankToNull, formatDate, optionalDate, required } from '../../records/values';
 import { nextStatusOptions, STATUSES, type AffectedVisit, type Client } from './model';
@@ -32,7 +31,7 @@ function Impact({ clientId }: { clientId: string }) {
       <ul>
         {impact.data?.map((visit) => (
           <li key={visit.visitId}>
-            {formatDate(visit.date)} {timeText(visit.startMinute)} — flagged for handling
+            {formatDate(visit.date)} {clockText(visit.startMinute)} — flagged for handling
           </li>
         ))}
       </ul>

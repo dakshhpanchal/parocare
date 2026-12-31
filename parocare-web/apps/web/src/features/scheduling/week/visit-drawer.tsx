@@ -8,7 +8,14 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { dayLabel, hoursText, minuteOf, timeRange, placeText } from '../../records/clock-text';
+import {
+  dayLabel,
+  hoursText,
+  minuteOf,
+  placeText,
+  timeRange,
+  wallText,
+} from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { required } from '../../records/values';
 import {
@@ -74,9 +81,9 @@ function Worked({ visit }: { visit: Visit }) {
     <>
       <Details
         items={[
-          ['Clocked in', at('in')],
+          ['Clocked in', wallText(at('in'))],
           ['Where', where('in')],
-          ['Clocked out', at('out')],
+          ['Clocked out', wallText(at('out'))],
           ['Where', where('out')],
           ['Scheduled', hoursText(visit.scheduledMinutes)],
           ['Actual', actualMinutes === null ? '' : `${actualMinutes} min`],
@@ -87,7 +94,7 @@ function Worked({ visit }: { visit: Visit }) {
           {notes.map((note) => (
             <li key={note.id} className="rounded-md border p-3">
               <p className="whitespace-pre-wrap break-words">{note.body}</p>
-              <p className="text-xs text-muted-foreground">{note.at}</p>
+              <p className="text-xs text-muted-foreground">{wallText(note.at)}</p>
             </li>
           ))}
         </ul>
@@ -117,7 +124,7 @@ function Changes({ visit }: { visit: Visit }) {
               </p>
             ))}
             <p className="text-xs text-muted-foreground">
-              {entry.at}
+              {wallText(entry.at)}
               {entry.by ? ` by ${entry.by}` : ''}
             </p>
           </li>

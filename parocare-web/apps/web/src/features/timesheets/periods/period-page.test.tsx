@@ -62,7 +62,7 @@ it('warns before submitting unknown drives, and submits only when told to', asyn
   await user.click(await screen.findByRole('button', { name: 'Submit period' }));
   const box = within(await screen.findByRole('dialog', { name: '7 drives will not be paid' }));
   const list = box.getByRole('list', { name: 'Drives with no time' });
-  expect(list.textContent).toContain('to the 10:00 visit');
+  expect(list.textContent).toContain('to the 10:00 AM visit');
   expect(list.textContent).toContain('and 2 more');
   await user.click(box.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -98,7 +98,7 @@ it('asks for the travel of a period that did not match, without filling in estim
   expect((await screen.findByRole('alert')).textContent).toContain('not billed for extra travel');
   await user.click(screen.getByRole('button', { name: 'Enter travel' }));
   const box = within(await screen.findByRole('dialog'));
-  const minutes = box.getByLabelText<HTMLInputElement>(/to the 10:00 visit/);
+  const minutes = box.getByLabelText<HTMLInputElement>(/to the 10:00 AM visit/);
   expect(minutes.value).toBe('');
   await user.click(box.getByRole('button', { name: 'Save travel' }));
   expect(box.getByRole('alert').textContent).toContain('Enter whole minutes everywhere');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSession } from '@parocare/auth';
-import { AppShell, Button, ErrorState, LoadingState } from '@parocare/ui';
+import { AppShell, Button, ErrorState, LoadingState, momentText } from '@parocare/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -57,7 +57,7 @@ function SupportModeBanner({
         <strong>PLATFORM SUPPORT · READ-ONLY</strong>
         <span>Operator: {operatorName}</span>
         <span>Agency: {agencyName}</span>
-        <span>Expires: {new Date(expiresAt).toLocaleString()}</span>
+        <span>Expires: {momentText(expiresAt)}</span>
         <span>Changes are disabled during support access.</span>
       </div>
       <ReturnToAdmin />

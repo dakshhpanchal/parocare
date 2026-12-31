@@ -40,8 +40,8 @@ describe('clock text', () => {
   });
 
   it('shows overnight visits plainly', () => {
-    expect(timeRange({ startMinute: 1380, endMinute: 1800 })).toBe('23:00–06:00 (next day)');
-    expect(timeRange({ startMinute: 1320, endMinute: 1440 })).toBe('22:00–00:00');
+    expect(timeRange({ startMinute: 1380, endMinute: 1800 })).toBe('11:00 PM–6:00 AM (next day)');
+    expect(timeRange({ startMinute: 1320, endMinute: 1440 })).toBe('10:00 PM–12:00 AM');
   });
 
   it('counts dates without a timezone', () => {

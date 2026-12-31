@@ -1,3 +1,4 @@
+import { momentText } from '@parocare/ui';
 import type { StatusTone } from '@parocare/ui';
 
 import type { Data } from '../../records/api';
@@ -48,9 +49,9 @@ export const CREDENTIAL_FILTERS = [
 ] as const;
 
 /** A moment in the reader's own time. */
-export const momentText = (moment: string) => new Date(moment).toLocaleString('en-CA');
+export { momentText };
 
-/** "Asha Patel · 2026-01-31, 6:30 a.m.", or only the moment when nobody on the staff did it. */
+/** "Asha Patel · 31 Jan 2026, 6:30 AM", or only the moment when nobody on the staff did it. */
 export function whoAndWhen(name: string | null, moment: string | null): string {
   return [name, moment && momentText(moment)].filter(Boolean).join(' · ');
 }

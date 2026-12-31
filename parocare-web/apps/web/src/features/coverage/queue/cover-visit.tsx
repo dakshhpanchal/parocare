@@ -27,6 +27,7 @@ import {
   timesProblem,
   timeText,
   toMinutes,
+  wallText,
 } from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
@@ -353,13 +354,13 @@ function CallOffs({ visitId }: { visitId: string }) {
               </p>
               <p className="text-xs text-muted-foreground">
                 {item.receivedText
-                  ? `Call received ${item.receivedText}`
+                  ? `Call received ${wallText(item.receivedText)}`
                   : 'Time of the call wasn’t recorded'}
-                {` · Entered ${item.recordedText}${item.recordedBy ? ` by ${item.recordedBy}` : ''}`}
+                {` · Entered ${wallText(item.recordedText)}${item.recordedBy ? ` by ${item.recordedBy}` : ''}`}
               </p>
               {item.correctedText ? (
                 <p className="text-xs break-words text-muted-foreground">
-                  Corrected {item.correctedText}
+                  Corrected {wallText(item.correctedText)}
                   {item.correctedBy ? ` by ${item.correctedBy}` : ''}: {item.correctionReason}
                 </p>
               ) : null}
