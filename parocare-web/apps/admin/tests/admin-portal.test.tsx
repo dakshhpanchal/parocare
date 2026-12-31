@@ -28,6 +28,8 @@ const sessionFixture: SupportSession = {
   createdAt: '2026-02-01T10:00:00.000Z',
   expiresAt: '2026-02-01T11:00:00.000Z',
   endedAt: null,
+  agencyName: 'Test Agency',
+  operatorName: 'Support Operator',
 };
 
 function authenticated(permissions: readonly string[] = Object.values(PlatformPermission.agencies)) {
@@ -182,6 +184,8 @@ describe('platform permissions and agency workflow', () => {
       agencyName: 'New Agency',
       ownerName: 'Agency Owner',
       ownerEmail: 'owner@example.test',
+      province: 'BC',
+      timezone: 'America/Vancouver',
     }));
     expect(router.push).toHaveBeenCalledWith('/agencies/new-agency?created=1');
   });
@@ -192,7 +196,7 @@ describe('platform permissions and agency workflow', () => {
     vi.spyOn(agenciesApi, 'get').mockResolvedValue({
       id: 'agency-id', name: 'Test Agency', status: 'active',
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      version: 7, updatedBy: null,
+      version: 7, updatedBy: null, timezone: 'America/Vancouver', province: 'BC', ownerName: 'Olive Owner', ownerEmail: 'owner@agency.test', ownerStatus: 'active', userCount: 3,
     });
     const transition = vi.spyOn(agenciesApi, 'transition').mockResolvedValue({
       id: 'agency-id', name: 'Test Agency', status: 'suspended',
@@ -216,7 +220,7 @@ describe('platform permissions and agency workflow', () => {
     vi.spyOn(agenciesApi, 'get').mockResolvedValue({
       id: 'agency-id', name: 'Paused Agency', status: 'suspended',
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      version: 2, updatedBy: 'operator-id',
+      version: 2, updatedBy: 'operator-id', timezone: 'America/Vancouver', province: 'BC', ownerName: 'Olive Owner', ownerEmail: 'owner@agency.test', ownerStatus: 'active', userCount: 3,
     });
     const transition = vi.spyOn(agenciesApi, 'transition').mockResolvedValue({
       id: 'agency-id', name: 'Paused Agency', status: 'active',
@@ -238,7 +242,7 @@ describe('platform permissions and agency workflow', () => {
     vi.spyOn(agenciesApi, 'get').mockResolvedValue({
       id: 'agency-id', name: 'Support Target', status: 'active',
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      version: 1, updatedBy: null,
+      version: 1, updatedBy: null, timezone: 'America/Vancouver', province: 'BC', ownerName: 'Olive Owner', ownerEmail: 'owner@agency.test', ownerStatus: 'active', userCount: 3,
     });
     const start = vi.spyOn(supportSessionsApi, 'start').mockResolvedValue(sessionFixture);
     renderAdmin(<AgencyDetail />, [
@@ -247,10 +251,10 @@ describe('platform permissions and agency workflow', () => {
     ]);
 
     await user.click(await screen.findByRole('button', { name: 'Start support session' }));
-    await user.type(screen.getByLabelText('Justification'), '  Requested investigation  ');
+    await user.type(screen.getByLabelText(/^Reason/), '  Owner asked about February hours  ');
     await user.click(screen.getByRole('button', { name: 'Start read-only session' }));
 
-    await waitFor(() => expect(start).toHaveBeenCalledWith('agency-id', 'Requested investigation'));
+    await waitFor(() => expect(start).toHaveBeenCalledWith('agency-id', 'Owner asked about February hours'));
     expect(router.push).toHaveBeenCalledWith(`/support-sessions/${sessionFixture.id}`);
     expect(window.sessionStorage.getItem('parocare.admin.activeSupportSessionId')).toBe(sessionFixture.id);
   });

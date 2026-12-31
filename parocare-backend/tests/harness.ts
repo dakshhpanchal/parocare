@@ -25,6 +25,7 @@ import {
 } from '../src/modules/identity/identity.module.js';
 import { createNotificationsModule } from '../src/modules/notifications/notifications.module.js';
 import { createPlatformModule } from '../src/modules/platform/platform.module.js';
+import { supportNotice } from '../src/modules/platform/application/support-notice.js';
 import { JwtAccessTokens } from '../src/shared/auth/jwt-token.js';
 import { createIdempotent } from '../src/shared/http/idempotent.js';
 import { IdempotencyService } from '../src/shared/idempotency/idempotency.js';
@@ -164,6 +165,11 @@ export async function createHarness(
     audit,
     clock,
     ids,
+    supportNotice: supportNotice({
+      notifier: notifications.dispatcher,
+      owners: (tenantId) => identity.directory.owners(tenantId),
+      clock: agency.clock,
+    }),
   });
   for (const [kind, composer] of identity.emailComposers) {
     notifications.sender.register(kind, composer);

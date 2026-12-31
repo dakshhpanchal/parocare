@@ -13,6 +13,11 @@ import { agenciesApi } from './api';
 import { useSupportSession } from '../supportSessions/support-session-context';
 import { supportSessionsApi } from '../supportSessions/api';
 
+const MIN_REASON = 20;
+
+const when = (value: string) =>
+  new Date(value).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+
 export function AgencyDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -63,10 +68,13 @@ export function AgencyDetail() {
       />
       {actionError ? <Alert>{actionError instanceof ApiError ? actionError.message : 'The action could not be completed.'}</Alert> : null}
       <section className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
-        <div><p className="text-sm text-muted-foreground">Status</p><StatusBadge tone={record.status === 'active' ? 'success' : 'warning'}>{record.status}</StatusBadge></div>
-        <div><p className="text-sm text-muted-foreground">Agency ID</p><p className="font-mono text-sm">{record.id}</p></div>
-        <div><p className="text-sm text-muted-foreground">Created</p><p>{new Date(record.createdAt).toLocaleString()}</p></div>
-        <div><p className="text-sm text-muted-foreground">Last updated</p><p>{new Date(record.updatedAt).toLocaleString()}</p></div>
+        <div><p className="text-sm text-muted-foreground">Status</p><StatusBadge tone={record.status === 'active' ? 'success' : 'warning'}>{record.status === 'active' ? 'Active' : 'Suspended'}</StatusBadge></div>
+        <div><p className="text-sm text-muted-foreground">Owner</p><p>{record.ownerName ?? 'No owner'}{record.ownerStatus === 'invited' ? ' (invited, not signed in yet)' : record.ownerStatus === 'deactivated' ? ' (deactivated)' : ''}</p><p className="text-sm text-muted-foreground">{record.ownerEmail ?? ''}</p></div>
+        <div><p className="text-sm text-muted-foreground">People with an account</p><p>{record.userCount}</p></div>
+        <div><p className="text-sm text-muted-foreground">Province and timezone</p><p>{record.province} · {record.timezone.replace('America/', '').replaceAll('_', ' ')}</p></div>
+        <div><p className="text-sm text-muted-foreground">Created</p><p>{when(record.createdAt)}</p></div>
+        <div><p className="text-sm text-muted-foreground">Last updated</p><p>{when(record.updatedAt)}</p></div>
+        <div><p className="text-sm text-muted-foreground">Agency ID (for support)</p><p className="font-mono text-xs">{record.id}</p></div>
       </section>
       <section className="flex flex-wrap gap-3">
         {record.status === 'active' && canSuspend ? <Button variant="destructive" onClick={() => setConfirmAction('suspend')}>Suspend agency</Button> : null}
@@ -94,16 +102,23 @@ export function AgencyDetail() {
 
       <Dialog
         title={`Start support for ${record.name}`}
-        description="Support access lasts 60 minutes and is read-only. Your reason is recorded with the session."
+        description="Read-only, for 60 minutes at most. The agency owner is told by email and in the app, with your reason. Every page you open is recorded. Starting this ends any other support session you have open."
         open={startOpen}
         onOpenChange={(open) => { setStartOpen(open); if (!open) startSession.reset(); }}
       >
         <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); startSession.mutate(); }}>
-          <TextAreaField label="Justification" required maxLength={1000} value={justification} onChange={(event) => setJustification(event.target.value)} />
+          <TextAreaField
+            label="Reason"
+            hint={`What you need to look at and why, at least ${MIN_REASON} characters. For example: Owner asked why the February timesheet shows no hours.`}
+            required
+            maxLength={1000}
+            value={justification}
+            onChange={(event) => setJustification(event.target.value)}
+          />
           {startSession.error ? <Alert>{startSession.error instanceof ApiError ? startSession.error.message : 'Could not start support session.'}</Alert> : null}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setStartOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={startSession.isPending} disabled={!justification.trim()}>Start read-only session</Button>
+            <Button type="submit" loading={startSession.isPending} disabled={justification.trim().length < MIN_REASON}>Start read-only session</Button>
           </div>
         </form>
       </Dialog>

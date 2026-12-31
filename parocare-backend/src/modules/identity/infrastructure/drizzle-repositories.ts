@@ -49,6 +49,16 @@ export class DrizzleAgencyRepository implements AgencyRepository {
     return rows[0] ?? null;
   }
 
+  async nameTaken(name: string): Promise<boolean> {
+    const rows = await this.database
+      .current()
+      .select({ id: agencies.id })
+      .from(agencies)
+      .where(sql`lower(btrim(${agencies.name})) = lower(btrim(${name}))`)
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async lock(id: string): Promise<void> {
     await this.database
       .current()

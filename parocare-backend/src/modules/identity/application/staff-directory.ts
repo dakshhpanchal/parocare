@@ -20,6 +20,14 @@ export class AccountDirectory implements StaffDirectory {
       .map((account) => account.snapshot().id);
   }
 
+  /** Active owners of the agency. */
+  async owners(tenantId: string): Promise<string[]> {
+    const active = await this.accounts.listActive(tenantId);
+    return active
+      .filter((account) => account.snapshot().roles.includes('owner'))
+      .map((account) => account.snapshot().id);
+  }
+
   async holds(tenantId: string, id: string, permission: string): Promise<boolean> {
     await this.accounts.hold(tenantId, id);
     const account = await this.accounts.findById(tenantId, id);

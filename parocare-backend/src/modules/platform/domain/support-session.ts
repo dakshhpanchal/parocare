@@ -11,12 +11,18 @@ export type SupportSession = {
   endedByOperatorId: string | null;
   startRequestId: string;
   endRequestId: string | null;
+  /** Read with the session, for people to recognise it. */
+  agencyName?: string | null;
+  operatorName?: string | null;
 };
+
+/** One page an operator opened while the session was active. */
+export type SupportAccess = { at: string; method: string; route: string };
 
 export type SupportSessionView = Pick<
   SupportSession,
   'id' | 'tenantId' | 'operatorId' | 'justification' | 'createdAt' | 'expiresAt' | 'endedAt'
-> & { status: SupportSessionStatus };
+> & { status: SupportSessionStatus; agencyName: string | null; operatorName: string | null };
 
 export type SupportSessionQuery = {
   page: number;
@@ -31,6 +37,9 @@ export interface SupportSessionRepository {
   list(query: SupportSessionQuery, now: Date): Promise<{ items: SupportSession[]; totalItems: number }>;
   findById(id: string, lock?: boolean): Promise<SupportSession | null>;
   end(id: string, operatorId: string, endedAt: Date, requestId: string): Promise<SupportSession | null>;
+  /** The operator's sessions that are still open, locked. */
+  activeFor(operatorId: string, now: Date): Promise<SupportSession[]>;
+  accesses(sessionId: string): Promise<SupportAccess[]>;
 }
 
 export function supportSessionStatus(session: SupportSession, now: Date): SupportSessionStatus {
@@ -48,5 +57,7 @@ export function supportSessionView(session: SupportSession, now: Date): SupportS
     expiresAt: session.expiresAt,
     endedAt: session.endedAt,
     status: supportSessionStatus(session, now),
+    agencyName: session.agencyName ?? null,
+    operatorName: session.operatorName ?? null,
   };
 }

@@ -10,19 +10,25 @@ import { useState } from 'react';
 import { supportSessionsApi } from './api';
 import type { SupportSession, SupportSessionStatus } from './types';
 
+const STATUS_WORDS: Record<SupportSessionStatus, string> = {
+  active: 'Open',
+  expired: 'Timed out',
+  ended: 'Ended',
+};
+
 const columns = [
   {
     header: 'Session',
     cell: (session: SupportSession) => (
       <Link className="font-medium underline-offset-4 hover:underline" href={`/support-sessions/${session.id}`}>
-        {session.id.slice(0, 8)}…
+        {new Date(session.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}
       </Link>
     ),
   },
-  { header: 'Agency', cell: (session: SupportSession) => <Link className="font-mono text-xs underline" href={`/agencies/${session.tenantId}`}>{session.tenantId}</Link> },
-  { header: 'Operator', cell: (session: SupportSession) => <span className="font-mono text-xs">{session.operatorId}</span> },
-  { header: 'Status', cell: (session: SupportSession) => <StatusBadge tone={session.status === 'active' ? 'success' : session.status === 'expired' ? 'warning' : 'neutral'}>{session.status}</StatusBadge> },
-  { header: 'Started', cell: (session: SupportSession) => new Date(session.createdAt).toLocaleString() },
+  { header: 'Agency', cell: (session: SupportSession) => <Link className="underline" href={`/agencies/${session.tenantId}`}>{session.agencyName ?? 'Agency removed'}</Link> },
+  { header: 'Operator', cell: (session: SupportSession) => session.operatorName ?? 'Unknown operator' },
+  { header: 'Reason', cell: (session: SupportSession) => <span className="line-clamp-2 max-w-xs">{session.justification}</span> },
+  { header: 'Status', cell: (session: SupportSession) => <StatusBadge tone={session.status === 'active' ? 'success' : session.status === 'expired' ? 'warning' : 'neutral'}>{STATUS_WORDS[session.status]}</StatusBadge> },
 ] as const;
 
 export function SupportSessionList() {
@@ -43,7 +49,7 @@ export function SupportSessionList() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Support sessions" description="Review persisted support access and its lifecycle." />
+      <PageHeader title="Support sessions" description="Every time a Parocare operator opened an agency's records, read-only, and why." />
       <div className="flex flex-col gap-1 sm:max-w-xs">
         <label htmlFor="support-status" className="text-sm font-medium">Status</label>
         <select id="support-status" className="h-10 rounded-md border border-border-strong bg-card px-3 text-sm" value={status} onChange={(event) => { setStatus(event.target.value as SupportSessionStatus | ''); setPage(1); }}>

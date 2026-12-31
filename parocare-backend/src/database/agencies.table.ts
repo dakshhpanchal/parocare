@@ -8,6 +8,7 @@ export const agenciesTable = pgTable('agencies', {
   name: varchar('name', { length: 200 }).notNull(),
   status: varchar('status', { length: 20 }).$type<'active' | 'suspended'>().notNull(),
   timezone: varchar('timezone', { length: 64 }).notNull().default('America/Vancouver'),
+  province: varchar('province', { length: 2 }).notNull().default('BC'),
   opsEmail: varchar('ops_email', { length: 320 }),
   offerDeadlineMinutes: integer('offer_deadline_minutes'),
   timesheetPeriod: varchar('timesheet_period', { length: 20 })

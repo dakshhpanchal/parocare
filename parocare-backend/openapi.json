@@ -1921,6 +1921,42 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "timezone": {
+                    "default": "America/Vancouver",
+                    "type": "string",
+                    "enum": [
+                      "America/Vancouver",
+                      "America/Edmonton",
+                      "America/Regina",
+                      "America/Winnipeg",
+                      "America/Toronto",
+                      "America/Halifax",
+                      "America/Moncton",
+                      "America/St_Johns",
+                      "America/Whitehorse",
+                      "America/Yellowknife",
+                      "America/Iqaluit"
+                    ]
+                  },
+                  "province": {
+                    "default": "BC",
+                    "type": "string",
+                    "enum": [
+                      "AB",
+                      "BC",
+                      "MB",
+                      "NB",
+                      "NL",
+                      "NS",
+                      "NT",
+                      "NU",
+                      "ON",
+                      "PE",
+                      "QC",
+                      "SK",
+                      "YT"
+                    ]
                   }
                 },
                 "required": [
@@ -2082,6 +2118,34 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "province": {
+                          "type": "string"
+                        },
+                        "ownerName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ownerEmail": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ownerStatus": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "invited",
+                            "active",
+                            "deactivated"
+                          ]
+                        },
+                        "userCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -2091,7 +2155,13 @@
                         "createdAt",
                         "updatedAt",
                         "version",
-                        "updatedBy"
+                        "updatedBy",
+                        "timezone",
+                        "province",
+                        "ownerName",
+                        "ownerEmail",
+                        "ownerStatus",
+                        "userCount"
                       ],
                       "additionalProperties": false
                     },
@@ -2143,8 +2213,7 @@
                 "properties": {
                   "justification": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000
+                    "maxLength": 2000
                   }
                 },
                 "required": [
@@ -2225,6 +2294,14 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "agencyName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "operatorName": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2235,7 +2312,9 @@
                         "status",
                         "createdAt",
                         "expiresAt",
-                        "endedAt"
+                        "endedAt",
+                        "agencyName",
+                        "operatorName"
                       ],
                       "additionalProperties": false
                     },
@@ -2385,6 +2464,14 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "agencyName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "operatorName": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -2395,7 +2482,9 @@
                           "status",
                           "createdAt",
                           "expiresAt",
-                          "endedAt"
+                          "endedAt",
+                          "agencyName",
+                          "operatorName"
                         ],
                         "additionalProperties": false
                       }
@@ -2536,6 +2625,14 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "agencyName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "operatorName": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2546,9 +2643,101 @@
                         "status",
                         "createdAt",
                         "expiresAt",
-                        "endedAt"
+                        "endedAt",
+                        "agencyName",
+                        "operatorName"
                       ],
                       "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/v1/support-sessions/{id}/accesses": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "route": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "method",
+                          "route"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "message": {
                       "type": "string"
@@ -2659,6 +2848,14 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "agencyName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "operatorName": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2669,7 +2866,9 @@
                         "status",
                         "createdAt",
                         "expiresAt",
-                        "endedAt"
+                        "endedAt",
+                        "agencyName",
+                        "operatorName"
                       ],
                       "additionalProperties": false
                     },

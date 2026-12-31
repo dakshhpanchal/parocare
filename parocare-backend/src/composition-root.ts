@@ -13,6 +13,7 @@ import { createAgencyModule } from './modules/agency/agency.module.js';
 import { createNotificationsModule } from './modules/notifications/notifications.module.js';
 import { createIdentityModule, type IdentityModule } from './modules/identity/identity.module.js';
 import { createPlatformModule } from './modules/platform/platform.module.js';
+import { supportNotice } from './modules/platform/application/support-notice.js';
 import { BcryptPasswordHasher } from './shared/auth/bcrypt-password-hasher.js';
 import { JwtAccessTokens } from './shared/auth/jwt-token.js';
 import { SystemClock } from './shared/clock/clock.js';
@@ -90,6 +91,11 @@ export function createRuntime(env: Env, database: DatabaseClient) {
     audit,
     clock,
     ids,
+    supportNotice: supportNotice({
+      notifier: notifications.dispatcher,
+      owners: (tenantId) => identity.directory.owners(tenantId),
+      clock: agency.clock,
+    }),
     ...(env.DEMO_REQUEST_NOTIFY_EMAIL
       ? { demoRequestNotify: { mailer, to: env.DEMO_REQUEST_NOTIFY_EMAIL, logger } }
       : {}),

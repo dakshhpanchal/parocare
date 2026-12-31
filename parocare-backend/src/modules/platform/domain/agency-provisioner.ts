@@ -2,6 +2,8 @@ export type AgencyProvisioningCommand = {
   agencyName: string;
   ownerEmail: string;
   ownerName: string;
+  timezone: string;
+  province: string;
 };
 
 export type AgencyProvisioningResult = {

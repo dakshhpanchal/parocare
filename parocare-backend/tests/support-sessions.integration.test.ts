@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auditLogTable } from '../src/database/platform.tables.js';
 import { supportSessionsTable } from '../src/database/platform.tables.js';
 import { agenciesTable } from '../src/database/agencies.table.js';
+import { notificationsTable } from '../src/modules/notifications/infrastructure/tables.js';
 import { createHarness, engines, PASSWORD, type Harness } from './harness.js';
 
 describe.each(engines)('support sessions on $engine', ({ open }) => {
@@ -38,7 +39,7 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
       const result = response.json().data;
       expect(result).toMatchObject({ tenantId: agencyId, operatorId, justification: 'Customer requested assistance', status: 'active' });
       expect(Date.parse(result.expiresAt) - Date.parse(result.createdAt)).toBe(60 * 60_000);
-      expect(Object.keys(result).sort()).toEqual(['createdAt', 'endedAt', 'expiresAt', 'id', 'justification', 'operatorId', 'status', 'tenantId'].sort());
+      expect(Object.keys(result).sort()).toEqual(['agencyName', 'createdAt', 'endedAt', 'expiresAt', 'id', 'justification', 'operatorId', 'operatorName', 'status', 'tenantId'].sort());
       const [audit] = await h.context.current().select().from(auditLogTable).where(eq(auditLogTable.entityId, result.id));
       expect(audit).toMatchObject({ tenantId: agencyId, actorId: operatorId, action: 'platform.supportSession.started', entityType: 'supportSession', requestId: req });
       expect(JSON.stringify(audit?.details)).not.toContain('Customer requested assistance');
@@ -66,14 +67,18 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
     expect(page.statusCode).toBe(200);
     expect(page.json().pagination).toMatchObject({ page: 1, pageSize: 2, totalItems: 3 });
     expect(page.json().data.map((row: { id: string }) => row.id)).toEqual([a.id, b.id, c.id].sort().reverse().slice(0, 2));
-    const filtered = await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions?agencyId=${first}&status=active`, headers });
+    // One open session per operator: each new one ended the one before.
+    const filtered = await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions?agencyId=${first}&status=ended`, headers });
     expect(filtered.json().pagination.totalItems).toBe(2);
+    const open = await h.app.inject({ method: 'GET', url: '/api/platform/v1/support-sessions?status=active', headers });
+    expect(open.json().data.map((row: { id: string }) => row.id)).toEqual([c.id]);
+    expect(open.json().data[0]).toMatchObject({ agencyName: 'List Second', operatorName: expect.any(String) });
     expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${a.id}`, headers })).json().data).toMatchObject({ id: a.id, tenantId: first });
     expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${randomUUID()}`, headers })).statusCode).toBe(404);
     h.clock.advance(60 * 60_000);
-    expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${a.id}`, headers })).json().data.status).toBe('expired');
+    expect((await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${c.id}`, headers })).json().data.status).toBe('expired');
     const expired = await h.app.inject({ method: 'GET', url: '/api/platform/v1/support-sessions?status=expired', headers });
-    expect(expired.json().pagination.totalItems).toBe(3);
+    expect(expired.json().pagination.totalItems).toBe(1);
     const before = await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.id, a.id));
     expect((await h.post(`/api/platform/v1/support-sessions/${randomUUID()}/end`, undefined, { headers })).statusCode).toBe(404);
     const after = await h.context.current().select().from(supportSessionsTable).where(eq(supportSessionsTable.id, a.id));
@@ -285,5 +290,21 @@ describe.each(engines)('support sessions on $engine', ({ open }) => {
       'support_sessions_expiry_idx', 'support_sessions_operator_active_idx',
       'expires_at > created_at', 'ended_at >= created_at', "justification ~ '[^[:space:]]'",
     ]) expect(migration).toContain(name);
+  });
+
+  it('11: tells the owner, records each page opened and refuses a vague reason', async () => {
+    const target = await agency('Told Support');
+    expect((await start(target, 'help')).json().error.message).toMatch(/at least 20 characters/);
+    const session = (await start(target, 'Owner asked why the Feb timesheet is empty')).json().data;
+    const notices = await h.context.current().select().from(notificationsTable).where(eq(notificationsTable.tenantId, target));
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.body).toContain('Support Operator from Parocare support opened your agency');
+    expect(notices[0]?.body).toContain('Owner asked why the Feb timesheet is empty');
+    expect(notices[0]?.emailBody).not.toContain('timesheet');
+    const support = { ...headers, 'x-support-session-id': session.id };
+    expect((await h.app.inject({ method: 'GET', url: '/api/v1/clients', headers: support })).statusCode).toBe(200);
+    expect((await h.app.inject({ method: 'POST', url: '/api/v1/clients', headers: support, payload: {} })).statusCode).toBe(403);
+    const opened = await h.app.inject({ method: 'GET', url: `/api/platform/v1/support-sessions/${session.id}/accesses`, headers });
+    expect(opened.json().data).toEqual([expect.objectContaining({ method: 'GET', route: '/api/v1/clients' })]);
   });
 });

@@ -3,7 +3,7 @@ import type { paths } from '@parocare/api';
 
 import { api } from '@/lib/api';
 
-import type { SupportSession, SupportSessionPageQuery } from './types';
+import type { SupportAccess, SupportSession, SupportSessionPageQuery } from './types';
 
 type AgencySettingsResponse = paths['/api/v1/agency/settings']['get']['responses'][200]['content']['application/json'];
 export type SupportAgencySettings = AgencySettingsResponse['data'];
@@ -28,6 +28,9 @@ export const supportSessionsApi = {
     return api.post<SupportSession>(`/api/platform/v1/agencies/${agencyId}/support-sessions`, {
       justification,
     });
+  },
+  accesses(id: string) {
+    return api.get<SupportAccess[]>(`${base}/${id}/accesses`);
   },
   end(id: string) {
     return api.post<SupportSession>(`${base}/${id}/end`);

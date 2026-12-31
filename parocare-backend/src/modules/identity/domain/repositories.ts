@@ -4,6 +4,9 @@ export type Agency = {
   id: string;
   name: string;
   status: 'active' | 'suspended';
+  /** Only when it is created; the agency module owns them afterwards. */
+  timezone?: string;
+  province?: string;
 };
 
 export const ACCOUNT_SORT_FIELDS = ['created_at', 'name', 'email'] as const;
@@ -41,6 +44,8 @@ export interface AccountRepository {
 export interface AgencyRepository {
   insert(agency: Agency, at: Date): Promise<void>;
   findById(id: string): Promise<Agency | null>;
+  /** Whether another agency already has this name, ignoring case and spaces. */
+  nameTaken(name: string): Promise<boolean>;
   /** Serializes changes to one agency's staff until the unit of work ends. */
   lock(id: string): Promise<void>;
 }

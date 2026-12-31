@@ -23,6 +23,12 @@ export const agencyDirectoryEntrySchema = z.strictObject({
 export const agencyDirectoryDetailsSchema = z.strictObject({
   ...agencyDirectoryEntrySchema.shape,
   updatedBy: z.uuid().nullable(),
+  timezone: z.string(),
+  province: z.string(),
+  ownerName: z.string().nullable(),
+  ownerEmail: z.string().nullable(),
+  ownerStatus: z.enum(['invited', 'active', 'deactivated']).nullable(),
+  userCount: z.number().int(),
 });
 
 export const agencyDirectoryResponseSchema = paginatedSchema(agencyDirectoryEntrySchema);

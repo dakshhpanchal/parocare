@@ -1,7 +1,8 @@
-import { and, count, desc, eq, ilike } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull } from 'drizzle-orm';
 
 import type { DatabaseContext } from '../../../database/transaction.js';
 import { agenciesTable as agencies } from '../../../database/agencies.table.js';
+import { userRolesTable, usersTable } from '../../identity/infrastructure/tables.js';
 import type {
   AgencyDirectoryDetails,
   AgencyDirectoryEntry,
@@ -67,6 +68,8 @@ export class DrizzleAgencyDirectoryRepository
         updatedAt: agencies.updatedAt,
         updatedBy: agencies.updatedBy,
         version: agencies.version,
+        timezone: agencies.timezone,
+        province: agencies.province,
       })
       .from(agencies)
       .where(eq(agencies.id, id))
@@ -75,8 +78,28 @@ export class DrizzleAgencyDirectoryRepository
     if (!agency) {
       return null;
     }
+    const [owner] = await this.database
+      .current()
+      .select({ name: usersTable.name, email: usersTable.email, status: usersTable.status })
+      .from(usersTable)
+      .innerJoin(
+        userRolesTable,
+        and(eq(userRolesTable.userId, usersTable.id), eq(userRolesTable.role, 'owner')),
+      )
+      .where(and(eq(usersTable.tenantId, id), isNull(usersTable.deletedAt)))
+      .orderBy(asc(usersTable.createdAt), asc(usersTable.id))
+      .limit(1);
+    const [users] = await this.database
+      .current()
+      .select({ total: count() })
+      .from(usersTable)
+      .where(and(eq(usersTable.tenantId, id), isNull(usersTable.deletedAt)));
     return {
       ...agency,
+      ownerName: owner?.name ?? null,
+      ownerEmail: owner?.email ?? null,
+      ownerStatus: owner?.status ?? null,
+      userCount: Number(users?.total ?? 0),
       createdAt: agency.createdAt.toISOString(),
       updatedAt: agency.updatedAt.toISOString(),
     };

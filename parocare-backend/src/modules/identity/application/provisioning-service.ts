@@ -1,7 +1,7 @@
 import type { AuditLog } from '../../../shared/audit/audit-log.js';
 import type { PasswordHasher } from '../../../shared/auth/password-hasher.js';
 import type { Clock } from '../../../shared/clock/clock.js';
-import { DuplicateError } from '../../../shared/errors/domain-error.js';
+import { ConflictError, DuplicateError } from '../../../shared/errors/domain-error.js';
 import type { IdGenerator } from '../../../shared/ids/id-generator.js';
 import type { EmailDispatch } from '../../../shared/notifications/ports.js';
 import type { UnitOfWork } from '../../../shared/persistence/unit-of-work.js';
@@ -19,6 +19,8 @@ type CreateAgencyInput = {
   ownerEmail: string;
   ownerName: string;
   password?: string;
+  timezone?: string;
+  province?: string;
 };
 
 type ProvisioningAttribution =
@@ -78,13 +80,28 @@ export class ProvisioningService {
   ): Promise<{ agencyId: string; ownerId: string; activationLink: string | null }> {
     return this.unitOfWork.run(async () => {
       const email = normalizeEmail(input.ownerEmail);
+      if (attribution.kind === 'platform' && (await this.agencies.nameTaken(input.agencyName))) {
+        throw new ConflictError(
+          'AGENCY_NAME_TAKEN',
+          'An agency with this name already exists. Check the agency list, or add the city to the name.',
+        );
+      }
       if (await this.accounts.findForAuthentication({ email })) {
         throw new DuplicateError('Account', 'email');
       }
       const agencyId = this.ids.uuid();
       const ownerId = this.ids.uuid();
       const now = this.clock.now();
-      await this.agencies.insert({ id: agencyId, name: input.agencyName, status: 'active' }, now);
+      await this.agencies.insert(
+        {
+          id: agencyId,
+          name: input.agencyName.trim(),
+          status: 'active',
+          ...(input.timezone ? { timezone: input.timezone } : {}),
+          ...(input.province ? { province: input.province } : {}),
+        },
+        now,
+      );
       const owner = Account.invite({
         id: ownerId,
         tenantId: agencyId,

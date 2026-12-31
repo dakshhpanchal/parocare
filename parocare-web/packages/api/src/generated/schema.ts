@@ -1055,6 +1055,16 @@ export interface paths {
                         agencyName: string;
                         ownerEmail: string;
                         ownerName: string;
+                        /**
+                         * @default America/Vancouver
+                         * @enum {string}
+                         */
+                        timezone?: "America/Vancouver" | "America/Edmonton" | "America/Regina" | "America/Winnipeg" | "America/Toronto" | "America/Halifax" | "America/Moncton" | "America/St_Johns" | "America/Whitehorse" | "America/Yellowknife" | "America/Iqaluit";
+                        /**
+                         * @default BC
+                         * @enum {string}
+                         */
+                        province?: "AB" | "BC" | "MB" | "NB" | "NL" | "NS" | "NT" | "NU" | "ON" | "PE" | "QC" | "SK" | "YT";
                     };
                 };
             };
@@ -1134,6 +1144,13 @@ export interface paths {
                                 version: number;
                                 /** Format: uuid */
                                 updatedBy: string | null;
+                                timezone: string;
+                                province: string;
+                                ownerName: string | null;
+                                ownerEmail: string | null;
+                                /** @enum {string|null} */
+                                ownerStatus: "invited" | "active" | "deactivated" | null;
+                                userCount: number;
                             };
                             message: string;
                             meta: {
@@ -1205,6 +1222,8 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             };
                             message: string;
                             meta: {
@@ -1269,6 +1288,8 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             }[];
                             message: string;
                             pagination: {
@@ -1337,7 +1358,61 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/v1/support-sessions/{id}/accesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: date-time */
+                                at: string;
+                                method: string;
+                                route: string;
+                            }[];
                             message: string;
                             meta: {
                                 /** Format: date-time */
@@ -1402,6 +1477,8 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             };
                             message: string;
                             meta: {

@@ -308,6 +308,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         supportSessionId,
       );
       rejectSupportMutation(request.method);
+      await deps.platform.supportSessions.recordAccess(operator, supportSessionId, tenantId, {
+        id: request.id,
+        method: request.method,
+        route: request.routeOptions.url ?? 'unknown',
+      });
       request.actor = {
         actorId: operator.operatorId,
         tenantId,

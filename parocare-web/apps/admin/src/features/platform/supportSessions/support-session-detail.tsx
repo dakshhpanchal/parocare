@@ -12,6 +12,20 @@ import { useEffect, useState } from 'react';
 import { supportAgencyApi, supportSessionsApi } from './api';
 import { useSupportSession } from './support-session-context';
 
+const STATUS_WORDS = { active: 'Open', expired: 'Timed out', ended: 'Ended' } as const;
+
+const when = (value: string) =>
+  new Date(value).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** "/api/v1/clients/:id" as "Clients · one record". */
+function pageName(route: string): string {
+  const parts = route.replace(/^\/api\/v1\//, '').split('/').filter(Boolean);
+  const named = parts.filter((part) => !part.startsWith(':')).map((part) => part.replaceAll('-', ' '));
+  const label = named.join(' › ') || route;
+  const one = parts.some((part) => part.startsWith(':'));
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)}${one ? ' · one record' : ''}`;
+}
+
 export function SupportSessionDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -31,6 +45,11 @@ export function SupportSessionDetail() {
     queryFn: () => supportAgencyApi(session!.id).settings(),
     enabled: Boolean(canUseSupport),
     retry: false,
+  });
+  const accesses = useQuery({
+    queryKey: ['platform-support-session-accesses', id],
+    queryFn: () => supportSessionsApi.accesses(id),
+    enabled: canRead,
   });
   const end = useMutation({
     mutationFn: () => supportSessionsApi.end(id),
@@ -78,13 +97,31 @@ export function SupportSessionDetail() {
       />
       {end.error ? <Alert>{end.error instanceof ApiError ? end.error.message : 'Could not end this session.'}</Alert> : null}
       <section className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
-        <div><p className="text-sm text-muted-foreground">Status</p><StatusBadge tone={detail.status === 'active' ? 'success' : detail.status === 'expired' ? 'warning' : 'neutral'}>{detail.status}</StatusBadge></div>
-        <div><p className="text-sm text-muted-foreground">Agency</p><Link className="font-mono text-sm underline" href={`/agencies/${detail.tenantId}`}>{detail.tenantId}</Link></div>
-        <div><p className="text-sm text-muted-foreground">Operator</p><p className="font-mono text-sm">{detail.operatorId}</p></div>
-        <div><p className="text-sm text-muted-foreground">Started</p><p>{new Date(detail.createdAt).toLocaleString()}</p></div>
-        <div><p className="text-sm text-muted-foreground">Expires</p><p>{new Date(detail.expiresAt).toLocaleString()}</p></div>
-        <div><p className="text-sm text-muted-foreground">Ended</p><p>{detail.endedAt ? new Date(detail.endedAt).toLocaleString() : '—'}</p></div>
-        <div className="sm:col-span-2"><p className="text-sm text-muted-foreground">Justification</p><p className="whitespace-pre-wrap">{detail.justification}</p></div>
+        <div><p className="text-sm text-muted-foreground">Status</p><StatusBadge tone={detail.status === 'active' ? 'success' : detail.status === 'expired' ? 'warning' : 'neutral'}>{STATUS_WORDS[detail.status]}</StatusBadge></div>
+        <div><p className="text-sm text-muted-foreground">Agency</p><Link className="underline" href={`/agencies/${detail.tenantId}`}>{detail.agencyName ?? 'Agency removed'}</Link></div>
+        <div><p className="text-sm text-muted-foreground">Operator</p><p>{detail.operatorName ?? 'Unknown operator'}</p></div>
+        <div><p className="text-sm text-muted-foreground">Started</p><p>{when(detail.createdAt)}</p></div>
+        <div><p className="text-sm text-muted-foreground">Times out</p><p>{when(detail.expiresAt)}</p></div>
+        <div><p className="text-sm text-muted-foreground">Ended</p><p>{detail.endedAt ? when(detail.endedAt) : '—'}</p></div>
+        <div className="sm:col-span-2"><p className="text-sm text-muted-foreground">Reason (the agency owner is shown this)</p><p className="whitespace-pre-wrap">{detail.justification}</p></div>
+      </section>
+
+      <section className="flex flex-col gap-2 rounded-lg border bg-card p-5">
+        <h2 className="text-lg font-semibold">Pages opened</h2>
+        {accesses.isPending ? <LoadingState label="Loading pages opened" /> : null}
+        {accesses.data && accesses.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No agency pages were opened in this session.</p>
+        ) : null}
+        {accesses.data && accesses.data.length > 0 ? (
+          <ol className="flex flex-col gap-1 text-sm">
+            {accesses.data.map((access, index) => (
+              <li key={`${access.at}${index}`} className="flex gap-3">
+                <span className="w-44 shrink-0 text-muted-foreground">{when(access.at)}</span>
+                <span>{pageName(access.route)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : null}
       </section>
 
       {canUseSupport ? (
@@ -114,7 +151,7 @@ export function SupportSessionDetail() {
       ) : (
         <Alert tone={detail.status === 'active' ? 'error' : 'success'}>
           {detail.status !== 'active'
-            ? `This support session is ${detail.status}. It cannot be resumed or extended.`
+            ? `This support session has ${detail.status === 'expired' ? 'timed out' : 'ended'}. It can't be resumed or extended.`
             : !isOwner
               ? 'This session belongs to another operator, so it cannot be used for agency access.'
               : 'You do not have permission to use support access for this session.'}
