@@ -23,6 +23,7 @@ const brief = {
   service: z.string().nullable(),
   clientName: z.string(),
   address: z.string(),
+  timeOff: z.boolean(),
 };
 const clock = z.array(z.object({ type: z.enum(['in', 'out']), at: z.string() }));
 const notes = z.array(z.object({ id: z.uuid(), body: z.string(), at: z.string() }));

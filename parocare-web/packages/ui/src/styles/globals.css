@@ -64,3 +64,20 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Phones zoom the page into any field whose text is smaller than 16px, and native date
+   fields refuse to shrink below their own width. Keep both within the screen. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'] {
+    min-width: 0;
+    max-width: 100%;
+    display: block;
+  }
+}

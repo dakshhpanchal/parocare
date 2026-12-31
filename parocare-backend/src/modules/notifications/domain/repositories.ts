@@ -8,6 +8,8 @@ export type Notification = {
   category: NotificationCategory;
   title: string;
   body: string;
+  /** What email says instead of body, which may name a client. */
+  emailBody: string | null;
   link: string | null;
   createdAt: Date;
   readAt: Date | null;

@@ -26932,6 +26932,9 @@
                               },
                               "address": {
                                 "type": "string"
+                              },
+                              "timeOff": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -26942,7 +26945,8 @@
                               "status",
                               "service",
                               "clientName",
-                              "address"
+                              "address",
+                              "timeOff"
                             ],
                             "additionalProperties": false
                           }
@@ -27061,6 +27065,9 @@
                         "address": {
                           "type": "string"
                         },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
                         "instructions": {
                           "nullable": true,
                           "type": "string"
@@ -27145,6 +27152,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27262,6 +27270,9 @@
                         "address": {
                           "type": "string"
                         },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
                         "instructions": {
                           "nullable": true,
                           "type": "string"
@@ -27346,6 +27357,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27463,6 +27475,9 @@
                         "address": {
                           "type": "string"
                         },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
                         "instructions": {
                           "nullable": true,
                           "type": "string"
@@ -27547,6 +27562,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27685,6 +27701,9 @@
                         "address": {
                           "type": "string"
                         },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
                         "instructions": {
                           "nullable": true,
                           "type": "string"
@@ -27769,6 +27788,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",

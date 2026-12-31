@@ -27,6 +27,8 @@ export type OwnVisit = {
   service: string | null;
   clientName: string;
   address: string;
+  /** Approved time off covers this visit's date, so the office is finding cover. */
+  timeOff: boolean;
 };
 
 export type OwnVisitDetail = OwnVisit & {
@@ -224,6 +226,14 @@ export class VisitWorkService {
 
   private async brief(tenantId: string, visits: readonly Visit[]): Promise<OwnVisit[]> {
     const views = await this.scheduling.views(tenantId, visits, null);
+    const people = [...new Set(visits.flatMap((visit) => visit.caregiverId ?? []))];
+    const facts = people.length > 0 ? await this.caregivers.facts(tenantId, people) : [];
+    const away = new Map(facts.map((person) => [person.id, person.approvedTimeOff]));
+    const caregiverOf = new Map(visits.map((visit) => [visit.id, visit.caregiverId]));
+    const onTimeOff = (id: string, date: string) =>
+      (away.get(caregiverOf.get(id) ?? '') ?? []).some(
+        (off) => off.startsOn <= date && date <= off.endsOn,
+      );
     return views.map((visit) => ({
       id: visit.id,
       date: visit.date,
@@ -233,6 +243,7 @@ export class VisitWorkService {
       service: visit.service,
       clientName: visit.clientName,
       address: visit.address,
+      timeOff: visit.status === 'scheduled' && onTimeOff(visit.id, visit.date),
     }));
   }
 

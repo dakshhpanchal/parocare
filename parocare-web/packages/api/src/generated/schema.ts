@@ -10833,6 +10833,7 @@ export interface paths {
                                     service: string | null;
                                     clientName: string;
                                     address: string;
+                                    timeOff: boolean;
                                 }[];
                             };
                             message: string;
@@ -10892,6 +10893,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -10970,6 +10972,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -11046,6 +11049,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -11128,6 +11132,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;

@@ -177,7 +177,7 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
     const [notice] = await ok(carer, 'GET', '/notifications');
     expect(notice).toMatchObject({
       title: 'Visit times corrected',
-      body: `The office recorded your visit on ${TODAY} as ${TODAY} 12:00 to ${TODAY} 13:02. Reason: Phone battery died; confirmed with the client`,
+      body: 'The office recorded your visit on 31 Jan 2026 as 12:00 PM to 1:02 PM. Reason: Phone battery died; confirmed with the client',
     });
 
     expect(

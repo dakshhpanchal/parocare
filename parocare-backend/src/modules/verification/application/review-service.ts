@@ -6,7 +6,7 @@ import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { Notifier } from '../../../shared/notifications/ports.js';
 import type { AgencyClock } from '../../../shared/time/agency-clock.js';
-import type { WallTime } from '../../../shared/time/zoned.js';
+import { clockText, dayText, toWall, type WallTime } from '../../../shared/time/zoned.js';
 import type {
   SchedulingService,
   VisitView,
@@ -159,15 +159,21 @@ export class ReviewService {
     if (!visit.caregiverId) return;
     const [person] = await this.caregivers.facts(actor.tenantId, [visit.caregiverId]);
     if (!person?.userId) return;
-    const from = await this.clock.text(actor.tenantId, start);
-    const to = await this.clock.text(actor.tenantId, end);
+    const { timezone } = await this.clock.snapshot(actor.tenantId);
+    const said = (instant: Date) => {
+      const wall = toWall(timezone, instant);
+      const day = wall.date === visit.date ? '' : ` on ${dayText(wall.date)}`;
+      return `${clockText(wall.minute)}${day}`;
+    };
+    const from = said(start);
+    const to = said(end);
     // Emails never name clients, so the visit is identified by its date only.
     await this.notifier.notify({
       tenantId: actor.tenantId,
       userIds: [person.userId],
       category: 'verification',
       title: 'Visit times corrected',
-      body: `The office recorded your visit on ${visit.date} as ${from} to ${to}. Reason: ${reason}`,
+      body: `The office recorded your visit on ${dayText(visit.date)} as ${from} to ${to}. Reason: ${reason}`,
       link: `/my/visits/${visit.id}`,
       email: true,
     });

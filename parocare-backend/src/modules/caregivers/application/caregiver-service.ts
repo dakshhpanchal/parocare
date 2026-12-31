@@ -28,6 +28,7 @@ import {
 } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { Notifier } from '../../../shared/notifications/ports.js';
+import { dayText } from '../../../shared/time/zoned.js';
 import type { RecordMeta, RecordStore } from '../../../shared/persistence/record-store.js';
 import { withSkillReplaced } from '../../../shared/text/keys.js';
 import {
@@ -899,8 +900,8 @@ export class CaregiverService {
       if (person?.userId) {
         const span =
           request.startsOn === request.endsOn
-            ? request.startsOn
-            : `${request.startsOn} to ${request.endsOn}`;
+            ? dayText(request.startsOn)
+            : `${dayText(request.startsOn)} to ${dayText(request.endsOn)}`;
         await this.notifier.notify({
           tenantId: actor.tenantId,
           userIds: [person.userId],

@@ -104,7 +104,7 @@ export class InboxService {
             item.kind === SCHEDULE_CHANGE_EMAIL ? await this.notifications.forDelivery(item) : null;
           return {
             id: item.id,
-            scheduleDetails: notice ? `${notice.title}. ${notice.body}` : null,
+            scheduleDetails: notice ? `${notice.title}. ${notice.emailBody ?? notice.body}` : null,
             kind: item.kind,
             recipientName: byId.get(item.userId)?.name ?? '',
             recipientEmail: byId.get(item.userId)?.email ?? '',

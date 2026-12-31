@@ -240,6 +240,7 @@ describe.each(engines)('upgrading a database with old pay periods on $engine', (
       '0026_timezone_booking_validation.sql',
       '0027_schedule_delivery_recipient.sql',
       '0028_missed_visit_intervals.sql',
+      '0029_notification_email_body.sql',
     ]);
     expect(travel).toEqual({ kept: 1, matched: 1, flagged: 3, waiting: 3 });
     expect(await checks()).toEqual({
