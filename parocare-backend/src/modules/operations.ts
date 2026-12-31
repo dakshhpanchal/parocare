@@ -2,6 +2,7 @@ import type { DatabaseContext } from '../database/transaction.js';
 import type {
   AuthorizeSensitive,
   FutureVisits,
+  StaffNames,
   TravelLookup,
 } from '../shared/application/ports.js';
 import { travelFrom } from '../shared/eligibility/travel.js';
@@ -24,6 +25,7 @@ import { createBillingModule } from './billing/billing.module.js';
 import { createIncidentsModule } from './incidents/incidents.module.js';
 import { createTimesheetsModule } from './timesheets/timesheets.module.js';
 import { createVerificationModule } from './verification/verification.module.js';
+import { createSkillsModule } from './skills/skills.module.js';
 import { createReportingModule } from './reporting/reporting.module.js';
 import { createPortabilityModule } from './portability/portability.module.js';
 
@@ -72,6 +74,26 @@ export function createOperations(deps: {
       },
     },
   });
+  const staffNames: StaffNames = async (tenantId, ids) => {
+    const wanted = [...new Set(ids.filter((id) => id !== null))];
+    const found = wanted.length > 0 ? await staff().contacts(tenantId, wanted) : [];
+    return new Map(found.map((person) => [person.id, person.name]));
+  };
+  const skills = createSkillsModule({
+    database,
+    records,
+    authorizeSensitive,
+    lockAgency: lockAgency(database),
+    uses: {
+      caregivers: (tenantId) => caregivers.caregivers.heldSkills(tenantId),
+      clients: (tenantId) => clients.clients.neededSkills(tenantId),
+      lockClient: (...args) => clients.lookup.lock(...args),
+      replace: async (actor, from, to) => {
+        await clients.clients.replaceSkill(actor, from, to);
+        await caregivers.caregivers.replaceSkill(actor, from, to);
+      },
+    },
+  });
   const visits: FutureVisits = {
     forClient: (...args) => scheduling.scheduling.forClient(...args),
     forCaregiver: (...args) => scheduling.scheduling.forCaregiver(...args),
@@ -87,6 +109,8 @@ export function createOperations(deps: {
     areas: areas.lookup.hold,
     liveAreas: areas.lookup.areas,
     authorizeSensitive,
+    skills: (...args) => skills.skills.known(...args),
+    staffNames,
     invite: async (actor, person) => {
       const account = await deps
         .identity()
@@ -102,6 +126,9 @@ export function createOperations(deps: {
     today: agency.today,
     areas: areas.lookup.hold,
     areaForPostal: areas.lookup.areaForPostal,
+    skills: (...args) => skills.skills.known(...args),
+    staffNames,
+    lockAgency: lockAgency(database),
   });
   const travel: TravelLookup = async (tenantId) =>
     travelFrom({
@@ -179,13 +206,21 @@ export function createOperations(deps: {
     clock: agency.clock,
     reviews: verification.reviews,
   });
-  const portability = createPortabilityModule({ records, clients, caregivers, scheduling });
+  const portability = createPortabilityModule({
+    records,
+    clients,
+    caregivers,
+    scheduling,
+    skills,
+    lockAgency: lockAgency(database),
+  });
   const outboxHandlers: OutboxHandlers = new Map([
     ...scheduling.outboxHandlers,
     ...coverage.outboxHandlers,
   ]);
   return {
     areas,
+    skills,
     travel,
     clients,
     caregivers,

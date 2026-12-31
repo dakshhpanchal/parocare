@@ -12,41 +12,24 @@ import {
 } from '@parocare/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { z } from 'zod';
 
 import { useRecordPage } from '../../records/api';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
 import { SearchBar } from '../../records/search-bar';
-import { profileBody, profileFields, profileShape, profileValues } from './forms';
-import { STATUSES, statusOptions, type ClientSummary } from './model';
-
-const newClient = z.object({ ...profileShape, status: z.enum(['inquiry', 'active']) });
+import { newClientBody, newClientFields, newClientSchema, newClientValues } from './forms';
+import { confirmDuplicate, STATUSES, statusOptions, type ClientSummary } from './model';
 
 function NewClient() {
   return (
     <FormDialog
       title="New client"
       trigger={<Button>New client</Button>}
-      schema={newClient}
-      initial={{ ...profileValues(), status: 'inquiry' }}
-      fields={[
-        ...profileFields,
-        {
-          name: 'status',
-          label: 'Starting status',
-          type: 'select',
-          options: [
-            { value: 'inquiry', label: 'Inquiry' },
-            { value: 'active', label: 'Active' },
-          ],
-        },
-      ]}
-      write={(values) => ({
-        method: 'POST',
-        path: '/clients',
-        body: { ...profileBody(values), status: values.status },
-      })}
+      schema={newClientSchema}
+      initial={newClientValues()}
+      fields={newClientFields}
+      write={(values) => ({ method: 'POST', path: '/clients', body: newClientBody(values) })}
+      confirm={confirmDuplicate('Add anyway')}
       done="Client added"
       submit="Add client"
     />

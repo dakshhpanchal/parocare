@@ -183,10 +183,17 @@ export function AccountPanel({ caregiver }: { caregiver: Caregiver }) {
                 Invite to sign in
               </Button>
             ) : null}
+            {caregiver.email ? null : (
+              <p>A caregiver who signs in needs an email address on the profile.</p>
+            )}
             <Dialog
               title="Link an existing account"
               description={`Confirm the account that should have access to ${caregiver.name}’s records.`}
-              trigger={<Button variant="outline">Link existing account</Button>}
+              trigger={
+                <Button variant="outline" disabled={!caregiver.email}>
+                  Link existing account
+                </Button>
+              }
             >
               <LinkAccount caregiver={caregiver} />
             </Dialog>

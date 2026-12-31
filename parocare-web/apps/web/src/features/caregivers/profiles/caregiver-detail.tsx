@@ -2,6 +2,7 @@
 
 import { Can, Permission, useCan } from '@parocare/permissions';
 import {
+  Alert,
   Button,
   Details,
   NoAccessState,
@@ -20,7 +21,14 @@ import { AvailabilityTab } from './availability-tab';
 import { CredentialsTab } from './credentials-tab';
 import { EngagementsTab } from './engagements-tab';
 import { areaName, areaOptions, useAreas } from '../../agency/areas/model';
-import { profileBody, profileFields, profileSchema, profileValues } from './forms';
+import { skillOptions, useSkills } from '../../skills/model';
+import {
+  missingContact,
+  profileBody,
+  profileFields,
+  profileValues,
+  savedProfileSchema,
+} from './forms';
 import { hours, STATUSES, type Caregiver } from './model';
 import { TimeOffTab } from './time-off';
 
@@ -69,6 +77,7 @@ function ProfileTab({ caregiver }: { caregiver: Caregiver }) {
 function Detail({ id }: { id: string }) {
   const caregiver = useRecord<Caregiver>(`/caregivers/${id}`);
   const areas = useAreas(useCan(Permission.agency.settings.read));
+  const skills = useSkills();
   const canEngagements = useCan(Permission.caregivers.engagements.read);
   const canCredentials = useCan(Permission.caregivers.credentials.read);
   const canAvailability = useCan(Permission.caregivers.availability.read);
@@ -77,6 +86,8 @@ function Detail({ id }: { id: string }) {
   return (
     <Loaded query={caregiver}>
       {(record) => {
+        const skillChoices = skillOptions(skills.data, record.skills);
+        const missing = missingContact(record);
         const tabs: Array<Tab | false> = [
           { value: 'profile', label: 'Profile', content: <ProfileTab caregiver={record} /> },
           canEngagements && {
@@ -109,9 +120,10 @@ function Detail({ id }: { id: string }) {
                   <FormDialog
                     title="Edit profile"
                     trigger={<Button>Edit profile</Button>}
-                    schema={profileSchema}
-                    fields={profileFields(areaOptions(areas.data, '').slice(1))}
-                    initial={profileValues(record)}
+                    schema={savedProfileSchema(record)}
+                    fields={profileFields(areaOptions(areas.data, '').slice(1), skillChoices)}
+                    initial={profileValues(record, skillChoices)}
+                    notice={missing ? <Alert>{missing}</Alert> : null}
                     write={(values) => ({
                       method: 'PATCH',
                       path: `/caregivers/${id}`,

@@ -25,6 +25,7 @@ import {
 import {
   availabilityTable,
   caregiversTable,
+  credentialHistoryTable,
   credentialsTable,
   credentialTypesTable,
   engagementsTable,
@@ -32,6 +33,7 @@ import {
 } from '../modules/caregivers/infrastructure/tables.js';
 import {
   clientContactsTable,
+  clientHealthHistoryTable,
   clientLocationsTable,
   clientRequirementsTable,
   clientsTable,
@@ -58,6 +60,7 @@ import {
   timesheetPeriodsTable,
 } from '../modules/timesheets/infrastructure/tables.js';
 import { areaTravelTable, serviceAreasTable } from '../modules/areas/infrastructure/tables.js';
+import { skillsTable } from '../modules/skills/infrastructure/tables.js';
 import { agenciesTable } from './agencies.table.js';
 
 export const schema = {
@@ -78,10 +81,12 @@ export const schema = {
   clientLocations: clientLocationsTable,
   clientRequirements: clientRequirementsTable,
   clientStatusHistory: clientStatusHistoryTable,
+  clientHealthHistory: clientHealthHistoryTable,
   caregivers: caregiversTable,
   engagements: engagementsTable,
   credentialTypes: credentialTypesTable,
   credentials: credentialsTable,
+  credentialHistory: credentialHistoryTable,
   availability: availabilityTable,
   timeOff: timeOffTable,
   visitSeries: visitSeriesTable,
@@ -100,6 +105,7 @@ export const schema = {
   incidentEntries: incidentEntriesTable,
   serviceAreas: serviceAreasTable,
   areaTravel: areaTravelTable,
+  skills: skillsTable,
   auditLog: auditLogTable,
   outboxEvents: outboxEventsTable,
   idempotencyKeys: idempotencyKeysTable,

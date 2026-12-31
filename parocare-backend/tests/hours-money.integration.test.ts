@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
@@ -47,17 +48,18 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       dateOfBirth: null,
       serviceNotes: null,
       status: 'active',
+      contact: CONTACT,
+      location: {
+        label: 'Home',
+        addressLine1: '1 Oak',
+        addressLine2: null,
+        city: 'Vancouver',
+        province: 'BC',
+        postalCode: 'V6H 1C1',
+        accessNotes: null,
+      },
     });
-    const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, {
-      label: 'Home',
-      addressLine1: '1 Oak',
-      addressLine2: null,
-      city: 'Vancouver',
-      province: 'BC',
-      postalCode: 'V6H 1C1',
-      accessNotes: null,
-      isPrimary: true,
-    });
+    const [place] = await ok(owner, 'GET', `/clients/${client.id}/locations`);
     const people: Record<string, { id: string; actor: SignedIn }> = {};
     for (const [name, type, rate] of [
       ['Asha', 'employee', 2500],
@@ -67,7 +69,7 @@ describe.each(engines)('timesheets, billing and incidents on $engine', ({ open, 
       const p = await ok(owner, 'POST', '/caregivers', {
         name,
         email,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,

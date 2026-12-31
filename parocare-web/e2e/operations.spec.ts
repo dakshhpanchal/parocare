@@ -1,6 +1,14 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-import { createAgency, mailedLink, PASSWORD, signIn, uniqueEmail, WEB } from './support';
+import {
+  activateClient,
+  createAgency,
+  mailedLink,
+  PASSWORD,
+  signIn,
+  uniqueEmail,
+  WEB,
+} from './support';
 
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 const nav = (page: Page, name: string | RegExp) =>
@@ -17,6 +25,7 @@ async function addCaregiver(
   const form = dialog(page, 'New caregiver');
   await form.getByLabel('Full name').fill(name);
   await form.getByLabel('Email').fill(email);
+  await form.getByLabel('Phone').fill('604-555-0110');
   await form.getByRole('button', { name: 'Add caregiver' }).click();
   await page.getByRole('link', { name }).click();
   await page.getByRole('tab', { name: 'Engagement' }).click();
@@ -49,7 +58,6 @@ async function addClient(page: Page, name: string) {
   await page.getByRole('button', { name: 'New client' }).click();
   const form = dialog(page, 'New client');
   await form.getByLabel('Full name').fill(name);
-  await form.getByLabel('Starting status').selectOption('active');
   await form.getByRole('button', { name: 'Add client' }).click();
   await page.getByRole('link', { name }).click();
   await page.getByRole('tab', { name: 'Locations' }).click();
@@ -62,6 +70,7 @@ async function addClient(page: Page, name: string) {
   await place.getByLabel('Access instructions').fill('Key under mat');
   await place.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: /1412 Oak Street/ })).toBeVisible();
+  await activateClient(page);
 }
 
 async function openSchedule(page: Page) {
@@ -108,6 +117,7 @@ test('Staff directs a caregiver invitation through the profile and My schedule f
   const form = dialog(page, 'New caregiver');
   await form.getByLabel('Full name').fill('Jess Lee');
   await form.getByLabel('Email').fill(email);
+  await form.getByLabel('Phone').fill('604-555-0110');
   await form.getByRole('button', { name: 'Add caregiver' }).click();
   await page.getByRole('link', { name: 'Jess Lee' }).click();
   const phone = await signInCaregiver(page, browser, email);

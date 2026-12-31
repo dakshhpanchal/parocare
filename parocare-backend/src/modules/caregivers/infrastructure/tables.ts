@@ -1,9 +1,21 @@
-import { boolean, date, integer, jsonb, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  date,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 
 import { auditColumns, instant } from '../../../database/columns.js';
 import type {
   AvailabilityException,
   Caregiver,
+  CredentialChange,
+  CredentialDetails,
   Engagement,
   TimeOff,
   WeeklySlot,
@@ -56,6 +68,19 @@ export const credentialsTable = pgTable('caregiver_credentials', {
   reference: varchar('reference', { length: 200 }),
   issuedOn: day('issued_on'),
   expiresOn: day('expires_on'),
+  verifiedBy: uuid('verified_by'),
+  verifiedAt: instant('verified_at'),
+  ...auditColumns(),
+});
+
+export const credentialHistoryTable = pgTable('caregiver_credential_history', {
+  ...child(),
+  credentialId: uuid('credential_id').notNull(),
+  event: varchar('event', { length: 20 }).$type<CredentialChange['event']>().notNull(),
+  before: jsonb('before').$type<CredentialDetails>(),
+  after: jsonb('after').$type<CredentialDetails>().notNull(),
+  /** Numbered by the database, for the order they were written in. */
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
   ...auditColumns(),
 });
 

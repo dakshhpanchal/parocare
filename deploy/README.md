@@ -78,7 +78,8 @@ Container Registry, so the VM only downloads them.
 4. Let the VM pull them, once: create a classic personal access token with only
    `read:packages` (GitHub › Settings › Developer settings), then on the VM run
    `docker login ghcr.io -u dakshhpanchal` and paste the token as the password.
-5. On the server:
+5. On the server, set `IMAGE_TAG` in `deploy/.env` as described under
+   [One version for every image](#one-version-for-every-image), then:
 
 ```bash
 bash deploy/scripts/deploy.sh
@@ -88,7 +89,8 @@ The script pulls the images, stops a running API, backs up the database (after t
 checks it for queued mail that must not be sent, starts everything, and waits until the API is
 healthy. Certificates are issued on the first HTTPS
 request to each address. To build on the server instead, run
-`BUILD_LOCALLY=1 bash deploy/scripts/deploy.sh`.
+`BUILD_LOCALLY=1 bash deploy/scripts/deploy.sh`. That builds every image from the current checkout,
+so set `IMAGE_TAG` to the output of `git rev-parse HEAD` first, with no uncommitted changes.
 
 Check: `https://api.BASE_DOMAIN/ready` returns 200, and each address loads.
 
@@ -185,15 +187,76 @@ script prints once you no longer need it.
 
 ## Updating
 
-```bash
-git pull
-bash deploy/scripts/deploy.sh
-```
+1. Pick the version and set it, as described under
+   [One version for every image](#one-version-for-every-image).
+2. Tell staff when it happens, and what to do about [open tabs](#staff-with-an-open-tab).
+3. From the repository root on the server:
+
+   ```bash
+   bash deploy/scripts/deploy.sh
+   ```
+
+4. Check that every image that runs has the same version, from `deploy/`:
+
+   ```bash
+   docker compose ps --format '{{.Service}} {{.Image}}'
+   ```
 
 The script stops the API, backs up the database and checks it before the new version starts, so
 expect a short interruption. New migrations apply when the new API starts. If it stops and asks for
 a review, or if this is the first update to Step 2, follow [UPGRADE_STEP_2.md](UPGRADE_STEP_2.md),
 which also covers removing personal details from old logs and stored errors.
+
+### One version for every image
+
+The API and the web app must come from the same commit. A web app that is older or newer than its
+API can fail on the pages where the two changed together, such as time-off approval. The `latest`
+tag does not guarantee that: each image gets it separately, so during or after a partly failed
+publish the four can differ. Always set `IMAGE_TAG` to one commit SHA.
+
+1. In GitHub, open Actions › **Images** and pick a run in which every `build` and `publish` job
+   succeeded. Only a push that changes the backend, the web apps or the workflow starts a run, so
+   the newest commit may not have one; run the workflow by hand if you need it.
+2. Copy the full 40-character commit SHA of that run. A short SHA is not a tag.
+3. On the server, note the version that runs now, for going back, and get the matching deploy
+   files. Replace `<sha>`:
+
+   ```bash
+   grep '^IMAGE_TAG=' deploy/.env
+   git fetch origin
+   git checkout --detach <sha>
+   ```
+
+4. Set it in `deploy/.env`, on one line that replaces any earlier `IMAGE_TAG`:
+
+   ```
+   IMAGE_TAG=<sha>
+   ```
+
+   Put it in the file, not in front of a command: `restore.sh` and later `docker compose` commands
+   read it from there, and would otherwise use `latest`.
+5. Check it, from `deploy/`. All four Parocare images must end in that SHA:
+
+   ```bash
+   docker compose config --images | grep '/parocare-'
+   ```
+
+`deploy.sh` pulls all four images before it stops anything. If one does not exist for that SHA, it
+ends there and the running version is not touched. Its first line says `tag latest` when the
+version is set only in `deploy/.env`; step 5 shows what is really used.
+
+To go back, set `IMAGE_TAG` to the earlier SHA, for all images again, and read the sections below
+about going back first.
+
+### Staff with an open tab
+
+A tab that was open during the deployment keeps running the older web app. **Everyone who has
+Parocare open must reload it before working with time off**, whether they approve, decline or look
+at requests. In an older tab the time-off pages can fail to load, and after a reload they work.
+
+Nothing is approved by mistake meanwhile. The API approves time off only with a confirmation of the
+affected visits as they are at that moment. It refuses an approval from an older tab, which sends
+none, and one based on a list that has changed since. The request then stays pending.
 
 ### Travel in older pay periods
 
@@ -238,6 +301,105 @@ docker compose stop api
 docker compose exec postgres psql -U paro_care -c \
   "UPDATE sessions SET revoked_at = now() WHERE audience = 'platform' AND revoked_at IS NULL"
 ```
+
+### Going back before credential verification
+
+This is about versions from before migration `0021` (Steps 4 and 5). They run on the upgraded
+database; leave its new tables and columns in place. But they do not know that a credential can be
+verified. When someone edits a verified credential there, for example its expiry date:
+
+- the name and time of the verification stay, although nobody checked the new details;
+- nothing is added to the credential's history.
+
+The older version does not show verifications, and no version uses them to decide who may work. But
+after the next update Parocare would show the edited credential as verified. So **clear those
+verifications before updating again**. A credential's last history entry holds the details that
+were verified, which is how the queries below find them.
+
+If the older version ran at all, do this from `deploy/`:
+
+1. Stop the older version, so that nothing changes meanwhile, and back up:
+
+   ```bash
+   docker compose stop api
+   bash scripts/backup.sh
+   ```
+
+2. List the verified credentials that differ from their last history entry. This changes nothing
+   and shows ids, not credential numbers:
+
+```bash
+docker compose exec -T postgres psql -X -U paro_care -d paro_care -v ON_ERROR_STOP=1 <<'SQL'
+SELECT c.tenant_id, c.caregiver_id, c.id AS credential_id, c.verified_at, c.updated_at
+FROM caregiver_credentials AS c
+LEFT JOIN LATERAL (
+  SELECT h.after FROM caregiver_credential_history AS h
+  WHERE h.tenant_id = c.tenant_id AND h.credential_id = c.id
+  ORDER BY h.seq DESC LIMIT 1
+) AS last ON true
+WHERE c.verified_at IS NOT NULL
+  AND (last.after IS NULL
+    OR last.after->>'credentialTypeId' IS DISTINCT FROM c.credential_type_id::text
+    OR last.after->>'reference' IS DISTINCT FROM c.reference
+    OR last.after->>'issuedOn' IS DISTINCT FROM to_char(c.issued_on, 'YYYY-MM-DD')
+    OR last.after->>'expiresOn' IS DISTINCT FROM to_char(c.expires_on, 'YYYY-MM-DD'))
+ORDER BY c.tenant_id, c.caregiver_id, c.id;
+SQL
+```
+
+No rows: go on with step 5. Otherwise keep the list, so that the agency can check those
+credentials again.
+
+3. Clear them. In one transaction, this ends each verification on that list and adds the missing
+   history entry, dated now and without a person's name. The dates and numbers of the credential
+   stay as they are:
+
+```bash
+docker compose exec -T postgres psql -X -U paro_care -d paro_care -v ON_ERROR_STOP=1 \
+  --single-transaction <<'SQL'
+WITH stale AS (
+  SELECT c.id, last.after AS verified
+  FROM caregiver_credentials AS c
+  LEFT JOIN LATERAL (
+    SELECT h.after FROM caregiver_credential_history AS h
+    WHERE h.tenant_id = c.tenant_id AND h.credential_id = c.id
+    ORDER BY h.seq DESC LIMIT 1
+  ) AS last ON true
+  WHERE c.verified_at IS NOT NULL
+    AND (last.after IS NULL
+      OR last.after->>'credentialTypeId' IS DISTINCT FROM c.credential_type_id::text
+      OR last.after->>'reference' IS DISTINCT FROM c.reference
+      OR last.after->>'issuedOn' IS DISTINCT FROM to_char(c.issued_on, 'YYYY-MM-DD')
+      OR last.after->>'expiresOn' IS DISTINCT FROM to_char(c.expires_on, 'YYYY-MM-DD'))
+), cleared AS (
+  UPDATE caregiver_credentials AS c
+  SET verified_by = NULL, verified_at = NULL, version = c.version + 1, updated_at = now()
+  FROM stale WHERE stale.id = c.id
+  RETURNING c.*, stale.verified
+)
+INSERT INTO caregiver_credential_history (id, tenant_id, caregiver_id, credential_id, event,
+  before, after, created_at, updated_at, created_by, updated_by)
+SELECT gen_random_uuid(), tenant_id, caregiver_id, id,
+  CASE WHEN verified IS NULL THEN 'added' ELSE 'changed' END, verified,
+  jsonb_build_object('credentialTypeId', credential_type_id, 'reference', reference,
+    'issuedOn', to_char(issued_on, 'YYYY-MM-DD'), 'expiresOn', to_char(expires_on, 'YYYY-MM-DD'),
+    'verifiedBy', NULL, 'verifiedAt', NULL),
+  now(), now(), '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000'
+FROM cleared;
+SQL
+```
+
+It prints `INSERT 0` and the number of credentials cleared, the same number as in step 2.
+
+4. Repeat step 2. It must list nothing. If it does, stop and don't update.
+5. Set `IMAGE_TAG` to the new version and run `deploy.sh`, as under [Updating](#updating).
+6. Ask the agency to check the credentials from step 2 again and mark them as verified.
+
+If you already updated without this, follow the same steps now, with the API stopped: the queries
+find the same credentials. In step 5, start the version you have with `docker compose start api`.
+
+An edit in the older version to a credential that was not verified, or to a client's health
+details, leaves no history. It cannot be recovered.
 
 ## Day to day
 

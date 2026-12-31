@@ -42,6 +42,7 @@ import { registerTimesheetRoutes } from './modules/timesheets/presentation/times
 import { registerVerificationRoutes } from './modules/verification/presentation/verification.routes.js';
 import { registerMeRoutes } from './modules/verification/presentation/me.routes.js';
 import { registerCaregiverRoutes } from './modules/caregivers/presentation/caregiver.routes.js';
+import { registerSkillRoutes } from './modules/skills/presentation/skill.routes.js';
 import { registerClientRoutes } from './modules/clients/presentation/client.routes.js';
 import type { IdentityModule } from './modules/identity/identity.module.js';
 import { registerAccountRoutes } from './modules/identity/presentation/account.routes.js';
@@ -350,6 +351,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   registerBillingRoutes(app, billing.billing);
   registerIncidentRoutes(app, incidents.incidents);
   registerAreaRoutes(app, deps.operations.areas.areas);
+  registerSkillRoutes(app, deps.operations.skills.skills);
   registerClientRoutes(app, clients.clients);
   registerPortabilityRoutes(app, portability.portability);
   registerCaregiverRoutes(app, caregivers.caregivers);

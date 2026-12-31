@@ -195,7 +195,7 @@ function Person({ person, result }: { person: Suggestion; result: Result }) {
   );
 }
 
-function Offers({ visitId }: { visitId: string }) {
+function Offers({ visitId, mayConfirm }: { visitId: string; mayConfirm: boolean }) {
   const offers = useRecord<Offer[]>(`/coverage/visits/${visitId}/offers`);
   const write = useWrite();
   const [pending, setPending] = useState<{ id: string; action: 'confirm' | 'withdraw' } | null>(
@@ -240,7 +240,7 @@ function Offers({ visitId }: { visitId: string }) {
               </span>
             </div>
             <div className="flex gap-2">
-              {offer.status === 'accepted' ? (
+              {offer.status === 'accepted' && mayConfirm ? (
                 <Can need={Permission.coverage.offers.confirm}>
                   <Button
                     size="small"
@@ -336,6 +336,7 @@ function Cover({ id }: { id: string }) {
         const { visit, suggestions } = data;
         const possible = suggestions.filter((item) => item.outcome !== 'blocked');
         const blocked = suggestions.filter((item) => item.outcome === 'blocked');
+        const paused = visit.problems.find((problem) => problem.code === 'clientNotActive');
         return (
           <>
             <PageHeader
@@ -357,6 +358,12 @@ function Cover({ id }: { id: string }) {
                 ['Moved', visit.moveNote],
               ]}
             />
+            {paused ? (
+              <Alert>
+                {paused.message}, so nobody can be assigned or offered this visit. Cancel the visit,
+                or make the client active again when care resumes.
+              </Alert>
+            ) : null}
             {visit.priority === 'EP1' && !visit.caregiverId && visit.status !== 'cancelled' ? (
               <MoveVisit visit={visit} />
             ) : null}
@@ -369,21 +376,23 @@ function Cover({ id }: { id: string }) {
             {visit.caregiverId && visit.problems.length === 0 ? (
               <Alert tone="success">Covered by {visit.caregiverName}</Alert>
             ) : null}
-            {canOffers ? <Offers visitId={id} /> : null}
-            <section aria-labelledby="suggestions" className="flex flex-col gap-2">
-              <h2 id="suggestions" className="text-lg font-semibold">
-                Eligible caregivers
-              </h2>
-              {possible.length === 0 ? (
-                <EmptyState title="Nobody is eligible" />
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {possible.map((person) => (
-                    <Person key={person.caregiverId} person={person} result={data} />
-                  ))}
-                </ul>
-              )}
-            </section>
+            {canOffers ? <Offers visitId={id} mayConfirm={!paused} /> : null}
+            {paused ? null : (
+              <section aria-labelledby="suggestions" className="flex flex-col gap-2">
+                <h2 id="suggestions" className="text-lg font-semibold">
+                  Eligible caregivers
+                </h2>
+                {possible.length === 0 ? (
+                  <EmptyState title="Nobody is eligible" />
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {possible.map((person) => (
+                      <Person key={person.caregiverId} person={person} result={data} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
             {blocked.length > 0 ? (
               <details open>
                 <summary className="cursor-pointer font-medium">

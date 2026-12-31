@@ -1,4 +1,6 @@
 import { postalCodeProblem } from '../../../shared/addresses/postal-code.js';
+import { nameKey, phoneKey } from '../../../shared/text/keys.js';
+import { clientMatch, type ClientIdentity } from '../../clients/domain/duplicates.js';
 
 /**
  * Reads rows from an agency's spreadsheet into records. Pure: no storage and no framework, so
@@ -98,7 +100,14 @@ function readerFor(cells: Map<string, string>, problems: string[]): Reader {
     list(column) {
       const value = raw(column);
       if (value === null) return [];
-      const items = [...new Set(value.split(/[;|]/).map((item) => item.trim()).filter(Boolean))];
+      const items = [
+        ...new Set(
+          value
+            .split(/[;|]/)
+            .map((item) => item.trim())
+            .filter(Boolean),
+        ),
+      ];
       if (items.some((item) => item.length > 100)) {
         problems.push(`${label(column)} has an entry longer than 100 characters`);
         return [];
@@ -208,8 +217,6 @@ export function markDuplicates<T>(
   });
 }
 
-const normalName = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
-
 // Clients ------------------------------------------------------------------------------------
 
 export type ImportedClient = {
@@ -289,8 +296,7 @@ export function readClients(table: string[][]): ParsedFile<ImportedClient> {
     if (anyAddress && !(address.addressLine1 && address.city && address.postalCode)) {
       problems.push('an address needs address line1, city and postal code');
     }
-    const wrongCode =
-      address.postalCode && postalCodeProblem(address.postalCode, address.province);
+    const wrongCode = address.postalCode && postalCodeProblem(address.postalCode, address.province);
     if (wrongCode) {
       problems.push(wrongCode);
     }
@@ -300,13 +306,21 @@ export function readClients(table: string[][]): ParsedFile<ImportedClient> {
       preferences: read.text('preferences', 2000),
       careNotes: read.text('care_notes', 5000),
     };
+    const dateOfBirth = read.date('date_of_birth');
+    const status = read.choice('status', ['inquiry', 'active'] as const, 'inquiry');
+    if (status === 'active' && !anyAddress) {
+      problems.push('an active client needs an address');
+    }
+    if (status === 'active' && !(contactName && (phoneKey(contact.phone) || contact.email))) {
+      problems.push('an active client needs a contact with a phone number or email');
+    }
     return {
       label: name,
       value: {
         name,
         preferredName: read.text('preferred_name', 200),
-        dateOfBirth: read.date('date_of_birth'),
-        status: read.choice('status', ['inquiry', 'active'] as const, 'inquiry'),
+        dateOfBirth,
+        status,
         serviceNotes: read.text('service_notes', 5000),
         contact: contactName ? { name: contactName, ...contact } : null,
         location:
@@ -326,23 +340,16 @@ export function readClients(table: string[][]): ParsedFile<ImportedClient> {
   });
 }
 
-type Named = { name: string; dateOfBirth: string | null };
+const identity = (row: ImportedClient): ClientIdentity => ({
+  name: row.name,
+  dateOfBirth: row.dateOfBirth,
+  phones: row.contact ? [row.contact.phone] : [],
+});
 
-/**
- * Two clients match when their names match and their birth dates are equal, or either birth
- * date is blank.
- */
-export const clientMatch = {
-  stored(client: Named): string[] {
-    const name = normalName(client.name);
-    return [`${name}|any`, client.dateOfBirth ? `${name}|${client.dateOfBirth}` : `${name}|none`];
-  },
-  probe(client: Named): string[] {
-    const name = normalName(client.name);
-    return client.dateOfBirth
-      ? [`${name}|${client.dateOfBirth}`, `${name}|none`]
-      : [`${name}|any`];
-  },
+/** The rule for clients added by hand, on the rows of a file. */
+export const clientRowMatch = {
+  stored: (row: ImportedClient) => clientMatch.stored(identity(row)),
+  probe: (row: ImportedClient) => clientMatch.probe(identity(row)),
 };
 
 // Caregivers ---------------------------------------------------------------------------------
@@ -364,7 +371,7 @@ export type ImportedCaregiver = {
 export const CAREGIVER_COLUMNS: readonly Column[] = [
   { name: 'name', required: true },
   { name: 'email' },
-  { name: 'phone' },
+  { name: 'phone', required: true },
   { name: 'status' },
   { name: 'skills' },
   { name: 'service_areas' },
@@ -377,6 +384,10 @@ export const CAREGIVER_COLUMNS: readonly Column[] = [
 export function readCaregivers(table: string[][]): ParsedFile<ImportedCaregiver> {
   return readFile(table, CAREGIVER_COLUMNS, (read, problems) => {
     const name = read.required('name', 200) ?? '';
+    const phone = read.required('phone', 40);
+    if (phone !== null && !phoneKey(phone)) {
+      problems.push('phone is not a phone number');
+    }
     const type = read.text('engagement_type', 20);
     const startsOn = read.date('engagement_start');
     let engagement: ImportedCaregiver['engagement'] = null;
@@ -397,7 +408,7 @@ export function readCaregivers(table: string[][]): ParsedFile<ImportedCaregiver>
       value: {
         name,
         email: read.email('email'),
-        phone: read.text('phone', 40),
+        phone,
         status: read.choice('status', IMPORT_CAREGIVER_STATUSES, 'onboarding'),
         skills: read.list('skills'),
         serviceAreas: read.list('service_areas'),
@@ -415,9 +426,27 @@ function personKeys(person: Person): string[] {
   const keys: string[] = [];
   if (person.email) keys.push(`email:${person.email.trim().toLowerCase()}`);
   const digits = person.phone?.replace(/\D/g, '') ?? '';
-  if (digits) keys.push(`person:${normalName(person.name)}|${digits}`);
-  if (keys.length === 0) keys.push(`name:${normalName(person.name)}`);
+  if (digits) keys.push(`person:${nameKey(person.name)}|${digits}`);
+  if (keys.length === 0) keys.push(`name:${nameKey(person.name)}`);
   return keys;
+}
+
+/** Refuses rows with a skill that is not in the agency's list. */
+export function refuseUnknownSkills(
+  rows: RowResult<ImportedCaregiver>[],
+  unknown: ReadonlySet<string>,
+): RowResult<ImportedCaregiver>[] {
+  return rows.map((row) => {
+    const missing = (row.value?.skills ?? []).filter((skill) => unknown.has(skill));
+    return missing.length === 0
+      ? row
+      : {
+          ...row,
+          status: 'error',
+          value: null,
+          problems: [...row.problems, `not in your skill list: ${missing.join(', ')}`],
+        };
+  });
 }
 
 /** Two caregivers match on the same email, or the same name and phone number. */

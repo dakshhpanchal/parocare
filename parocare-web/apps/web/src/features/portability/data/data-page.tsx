@@ -73,7 +73,7 @@ const TEMPLATES: Record<Kind, { columns: string[]; example: string[]; notes: str
       '',
     ],
     notes:
-      'Status is inquiry or active (blank means inquiry). Dates are YYYY-MM-DD. An address needs address line1, city and postal code. Each client gets one primary contact and one home address.',
+      'Status is inquiry or active (blank means inquiry). Dates are YYYY-MM-DD. An address needs address line1, city and postal code. An active client needs an address and a contact with a phone number or email. Each client gets one primary contact and one home address.',
   },
   caregivers: {
     columns: [
@@ -101,7 +101,7 @@ const TEMPLATES: Record<Kind, { columns: string[]; example: string[]; notes: str
       '2026-01-05',
     ],
     notes:
-      'Status is onboarding, active, on_leave or inactive (blank means onboarding). Separate skills and service areas with semicolons. Engagement type is employee or contractor, with its start date. Credentials and availability are added afterwards on each profile.',
+      'Status is onboarding, active, on_leave or inactive (blank means onboarding). A phone number is required. Separate skills and service areas with semicolons; each skill has to be in your skill list first. Engagement type is employee or contractor, with its start date. Credentials and availability are added afterwards on each profile.',
   },
 };
 
@@ -113,7 +113,8 @@ const ROW_TONES: Record<Row['status'], { label: string; tone: StatusTone }> = {
 
 function templateFile(kind: Kind): Blob {
   const { columns, example } = TEMPLATES[kind];
-  const quote = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+  const quote = (value: string) =>
+    /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
   const lines = [columns.join(','), example.map(quote).join(',')];
   return new Blob([`${lines.join('\r\n')}\r\n`], { type: 'text/csv' });
 }
@@ -217,7 +218,10 @@ function ImportSection() {
             }}
           />
         </div>
-        <Button variant="outline" onClick={() => saveFile(templateFile(kind), `${kind}-template.csv`)}>
+        <Button
+          variant="outline"
+          onClick={() => saveFile(templateFile(kind), `${kind}-template.csv`)}
+        >
           Download template
         </Button>
       </div>

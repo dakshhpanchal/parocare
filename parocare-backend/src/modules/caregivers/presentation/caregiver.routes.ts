@@ -20,10 +20,11 @@ import {
 } from '../../../shared/http/fields.js';
 import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, pageQueryShape, successSchema } from '../../../shared/http/schemas.js';
-import type { CaregiverService } from '../application/caregiver-service.js';
+import { CREDENTIAL_FILTERS, type CaregiverService } from '../application/caregiver-service.js';
 import {
   CAREGIVER_GENDERS,
   CAREGIVER_STATUSES,
+  CREDENTIAL_EVENTS,
   ENGAGEMENT_TYPES,
   TIME_OFF_STATUSES,
 } from '../domain/caregiver.js';
@@ -95,6 +96,7 @@ const summary = caregiver.extend({
     .object({
       expired: z.number().int(),
       expiring: z.number().int(),
+      notYetValid: z.number().int(),
       missingMandatory: z.number().int(),
     })
     .nullable(),
@@ -115,6 +117,27 @@ const credential = z.object({
   issuedOn: z.string().nullable(),
   expiresOn: z.string().nullable(),
   status: z.enum(CREDENTIAL_STATUSES),
+  verified: z.boolean(),
+  verifiedBy: z.string().nullable(),
+  verifiedAt: z.iso.datetime().nullable(),
+});
+const credentialDetails = z.object({
+  typeName: z.string(),
+  reference: z.string().nullable(),
+  issuedOn: z.string().nullable(),
+  expiresOn: z.string().nullable(),
+  verifiedBy: z.string().nullable(),
+  verifiedAt: z.iso.datetime().nullable(),
+});
+const credentialChange = z.object({
+  id: z.uuid(),
+  credentialId: z.uuid(),
+  typeName: z.string(),
+  event: z.enum(CREDENTIAL_EVENTS),
+  before: credentialDetails.nullable(),
+  after: credentialDetails,
+  changedAt: z.iso.datetime(),
+  changedBy: z.string().nullable(),
 });
 export const availability = z.object({
   version: z.number().int(),
@@ -139,7 +162,10 @@ const timeOff = z.object({
   reason: z.string().nullable(),
   status: timeOffStatus,
   decisionReason: z.string().nullable(),
+  decidedBy: z.string().nullable(),
+  decidedAt: z.iso.datetime().nullable(),
 });
+const timeOffImpact = z.object({ visits: affectedVisits, token: z.string() });
 
 const one = <T extends z.ZodType>(schema: T) => ({ 200: successSchema(schema) });
 const made = <T extends z.ZodType>(schema: T) => ({ 201: successSchema(schema) });
@@ -156,18 +182,25 @@ export function registerCaregiverRoutes(app: FastifyInstance, caregivers: Caregi
     base,
     {
       schema: {
-        querystring: z.object({ ...pageQueryShape, status: status.optional() }),
+        querystring: z.object({
+          ...pageQueryShape,
+          status: status.optional(),
+          engagement: engagementType.optional(),
+          credentials: z.enum(CREDENTIAL_FILTERS).optional(),
+        }),
         response: { 200: paginatedSchema(summary) },
       },
     },
     async (request) => {
-      const { page, pageSize, direction, q, status: filter } = request.query;
+      const { page, pageSize, direction, q, engagement: engaged, credentials } = request.query;
       const result = await caregivers.list(actorFrom(request), {
         page,
         pageSize,
         direction,
         ...(q ? { search: q } : {}),
-        ...(filter ? { status: filter } : {}),
+        ...(request.query.status ? { status: request.query.status } : {}),
+        ...(engaged ? { engagement: engaged } : {}),
+        ...(credentials ? { credentials } : {}),
       });
       return paginated(request.id, result.items, {
         page,
@@ -343,6 +376,34 @@ export function registerCaregiverRoutes(app: FastifyInstance, caregivers: Caregi
   );
 
   routes.get(
+    `${byId}/credentials/history`,
+    { schema: { params, response: one(z.array(credentialChange)) } },
+    async (request) =>
+      success(
+        request.id,
+        await caregivers.credentialHistory(actorFrom(request), request.params.id),
+      ),
+  );
+
+  routes.post(
+    `${byId}/credentials/:itemId/verification`,
+    {
+      schema: {
+        params: childParams,
+        body: z.strictObject({ verified: z.boolean(), version }),
+        response: one(credential),
+      },
+    },
+    async (request) => {
+      const { id, itemId } = request.params;
+      return success(
+        request.id,
+        await caregivers.verifyCredential(actorFrom(request), id, itemId, request.body),
+      );
+    },
+  );
+
+  routes.get(
     `${byId}/availability`,
     { schema: { params, response: one(availability) } },
     async (request) => {
@@ -414,7 +475,7 @@ export function registerCaregiverRoutes(app: FastifyInstance, caregivers: Caregi
 
   routes.get(
     `${requests}/:id/impact`,
-    { schema: { params, response: one(affectedVisits) } },
+    { schema: { params, response: one(timeOffImpact) } },
     async (request) =>
       success(request.id, await caregivers.timeOffImpact(actorFrom(request), request.params.id)),
   );
@@ -428,6 +489,8 @@ export function registerCaregiverRoutes(app: FastifyInstance, caregivers: Caregi
           .strictObject({
             decision: z.enum(['approved', 'declined']),
             reason: optionalText(500).optional(),
+            // The token of the impact that was confirmed. Approving needs it.
+            confirmed: requiredText(100).optional(),
             version,
           })
           .refine((value) => value.decision !== 'declined' || Boolean(value.reason?.trim()), {

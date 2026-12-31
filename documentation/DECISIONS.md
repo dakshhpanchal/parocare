@@ -118,6 +118,20 @@ Confirmed 13 Dec 2026.
 - Imported clients default to *inquiry* unless the file says otherwise.
 - An import row is a possible duplicate when a client has the same name and the same (or a blank) birth date, or a caregiver has the same email, or the same name and phone number. Duplicates are skipped, never merged.
 
+## Clients and caregivers
+
+Approved 31 Dec 2026 for remediation steps 4 and 5. How each works is in [STEP_4_5.md](./STEP_4_5.md).
+
+| Topic | Decision |
+|---|---|
+| Client status | Inquiry → Active or Discharged. Active, On hold and Hospitalized → each other or Discharged. Discharged → Active. Never back to Inquiry. Every change needs a reason |
+| Possible duplicate client | A warning, not a block, when the name and birth date match, or the name and a contact's phone. "Add anyway" is recorded. Clients are never merged, and another agency's clients are never mentioned |
+| Address and contact | An inquiry needs neither. To become active a client needs an address and a contact with a phone or email. Imports follow the same rule. Existing records are not rewritten; an active client that lacks one shows it |
+| Certificate files | Deferred to a separate task, which needs a storage decision first |
+| Verified credentials | Who verified a credential and when is recorded, with its history. For information only: an unverified credential still counts |
+| Skills | One list per agency, made from the skills in use. Only capitals and spacing are merged automatically; a person reviews any other merge. A skill outside the list is refused |
+| Caregiver contact details | A phone number is required for new, imported and edited caregivers. An email only for someone who signs in. Existing records are asked for it at their next edit, but not to make someone inactive |
+
 ## Defaults in use; confirm if needed
 
 | Default | Where it matters |

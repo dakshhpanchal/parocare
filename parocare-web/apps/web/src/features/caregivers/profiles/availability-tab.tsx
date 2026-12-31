@@ -9,7 +9,17 @@ import { useOwnRecord, useRecord, useWrite } from '../../records/api';
 import { useMounted, type Draft } from '../../records/draft';
 import { Loaded } from '../../records/query-state';
 import type { Availability } from './model';
-import { fromRows, toRows, WEEKDAYS } from './time';
+import {
+  ALL_DAY,
+  endsAtMidnight,
+  exceptionName,
+  fromRows,
+  problemsIn,
+  toRows,
+  WEEKDAYS,
+  weeklyName,
+  WORKING_DAY,
+} from './time';
 
 /** Rows keep a key of their own so removing one does not move another's input. */
 function keyed<T>(rows: readonly T[]) {
@@ -22,6 +32,38 @@ function editable(saved: Availability) {
 }
 
 type Rows = ReturnType<typeof editable>;
+type WeeklyRow = Rows['weekly'][number];
+type ExceptionRow = Rows['exceptions'][number];
+type TimesOf = Pick<WeeklyRow, 'allDay' | 'start' | 'end'>;
+
+function Times({ row, onChange }: { row: TimesOf; onChange: (patch: Partial<TimesOf>) => void }) {
+  return (
+    <>
+      {row.allDay ? null : (
+        <>
+          <TextField
+            label="From"
+            type="time"
+            value={row.start}
+            onChange={(event) => onChange({ start: event.target.value })}
+          />
+          <TextField
+            label="Until"
+            type="time"
+            value={row.end}
+            {...(endsAtMidnight(row) ? { hint: 'Midnight, at the end of the day' } : {})}
+            onChange={(event) => onChange({ end: event.target.value })}
+          />
+        </>
+      )}
+      <CheckboxField
+        label="All day"
+        checked={row.allDay}
+        onChange={(event) => onChange(event.target.checked ? ALL_DAY : WORKING_DAY)}
+      />
+    </>
+  );
+}
 
 /** Edits made to one saved version. They come back only if that is still what is saved. */
 function draftOf(draft: Draft | undefined, saved: Availability): Rows | undefined {
@@ -52,14 +94,14 @@ function Editor({
   };
   const setWeekly = (next: Rows['weekly']) => edit({ weekly: next });
   const setExceptions = (next: Rows['exceptions']) => edit({ exceptions: next });
-  const [invalid, setInvalid] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
 
   const change = <T extends { key: string }>(rows: T[], key: string, patch: Partial<T>) =>
     rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
 
   async function save() {
     const body = fromRows(weekly, exceptions);
-    setInvalid(!body);
+    setProblems(problemsIn(weekly, exceptions));
     if (!body) {
       return;
     }
@@ -87,7 +129,15 @@ function Editor({
         void save();
       }}
     >
-      {invalid ? <Alert>Complete every row, and end each one after it starts.</Alert> : null}
+      {problems.length > 0 ? (
+        <Alert>
+          {problems.map((problem) => (
+            <span key={problem} className="block">
+              {problem}
+            </span>
+          ))}
+        </Alert>
+      ) : null}
       {write.error ? <Alert>{write.error.message}</Alert> : null}
       <fieldset disabled={!canUpdate} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
         <legend className="px-1 font-semibold">Weekly pattern</legend>
@@ -95,28 +145,23 @@ function Editor({
           <p className="text-muted-foreground">No weekly availability recorded</p>
         ) : null}
         {weekly.map((row, index) => (
-          <div key={row.key} className="flex flex-wrap items-end gap-3">
+          <div
+            key={row.key}
+            role="group"
+            aria-label={weeklyName(row, index)}
+            className="flex flex-wrap items-start gap-3"
+          >
             <SelectField
-              label={`Day ${index + 1}`}
+              label="Day"
               value={row.weekday}
               options={WEEKDAYS.map((label, value) => ({ value: String(value), label }))}
               onChange={(event) =>
                 setWeekly(change(weekly, row.key, { weekday: Number(event.target.value) }))
               }
             />
-            <TextField
-              label={`From ${index + 1}`}
-              type="time"
-              value={row.start}
-              onChange={(event) =>
-                setWeekly(change(weekly, row.key, { start: event.target.value }))
-              }
-            />
-            <TextField
-              label={`Until ${index + 1}`}
-              type="time"
-              value={row.end}
-              onChange={(event) => setWeekly(change(weekly, row.key, { end: event.target.value }))}
+            <Times
+              row={row}
+              onChange={(patch) => setWeekly(change<WeeklyRow>(weekly, row.key, patch))}
             />
             <Button
               variant="ghost"
@@ -132,9 +177,7 @@ function Editor({
           <Button
             variant="outline"
             size="small"
-            onClick={() =>
-              setWeekly([...weekly, ...keyed([{ weekday: 1, start: '09:00', end: '17:00' }])])
-            }
+            onClick={() => setWeekly([...weekly, ...keyed([{ weekday: 1, ...WORKING_DAY }])])}
           >
             Add day
           </Button>
@@ -144,30 +187,23 @@ function Editor({
         <legend className="px-1 font-semibold">Dated exceptions</legend>
         {exceptions.length === 0 ? <p className="text-muted-foreground">None</p> : null}
         {exceptions.map((row, index) => (
-          <div key={row.key} className="flex flex-wrap items-end gap-3">
+          <div
+            key={row.key}
+            role="group"
+            aria-label={exceptionName(row, index)}
+            className="flex flex-wrap items-start gap-3"
+          >
             <TextField
-              label={`Date ${index + 1}`}
+              label="Date"
               type="date"
               value={row.date}
               onChange={(event) =>
                 setExceptions(change(exceptions, row.key, { date: event.target.value }))
               }
             />
-            <TextField
-              label={`Exception from ${index + 1}`}
-              type="time"
-              value={row.start}
-              onChange={(event) =>
-                setExceptions(change(exceptions, row.key, { start: event.target.value }))
-              }
-            />
-            <TextField
-              label={`Exception until ${index + 1}`}
-              type="time"
-              value={row.end}
-              onChange={(event) =>
-                setExceptions(change(exceptions, row.key, { end: event.target.value }))
-              }
+            <Times
+              row={row}
+              onChange={(patch) => setExceptions(change<ExceptionRow>(exceptions, row.key, patch))}
             />
             <CheckboxField
               label="Available"
@@ -191,10 +227,7 @@ function Editor({
             variant="outline"
             size="small"
             onClick={() =>
-              setExceptions([
-                ...exceptions,
-                ...keyed([{ date: '', start: '00:00', end: '00:00', available: false }]),
-              ])
+              setExceptions([...exceptions, ...keyed([{ date: '', available: false, ...ALL_DAY }])])
             }
           >
             Add exception

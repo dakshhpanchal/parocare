@@ -39,6 +39,7 @@ async function inviteReportingCaregiver(page: Page, email: string) {
   const form = page.getByRole('dialog', { name: 'New caregiver' });
   await form.getByLabel('Full name').fill('Jordan Lee');
   await form.getByLabel('Email').fill(email);
+  await form.getByLabel('Phone').fill('604-555-0110');
   await form.getByRole('button', { name: 'Add caregiver' }).click();
   await page.getByRole('link', { name: 'Jordan Lee' }).click();
   await page.getByRole('tab', { name: 'Profile' }).click();

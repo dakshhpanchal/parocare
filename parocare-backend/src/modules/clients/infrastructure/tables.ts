@@ -1,7 +1,7 @@
-import { boolean, date, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { auditColumns } from '../../../database/columns.js';
-import type { ClientStatus, Requirements } from '../domain/client.js';
+import type { ClientStatus, HealthChange, Requirements } from '../domain/client.js';
 
 const base = () => ({
   id: uuid('id').primaryKey(),
@@ -20,6 +20,7 @@ export const clientsTable = pgTable('clients', {
   medicalNotes: text('medical_notes'),
   carePlan: text('care_plan'),
   status: status('status').notNull(),
+  expectedReturnOn: date('expected_return_on', { mode: 'string' }),
   ...auditColumns(),
 });
 
@@ -73,5 +74,16 @@ export const clientStatusHistoryTable = pgTable('client_status_history', {
   fromStatus: status('from_status'),
   toStatus: status('to_status').notNull(),
   reason: varchar('reason', { length: 500 }).notNull(),
+  expectedReturnOn: date('expected_return_on', { mode: 'string' }),
+  ...auditColumns(),
+});
+
+export const clientHealthHistoryTable = pgTable('client_health_history', {
+  ...child(),
+  field: varchar('field', { length: 20 }).$type<HealthChange['field']>().notNull(),
+  before: text('before'),
+  after: text('after'),
+  /** Numbered by the database, for the order they were written in. */
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
   ...auditColumns(),
 });

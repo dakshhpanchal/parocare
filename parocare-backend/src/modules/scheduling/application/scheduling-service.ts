@@ -161,9 +161,12 @@ export class SchedulingService implements FutureVisits {
       orderBy: 'date',
       direction: 'desc',
     });
+    const { date: today } = await this.clock.now(actor.tenantId);
+    const upcoming = result.items.filter((visit) => visit.date >= today);
+    const board = upcoming.length > 0 ? await this.boardFor(upcoming) : null;
     return {
       totalItems: result.totalItems,
-      items: await this.views(actor.tenantId, result.items, null),
+      items: await this.views(actor.tenantId, result.items, board),
     };
   }
 
@@ -697,6 +700,16 @@ export class SchedulingService implements FutureVisits {
     }
   }
 
+  /** As for one visit, but it may be open visits of the series that the saved caregiver would fill. */
+  private assertSeriesAssignable(board: Board, clientId: string): void {
+    const client = board.client(clientId);
+    if (!client?.active) {
+      throw new ValidationError(
+        `Nobody can be assigned while the client is ${client?.statusLabel ?? 'unknown'}, and this change would assign a caregiver to visits that are open or have someone else. Change the visits one at a time instead`,
+      );
+    }
+  }
+
   private async assertSeriesCaregiver(tenantId: string, id: string, date: string): Promise<void> {
     const [person] = await this.caregivers.facts(tenantId, [id]);
     if (!person) {
@@ -881,6 +894,13 @@ export class SchedulingService implements FutureVisits {
       await this.editor.lockCaregiver(actor.tenantId, caregiverId);
     }
     const board = await this.boardFor(targets);
+    const assignsSomeone =
+      caregiverId !== null &&
+      (caregiverId !== series.caregiverId ||
+        targets.some((target) => target.caregiverId !== caregiverId));
+    if (assignsSomeone) {
+      this.assertSeriesAssignable(board, series.clientId);
+    }
     const batch: VisitChange[] = [];
     const result: BulkResult = { changed: 0, leftOpen: [] };
     for (const target of targets) {

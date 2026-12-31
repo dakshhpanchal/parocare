@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ApiError } from '@parocare/api';
 import {
   Alert,
   Button,
@@ -39,6 +40,8 @@ type FormDialogProps<Values extends FieldValues> = {
   submit?: string;
   /** Shown above the fields, for example what the change will affect. */
   notice?: ReactNode;
+  /** A refusal the person may overrule: the next save says so by adding `body`. */
+  confirm?: { code: string; submit: string; body: Record<string, unknown> };
   /** Keeps typed text while a caregiver's record is hidden, and opens again with it. */
   draft?: Draft;
 };
@@ -56,11 +59,13 @@ function Form<Values extends FieldValues>({
   done,
   submit = 'Save',
   notice,
+  confirm,
   draft,
   close,
 }: FormProps<Values>) {
   const save = useWrite();
   const mounted = useMounted();
+  const asking = save.error instanceof ApiError && save.error.code === confirm?.code;
   const form = useForm<FieldValues>({
     resolver: zodResolver(schema as z.ZodType<FieldValues, FieldValues>),
     defaultValues: (draft?.read() as Values | undefined) ?? initial,
@@ -73,13 +78,24 @@ function Form<Values extends FieldValues>({
     <form
       noValidate
       className="flex flex-col gap-3"
-      onChange={() => draft?.write(form.getValues())}
+      onChange={() => {
+        draft?.write(form.getValues());
+        // Agreed to for what was typed then, not for what is typed now.
+        if (asking) {
+          save.reset();
+        }
+      }}
       onSubmit={form.handleSubmit(async (values) => {
         const typed = form.getValues();
         // Not a draft while it is being sent: bringing it back could send it twice.
         draft?.clear();
         try {
-          await save.mutateAsync(write(values as Values));
+          const request = write(values as Values);
+          await save.mutateAsync(
+            asking
+              ? { ...request, body: { ...(request.body as object), ...confirm?.body } }
+              : request,
+          );
           toast.success(done);
           if (!draft || mounted.current) {
             close();
@@ -153,6 +169,7 @@ function Form<Values extends FieldValues>({
             <TextAreaField
               key={name}
               label={label}
+              hint={hint}
               error={errorFor(name)}
               {...form.register(name)}
             />
@@ -174,7 +191,7 @@ function Form<Values extends FieldValues>({
           Cancel
         </Button>
         <Button type="submit" loading={save.isPending}>
-          {submit}
+          {asking ? confirm?.submit : submit}
         </Button>
       </div>
     </form>

@@ -5116,6 +5116,303 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                name: string;
+                                caregivers: number | null;
+                                clients: number | null;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                name: string;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: Record<string, never>;
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                name: string;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/skills/{id}/merge-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    into: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                from: string;
+                                into: string;
+                                caregivers: string[];
+                                clients: string[];
+                                token: string;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        intoId: string;
+                        confirmed: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                name: string;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients": {
         parameters: {
             query?: never;
@@ -5160,6 +5457,7 @@ export interface paths {
                                 allergies: string | null;
                                 medicalNotes: string | null;
                                 carePlan: string | null;
+                                expectedReturnOn: string | null;
                                 primaryContact: string | null;
                                 locationCount: number;
                             }[];
@@ -5200,6 +5498,30 @@ export interface paths {
                         carePlan?: string | null;
                         /** @enum {string} */
                         status: "inquiry" | "active";
+                        contact?: {
+                            name: string;
+                            relationship: string | null;
+                            phone: string | null;
+                            /** Format: email */
+                            email: string | null;
+                            canAuthorize: boolean;
+                            authorityNote: string | null;
+                        };
+                        location?: {
+                            label: string;
+                            addressLine1: string;
+                            addressLine2: string | null;
+                            city: string;
+                            province: string;
+                            postalCode: string;
+                            accessNotes: string | null;
+                            /**
+                             * Format: uuid
+                             * @default null
+                             */
+                            areaId?: string | null;
+                        };
+                        confirmDuplicate?: boolean;
                     };
                 };
             };
@@ -5226,6 +5548,7 @@ export interface paths {
                                 allergies: string | null;
                                 medicalNotes: string | null;
                                 carePlan: string | null;
+                                expectedReturnOn: string | null;
                             };
                             message: string;
                             meta: {
@@ -5284,6 +5607,8 @@ export interface paths {
                                 allergies: string | null;
                                 medicalNotes: string | null;
                                 carePlan: string | null;
+                                expectedReturnOn: string | null;
+                                missing: ("address" | "contact")[];
                             };
                             message: string;
                             meta: {
@@ -5321,6 +5646,7 @@ export interface paths {
                         allergies?: string | null;
                         medicalNotes?: string | null;
                         carePlan?: string | null;
+                        confirmDuplicate?: boolean;
                         version: number;
                     };
                 };
@@ -5348,6 +5674,7 @@ export interface paths {
                                 allergies: string | null;
                                 medicalNotes: string | null;
                                 carePlan: string | null;
+                                expectedReturnOn: string | null;
                             };
                             message: string;
                             meta: {
@@ -5439,6 +5766,8 @@ export interface paths {
                         /** @enum {string} */
                         status: "inquiry" | "active" | "on_hold" | "hospitalized" | "discharged";
                         reason: string;
+                        /** Format: date */
+                        expectedReturnOn?: string | null;
                         version: number;
                     };
                 };
@@ -5466,6 +5795,7 @@ export interface paths {
                                 allergies: string | null;
                                 medicalNotes: string | null;
                                 carePlan: string | null;
+                                expectedReturnOn: string | null;
                             };
                             message: string;
                             meta: {
@@ -5519,8 +5849,137 @@ export interface paths {
                                 /** @enum {string} */
                                 toStatus: "inquiry" | "active" | "on_hold" | "hospitalized" | "discharged";
                                 reason: string;
+                                expectedReturnOn: string | null;
                                 /** Format: date-time */
                                 changedAt: string;
+                                changedBy: string | null;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{id}/expected-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        expectedReturnOn: string | null;
+                        reason: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                status: "inquiry" | "active" | "on_hold" | "hospitalized" | "discharged";
+                                name: string;
+                                preferredName: string | null;
+                                dateOfBirth: string | null;
+                                serviceNotes: string | null;
+                                allergies: string | null;
+                                medicalNotes: string | null;
+                                carePlan: string | null;
+                                expectedReturnOn: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/clients/{id}/health-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                field: "allergies" | "medicalNotes" | "carePlan";
+                                before: string | null;
+                                after: string | null;
+                                /** Format: date-time */
+                                changedAt: string;
+                                changedBy: string | null;
                             }[];
                             message: string;
                             meta: {
@@ -5612,6 +6071,7 @@ export interface paths {
                         isPrimary: boolean;
                         canAuthorize: boolean;
                         authorityNote: string | null;
+                        confirmDuplicate?: boolean;
                     };
                 };
             };
@@ -5666,7 +6126,9 @@ export interface paths {
         post?: never;
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    primaryId?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -5720,6 +6182,7 @@ export interface paths {
                         isPrimary: boolean;
                         canAuthorize: boolean;
                         authorityNote: string | null;
+                        confirmDuplicate?: boolean;
                         version: number;
                     };
                 };
@@ -6358,6 +6821,8 @@ export interface paths {
                     direction?: "asc" | "desc";
                     q?: string;
                     status?: "onboarding" | "active" | "on_leave" | "inactive";
+                    engagement?: "employee" | "contractor";
+                    credentials?: "expired" | "expiring" | "notYetValid" | "missing";
                 };
                 header?: never;
                 path?: never;
@@ -6398,6 +6863,7 @@ export interface paths {
                                 credentials: {
                                     expired: number;
                                     expiring: number;
+                                    notYetValid: number;
                                     missingMandatory: number;
                                 } | null;
                             }[];
@@ -7165,6 +7631,10 @@ export interface paths {
                                 expiresOn: string | null;
                                 /** @enum {string} */
                                 status: "valid" | "expiring" | "expired" | "notYetValid";
+                                verified: boolean;
+                                verifiedBy: string | null;
+                                /** Format: date-time */
+                                verifiedAt: string | null;
                             }[];
                             message: string;
                             meta: {
@@ -7222,6 +7692,10 @@ export interface paths {
                                 expiresOn: string | null;
                                 /** @enum {string} */
                                 status: "valid" | "expiring" | "expired" | "notYetValid";
+                                verified: boolean;
+                                verifiedBy: string | null;
+                                /** Format: date-time */
+                                verifiedAt: string | null;
                             };
                             message: string;
                             meta: {
@@ -7299,6 +7773,10 @@ export interface paths {
                                 expiresOn: string | null;
                                 /** @enum {string} */
                                 status: "valid" | "expiring" | "expired" | "notYetValid";
+                                verified: boolean;
+                                verifiedBy: string | null;
+                                /** Format: date-time */
+                                verifiedAt: string | null;
                             };
                             message: string;
                             meta: {
@@ -7311,6 +7789,153 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/caregivers/{id}/credentials/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                credentialId: string;
+                                typeName: string;
+                                /** @enum {string} */
+                                event: "added" | "changed" | "verified" | "unverified";
+                                before: {
+                                    typeName: string;
+                                    reference: string | null;
+                                    issuedOn: string | null;
+                                    expiresOn: string | null;
+                                    verifiedBy: string | null;
+                                    /** Format: date-time */
+                                    verifiedAt: string | null;
+                                } | null;
+                                after: {
+                                    typeName: string;
+                                    reference: string | null;
+                                    issuedOn: string | null;
+                                    expiresOn: string | null;
+                                    verifiedBy: string | null;
+                                    /** Format: date-time */
+                                    verifiedAt: string | null;
+                                };
+                                /** Format: date-time */
+                                changedAt: string;
+                                changedBy: string | null;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/caregivers/{id}/credentials/{itemId}/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        verified: boolean;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                credentialTypeId: string;
+                                typeName: string;
+                                reference: string | null;
+                                issuedOn: string | null;
+                                expiresOn: string | null;
+                                /** @enum {string} */
+                                status: "valid" | "expiring" | "expired" | "notYetValid";
+                                verified: boolean;
+                                verifiedBy: string | null;
+                                /** Format: date-time */
+                                verifiedAt: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/caregivers/{id}/availability": {
@@ -7476,6 +8101,9 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "pending" | "approved" | "declined";
                                 decisionReason: string | null;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
                             }[];
                             message: string;
                             meta: {
@@ -7548,6 +8176,9 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "pending" | "approved" | "declined";
                                 decisionReason: string | null;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
                             };
                             message: string;
                             meta: {
@@ -7594,12 +8225,15 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: {
-                                /** Format: uuid */
-                                visitId: string;
-                                date: string;
-                                startMinute: number;
-                                clientName: string;
-                            }[];
+                                visits: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    date: string;
+                                    startMinute: number;
+                                    clientName: string;
+                                }[];
+                                token: string;
+                            };
                             message: string;
                             meta: {
                                 /** Format: date-time */
@@ -7643,6 +8277,7 @@ export interface paths {
                         /** @enum {string} */
                         decision: "approved" | "declined";
                         reason?: string | null;
+                        confirmed?: string;
                         version: number;
                     };
                 };
@@ -7670,6 +8305,9 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "pending" | "approved" | "declined";
                                 decisionReason: string | null;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
                             };
                             message: string;
                             meta: {

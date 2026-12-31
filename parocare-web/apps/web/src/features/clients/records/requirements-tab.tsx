@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { useRecord, useRecordPage, type Data } from '../../records/api';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
-import { blankToNull, optional, toList } from '../../records/values';
+import { blankToNull, optional } from '../../records/values';
+import { skillOptions, useSkills } from '../../skills/model';
 import type { Requirements } from './model';
 
 type CredentialType = Data<'/api/v1/credential-types'>[number];
@@ -20,7 +21,7 @@ const schema = z
     preferences: optional(2000),
     careNotes: optional(5000),
     requiredCredentialTypeIds: z.array(z.string()),
-    requiredSkills: optional(2000),
+    requiredSkills: z.array(z.string()),
     excludedCaregiverIds: z.array(z.string()),
     priority: z.enum(['EP0', 'EP1']),
     hasPets: z.boolean(),
@@ -56,6 +57,7 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
   const path = `/clients/${clientId}/requirements`;
   const requirements = useRecord<Requirements>(path);
   const types = useRecord<CredentialType[]>('/credential-types');
+  const skills = useSkills();
   const canSeeCaregivers = useCan(Permission.caregivers.profiles.read);
   // The first hundred by name covers the pilot size.
   const caregivers = useRecordPage<Caregiver>('/caregivers', { pageSize: 100, direction: 'asc' });
@@ -100,7 +102,7 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
             ]}
           />
           {/* Saving needs the caregiver list, or exclusions could be silently dropped. */}
-          {canSeeCaregivers && types.data && caregivers.data ? (
+          {canSeeCaregivers && types.data && skills.data && caregivers.data ? (
             <Can need={Permission.clients.requirements.update}>
               <div>
                 <FormDialog
@@ -113,7 +115,7 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                     preferences: current.preferences ?? '',
                     careNotes: current.careNotes ?? '',
                     requiredCredentialTypeIds: current.requiredCredentialTypeIds,
-                    requiredSkills: current.requiredSkills.join(', '),
+                    requiredSkills: current.requiredSkills,
                     excludedCaregiverIds: current.excludedCaregiverIds,
                     priority: current.priority,
                     hasPets: current.hasPets,
@@ -150,7 +152,8 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                     {
                       name: 'requiredSkills',
                       label: 'Required skills',
-                      hint: 'Separate with commas. Only caregivers with every one of these can be assigned',
+                      type: 'checks',
+                      options: skillOptions(skills.data, current.requiredSkills),
                     },
                     {
                       name: 'genderPreference',
@@ -182,7 +185,7 @@ export function RequirementsTab({ clientId }: { clientId: string }) {
                       preferences: blankToNull(values.preferences),
                       careNotes: blankToNull(values.careNotes),
                       requiredCredentialTypeIds: values.requiredCredentialTypeIds,
-                      requiredSkills: toList(values.requiredSkills),
+                      requiredSkills: values.requiredSkills,
                       excludedCaregiverIds: values.excludedCaregiverIds,
                       priority: values.priority,
                       hasPets: values.hasPets,

@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, PASSWORD, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 type Json = Record<string, unknown> & { id: string; version: number };
@@ -52,17 +53,18 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       dateOfBirth: null,
       serviceNotes: null,
       status: 'active',
+      contact: CONTACT,
+      location: {
+        label: 'Home',
+        addressLine1: '1412 Oak Street',
+        addressLine2: null,
+        city: 'Vancouver',
+        province: 'BC',
+        postalCode: 'V6H 1C1',
+        accessNotes: 'Key under mat',
+      },
     });
-    const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, {
-      label: 'Home',
-      addressLine1: '1412 Oak Street',
-      addressLine2: null,
-      city: 'Vancouver',
-      province: 'BC',
-      postalCode: 'V6H 1C1',
-      accessNotes: 'Key under mat',
-      isPrimary: true,
-    });
+    const [place] = await ok(owner, 'GET', `/clients/${client.id}/locations`);
     return { label, owner, client: client as Json, place: place as Json };
   };
 
@@ -476,12 +478,13 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
         reason: null,
       });
       const impact = await ok(w.owner, 'GET', `/time-off/${request.id}/impact`);
-      expect(impact.map((item: { visitId: string }) => item.visitId)).toEqual([
+      expect(impact.visits.map((item: { visitId: string }) => item.visitId)).toEqual([
         overnight.id,
         morning.id,
       ]);
       await ok(w.owner, 'POST', `/time-off/${request.id}/decision`, {
         decision: 'approved',
+        confirmed: impact.token,
         version: 1,
       });
       expect(await get(w, morning.id)).toMatchObject({
@@ -594,9 +597,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           endsOn: MONDAY,
           reason: null,
         });
+        const { token } = await ok(w.owner, 'GET', `/time-off/${request.id}/impact`);
         await Promise.all([
           call(w.owner, 'POST', `/time-off/${request.id}/decision`, {
             decision: 'approved',
+            confirmed: token,
             version: 1,
           }),
           call(w.owner, 'POST', '/schedule/visits', {
@@ -849,6 +854,82 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       expect(result.leftOpen).toMatchObject([{ date: '2026-02-11' }]);
     });
 
+    describe.each(['on_hold', 'hospitalized', 'discharged'])('of a client who is %s', (status) => {
+      const label = status.replace('_', ' ');
+      /** Tuesday 3 February: Monday's visit is over, and the one on the 11th is open. */
+      const paused = async () => {
+        const w = await setup();
+        const [asha, noah] = [await carer(w, 'Asha'), await carer(w, 'Noah')];
+        const clash = await visit(w, { date: '2026-02-11', caregiverId: asha.id });
+        await series(w, { caregiverId: asha.id });
+        await ok(w.owner, 'POST', `/schedule/visits/${clash.id}/cancel`, {
+          reason: 'x',
+          scope: 'this',
+          version: clash.version,
+        });
+        h.clock.advance(3 * DAY);
+        const all = async () => [
+          ...(await week(w)),
+          ...(await week(w, '2026-02-09')),
+          ...(await week(w, '2026-02-16')),
+          ...(await week(w, '2026-02-23')),
+        ];
+        const on = async (date: string) =>
+          (await all()).find((item) => item.date === date && item.status === 'scheduled') as Json;
+        expect(await on('2026-02-11')).toMatchObject({ caregiverId: null });
+        await setStatus(w, status);
+        const put = async (date: string, over: object) => {
+          const { id } = await on(date);
+          return call(w.owner, 'PUT', `/schedule/visits/${id}`, await edit(w, id, over));
+        };
+        return { w, asha, noah, all, on, put };
+      };
+
+      it.each(['future', 'all'])('assigns nobody with a change to %s visits', async (scope) => {
+        const { w, asha, noah, all, on, put } = await paused();
+        const before = await all();
+        const seriesCount = () => h.count(`visit_series WHERE client_id = '${w.client.id}'`);
+        for (const over of [
+          { caregiverId: noah.id },
+          // The saved caregiver would fill the open visit on the 11th.
+          { startMinute: 600 },
+        ]) {
+          const refused = await put('2026-02-06', { ...over, scope });
+          expect(refused.statusCode).toBe(422);
+          expect(refused.json().error).toMatchObject({
+            code: 'VALIDATION_ERROR',
+            message: expect.stringContaining(`Nobody can be assigned while the client is ${label}`),
+          });
+        }
+        // An open visit cannot bring a caregiver in either.
+        expect((await put('2026-02-11', { caregiverId: asha.id, scope })).statusCode).toBe(422);
+        expect(await all()).toEqual(before);
+        expect(await seriesCount()).toBe(1);
+
+        await setStatus(w, 'active');
+        expect((await put('2026-02-06', { caregiverId: noah.id, scope })).statusCode).toBe(200);
+        expect(await on('2026-02-11')).toMatchObject({ caregiverId: noah.id });
+        expect((await all())[0]).toMatchObject({ date: MONDAY, caregiverId: asha.id });
+      });
+
+      it.each(['future', 'all'])('still changes the times of %s visits', async (scope) => {
+        const { asha, all, on, put } = await paused();
+        // From the 13th on nothing is open, so nobody new is assigned.
+        const past = (await all())[0];
+        const date = '2026-02-13';
+        if (scope === 'all') {
+          const open = await on('2026-02-11');
+          await h.exec(`UPDATE visits SET is_exception = true WHERE id = '${open.id}'`);
+        }
+        expect((await put(date, { startMinute: 600, scope })).statusCode).toBe(200);
+        expect(await on(date)).toMatchObject({ startMinute: 600, caregiverId: asha.id });
+        expect(await on('2026-02-11')).toMatchObject({ startMinute: 540, caregiverId: null });
+        expect((await put(date, { caregiverId: null, scope })).statusCode).toBe(200);
+        expect(await on('2026-02-16')).toMatchObject({ caregiverId: null });
+        expect((await all())[0]).toEqual(past);
+      });
+    });
+
     it('lists caregivers who cannot be told', async () => {
       const w = await setup();
       const asha = await carer(w, 'Asha');
@@ -868,7 +949,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await ok(w.owner, 'PATCH', `/caregivers/${asha.id}`, {
         name: 'Asha',
         email: now.email,
-        phone: null,
+        phone: now.phone,
         status: 'inactive',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -1448,7 +1529,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       const updated = await ok(editor, 'PATCH', path, {
         name: person.name,
         email: `changed@${w.label}.test`,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -1681,7 +1762,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
       await ok(w.owner, 'PATCH', `/caregivers/${asha.id}`, {
         name: 'Asha',
         email: now.email,
-        phone: null,
+        phone: now.phone,
         status: 'inactive',
         skills: [],
         preferredWeeklyMinutes: null,

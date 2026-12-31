@@ -198,6 +198,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   const { scheduling } = operations.scheduling;
   const { coverage } = operations.coverage;
   const { areas } = operations.areas;
+  const { skills } = operations.skills;
   const { work } = operations.verification;
   const db = () => database.current();
   const deliver = () => outbox.deliver((id) => notifications.sender.send(id));
@@ -315,6 +316,18 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     types.set(name, await caregivers.addCredentialType(office, { name, mandatory }));
   }
   const typeId = (name: string) => (types.get(name) as CredentialType).id;
+  for (const name of [
+    'Companionship',
+    'Dementia care',
+    'Lifting',
+    'Meal preparation',
+    'Personal care',
+  ]) {
+    // An agency that is already in use may have some of them.
+    if ((await skills.unknown(tenantId, [name])).length > 0) {
+      await skills.add(office, name);
+    }
+  }
   const people = new Map<string, Caregiver>();
   const actors = new Map<string, ActorContext>();
   const person = (name: string) => people.get(name) as Caregiver;
@@ -460,28 +473,27 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
 
   // --- clients
   const clientIds = new Map<string, { id: string; locationId: string }>();
-  const addPlace = (
-    clientId: string,
-    { line, city, postalCode }: SampleAddress,
-    label: string,
-    isPrimary: boolean,
+  const place = ({ line, city, postalCode }: SampleAddress, label: string) => ({
+    label,
+    addressLine1: line,
+    addressLine2: null,
+    city,
+    province: 'BC',
+    postalCode,
+    accessNotes: 'Ring the bell and wait.',
+    // From the postal code, as when someone adds an address without choosing an area.
+    areaId: null,
+  });
+  const changeStatus = async (
+    id: string,
+    status: ClientStatus,
+    reason: string,
+    expectedReturnOn: string | null = null,
   ) =>
-    clients.addLocation(office, clientId, {
-      label,
-      addressLine1: line,
-      addressLine2: null,
-      city,
-      province: 'BC',
-      postalCode,
-      accessNotes: 'Ring the bell and wait.',
-      isPrimary,
-      // From the postal code, as when someone adds an address without choosing an area.
-      areaId: null,
-    });
-  const changeStatus = async (id: string, status: ClientStatus, reason: string) =>
     clients.changeStatus(office, id, {
       status,
       reason,
+      expectedReturnOn,
       version: (await clients.get(office, id)).version,
     });
   const HEALTH: Record<string, { allergies: string; medicalNotes: string; carePlan: string }> = {
@@ -523,17 +535,20 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       serviceNotes: null,
       ...(HEALTH[name] ?? {}),
       status,
+      contact: {
+        name: `${name.split(' ')[1] ?? name} family`,
+        relationship: 'Family',
+        phone: `604-555-02${10 + index}`,
+        email: null,
+        canAuthorize: true,
+        authorityNote: 'Health decisions',
+      },
+      location: place(address, 'Home'),
     });
-    const place = await addPlace(added.id, address, 'Home', true);
-    await clients.addContact(office, added.id, {
-      name: `${name.split(' ')[1] ?? name} family`,
-      relationship: 'Family',
-      phone: `604-555-02${10 + index}`,
-      email: null,
-      isPrimary: true,
-      canAuthorize: true,
-      authorityNote: 'Health decisions',
-    });
+    const [home] = await clients.locations(office, added.id);
+    if (!home) {
+      throw new Error(`${name} has no address`);
+    }
     await clients.saveRequirements(office, added.id, {
       serviceType: service,
       serviceFrequency: 'Weekdays',
@@ -549,7 +564,7 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       genderStrict: false,
       version: 0,
     });
-    clientIds.set(name, { id: added.id, locationId: place.id });
+    clientIds.set(name, { id: added.id, locationId: home.id });
   };
   const client = (name: string) => clientIds.get(name) as { id: string; locationId: string };
 
@@ -580,12 +595,10 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
   await addClient('Walter Price', kingsway, 'To be assessed', {}, 'inquiry');
   await addClient('Ruth Alvarez', vancouver('1160 Nelson Street', 'V6E 1J3'), 'Personal care');
   await addClient('Nadia Petrova', vancouver('990 Beach Avenue', 'V6Z 2N9'), 'Companionship');
-  await addPlace(
-    client('Margaret Chen').id,
-    vancouver('3350 Fraser Street', 'V5V 4C4'),
-    'Daughter’s house',
-    false,
-  );
+  await clients.addLocation(office, client('Margaret Chen').id, {
+    ...place(vancouver('3350 Fraser Street', 'V5V 4C4'), 'Daughter’s house'),
+    isPrimary: false,
+  });
   await changeStatus(client('Ruth Alvarez').id, 'discharged', 'Moved to a care home');
   await changeStatus(client('Nadia Petrova').id, 'on_hold', 'Away for a month');
 
@@ -683,10 +696,13 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       continue;
     }
     const [known] = await clients.locations(office, existing.id);
-    const place =
+    const home =
       known ??
-      (await addPlace(existing.id, vancouver('700 Sample Street', 'V6B 1A1'), 'Sample home', true));
-    const target = { id: existing.id, locationId: place.id };
+      (await clients.addLocation(office, existing.id, {
+        ...place(vancouver('700 Sample Street', 'V6B 1A1'), 'Sample home'),
+        isPrimary: true,
+      }));
+    const target = { id: existing.id, locationId: home.id };
     await addVisit(target, day(2), 480, 570, 'Visit to assign');
     await addVisit(target, day(9), 480, 570, 'Visit to assign');
   }
@@ -759,7 +775,12 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
       endsOn: booked.date,
       reason: 'Appointment',
     });
-    await caregivers.decideTimeOff(office, away.id, { decision: 'approved', version: 1 });
+    const { token } = await caregivers.timeOffImpact(office, away.id);
+    await caregivers.decideTimeOff(office, away.id, {
+      decision: 'approved',
+      confirmed: token,
+      version: 1,
+    });
   }
   for (const [name, first] of [
     ['Noah Kim', 12],
@@ -787,7 +808,12 @@ async function seed(database: DatabaseContext, options: SeedOptions): Promise<Se
     areaIds: tom.areaIds,
     version: tom.version,
   });
-  await changeStatus(client('Helen Brooks').id, 'hospitalized', 'Admitted, expected five days');
+  await changeStatus(
+    client('Helen Brooks').id,
+    'hospitalized',
+    'Admitted, expected five days',
+    day(5),
+  );
 
   // Billing agreements without rates (none agreed yet), and incidents.
   const { billing } = operations.billing;

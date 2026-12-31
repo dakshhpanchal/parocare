@@ -5,12 +5,22 @@ import type {
   CaregiverLookup,
   ClientLookup,
   FutureVisits,
+  KnownSkills,
+  StaffNames,
 } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
 import { ClientService, type AreaCheck, type AreaForPostal } from './application/client-service.js';
-import type { Client, Contact, Location, Requirements, StatusChange } from './domain/client.js';
+import type {
+  Client,
+  Contact,
+  HealthChange,
+  Location,
+  Requirements,
+  StatusChange,
+} from './domain/client.js';
 import {
   clientContactsTable,
+  clientHealthHistoryTable,
   clientLocationsTable,
   clientRequirementsTable,
   clientsTable,
@@ -24,7 +34,11 @@ export function createClientsModule(deps: {
   visits: FutureVisits;
   today: AgencyToday;
   areas: AreaCheck;
-  areaForPostal?: AreaForPostal;
+  areaForPostal: AreaForPostal;
+  skills: KnownSkills;
+  staffNames: StaffNames;
+  /** Take it before any client, to add clients one at a time. */
+  lockAgency: (tenantId: string) => Promise<void>;
 }) {
   const { database } = deps;
   const stores = {
@@ -40,6 +54,11 @@ export function createClientsModule(deps: {
       database,
       clientStatusHistoryTable,
       'Status change',
+    ),
+    health: new DrizzleRecordStore<HealthChange>(
+      database,
+      clientHealthHistoryTable,
+      'Health change',
     ),
   };
   const lookup: ClientLookup = {
@@ -105,6 +124,9 @@ export function createClientsModule(deps: {
       deps.today,
       deps.areas,
       deps.areaForPostal,
+      deps.skills,
+      deps.staffNames,
+      deps.lockAgency,
     ),
   };
 }

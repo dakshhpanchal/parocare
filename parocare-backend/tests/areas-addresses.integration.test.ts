@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLogTable } from '../src/database/platform.tables.js';
 import { serviceAreasTable } from '../src/modules/areas/infrastructure/tables.js';
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -46,7 +47,7 @@ describe.each(engines)('areas, addresses and credentials on $engine', ({ open, c
   const profile = (name: string, areaIds: string[] = []) => ({
     name,
     email: null,
-    phone: null,
+    phone: '604-555-0110',
     status: 'active',
     skills: [],
     preferredWeeklyMinutes: null,
@@ -64,15 +65,18 @@ describe.each(engines)('areas, addresses and credentials on $engine', ({ open, c
     const east = await add('East', ['V5L']);
     const drive = { fromAreaId: west.id, toAreaId: east.id };
     await ok(owner, 'PUT', '/agency/travel', { ...drive, minutes: 30 });
+    const { isPrimary: _, ...home } = address('V6K 1A1');
     const client = await ok(owner, 'POST', '/clients', {
       name: 'Margaret Chen',
       preferredName: null,
       dateOfBirth: null,
       serviceNotes: null,
       status: 'active',
+      contact: CONTACT,
+      location: home,
     });
     const places = `/clients/${client.id}/locations`;
-    const place = await ok(owner, 'POST', places, address('V6K 1A1', { isPrimary: true }));
+    const [place] = (await ok(owner, 'GET', places)) as [Json];
     const ben = await ok(owner, 'POST', '/caregivers', profile('Ben', [west.id]));
     await ok(owner, 'POST', `/caregivers/${ben.id}/engagements`, {
       type: 'employee',

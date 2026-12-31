@@ -6,12 +6,12 @@ import { Alert, Button, CheckboxField, SelectField, TextAreaField, TextField } f
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import { api } from '@/lib/api';
+import { api } from '../../../lib/api';
 
 import { API, useRecord, useRecordPage, useWrite, type Data } from '../../records/api';
 import { dayLabel, timeText, toMinutes } from '../../records/clock-text';
 import { blankToNull } from '../../records/values';
-import type { Check, Person, Visit } from './model';
+import { clientPaused, type Check, type Person, type Visit } from './model';
 
 type Client = Data<'/api/v1/clients'>[number];
 type Location = Data<'/api/v1/clients/{id}/locations'>[number];
@@ -75,6 +75,7 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
   // One key per form, so a retry after a lost reply cannot create a second visit.
   const key = useRef(crypto.randomUUID());
   const canAssign = useCan(Permission.scheduling.assignments.assign);
+  const paused = visit !== null && clientPaused(visit);
   const canOverride = useCan(Permission.scheduling.assignments.override);
   const canSeries = useCan(Permission.scheduling.series.create);
   const canEditSeries = useCan(Permission.scheduling.series.update);
@@ -284,7 +285,8 @@ export function VisitForm({ initial, visit, onDone }: VisitFormProps) {
       />
       <SelectField
         label="Caregiver"
-        disabled={!canAssign}
+        disabled={!canAssign || paused}
+        hint={paused ? 'Nobody can be assigned while the client isn’t active' : undefined}
         value={draft.caregiverId}
         onChange={(event) => set({ caregiverId: event.target.value })}
         options={[

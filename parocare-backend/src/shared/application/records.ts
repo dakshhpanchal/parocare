@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { AuditLog } from '../audit/audit-log.js';
 import { hasPermission } from '../auth/permissions.js';
 import type { Clock } from '../clock/clock.js';
@@ -38,9 +40,16 @@ export function authorize(actor: ActorContext, permission: string): void {
   }
 }
 
+/** Of the fields that were sent, those that now have another value. */
+function changedFields<T extends object>(before: T, after: T, patch: Partial<T>): string[] {
+  return (Object.keys(patch) as Array<keyof T & string>).filter(
+    (field) => !isDeepStrictEqual(before[field], after[field]),
+  );
+}
+
 /**
  * The steps every change to a tenant record shares: stamping, version checks, and an audit
- * entry naming the changed fields. Some changes also record identifiers or configuration values.
+ * entry naming the fields whose values changed. Some changes also record identifiers or configuration values.
  */
 export class Records {
   constructor(
@@ -125,7 +134,7 @@ export class Records {
         `${kind.audit}.${event.action}`,
         kind.label,
         id,
-        Object.keys(patch),
+        changedFields(current, next, patch),
         event.identifiers,
       );
       return next;

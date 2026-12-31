@@ -6,6 +6,22 @@ import type { ActorContext } from '../http/actor.js';
 /** Recheck current authority within the transaction, before taking operational row locks. */
 export type AuthorizeSensitive = (actor: ActorContext, permission: string) => Promise<void>;
 
+/** Names of the agency's staff by id. Someone who is not on its staff has none. */
+export type StaffNames = (
+  tenantId: string,
+  ids: ReadonlyArray<string | null>,
+) => Promise<ReadonlyMap<string, string>>;
+
+/**
+ * The agency's wording for these skills, held until the unit of work ends. One that is not in
+ * its list is refused, unless it is among those the record already had.
+ */
+export type KnownSkills = (
+  tenantId: string,
+  wanted: readonly string[],
+  saved: readonly string[],
+) => Promise<string[]>;
+
 export type AffectedVisit = {
   visitId: string;
   date: string;

@@ -19,7 +19,7 @@ import {
 import { paginated, success } from '../../../shared/http/response.js';
 import { paginatedSchema, pageQueryShape, successSchema } from '../../../shared/http/schemas.js';
 import type { ClientService } from '../application/client-service.js';
-import { CLIENT_STATUSES, GENDERS, PRIORITIES, type StatusChange } from '../domain/client.js';
+import { CLIENT_STATUSES, GENDERS, HEALTH_FIELDS, PRIORITIES } from '../domain/client.js';
 
 const clientBody = {
   name: requiredText(200),
@@ -50,6 +50,10 @@ const locationBody = {
   isPrimary: z.boolean(),
   areaId: z.uuid().nullable().default(null),
 };
+/** Set after being told of clients who may be the same person. */
+const confirmDuplicate = z.boolean().optional();
+const { isPrimary: _contact, ...firstContact } = contactBody;
+const { isPrimary: _location, ...firstLocation } = locationBody;
 const requirementsBody = {
   serviceType: optionalText(200),
   serviceFrequency: optionalText(200).default(null),
@@ -76,7 +80,9 @@ const client = z.object({
   allergies: z.string().nullable(),
   medicalNotes: z.string().nullable(),
   carePlan: z.string().nullable(),
+  expectedReturnOn: z.string().nullable(),
 });
+const detail = client.extend({ missing: z.array(z.enum(['address', 'contact'])) });
 const summary = client.extend({
   primaryContact: z.string().nullable(),
   locationCount: z.number().int(),
@@ -123,7 +129,17 @@ const statusChange = z.object({
   fromStatus: status.nullable(),
   toStatus: status,
   reason: z.string(),
+  expectedReturnOn: z.string().nullable(),
   changedAt: z.iso.datetime(),
+  changedBy: z.string().nullable(),
+});
+const healthChange = z.object({
+  id: z.uuid(),
+  field: z.enum(HEALTH_FIELDS),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  changedAt: z.iso.datetime(),
+  changedBy: z.string().nullable(),
 });
 
 const NO_REQUIREMENTS = {
@@ -142,7 +158,7 @@ const NO_REQUIREMENTS = {
   genderStrict: false,
 };
 
-function changeView(change: StatusChange) {
+function changeView<T extends { createdAt: Date }>(change: T) {
   return { ...change, changedAt: change.createdAt.toISOString() };
 }
 
@@ -184,7 +200,13 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
     base,
     {
       schema: {
-        body: z.strictObject({ ...clientBody, status: z.enum(['inquiry', 'active']) }),
+        body: z.strictObject({
+          ...clientBody,
+          status: z.enum(['inquiry', 'active']),
+          contact: z.strictObject(firstContact).optional(),
+          location: z.strictObject(firstLocation).optional(),
+          confirmDuplicate,
+        }),
         response: made(client),
       },
     },
@@ -194,14 +216,18 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
     },
   );
 
-  routes.get(byId, { schema: { params, response: one(client) } }, async (request) =>
+  routes.get(byId, { schema: { params, response: one(detail) } }, async (request) =>
     success(request.id, await clients.get(actorFrom(request), request.params.id)),
   );
 
   routes.patch(
     byId,
     {
-      schema: { params, body: z.strictObject({ ...clientBody, version }), response: one(client) },
+      schema: {
+        params,
+        body: z.strictObject({ ...clientBody, confirmDuplicate, version }),
+        response: one(client),
+      },
     },
     async (request) =>
       success(
@@ -222,7 +248,12 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
     {
       schema: {
         params,
-        body: z.strictObject({ status, reason: requiredText(500), version }),
+        body: z.strictObject({
+          status,
+          reason: requiredText(500),
+          expectedReturnOn: calendarDate.nullable().optional(),
+          version,
+        }),
         response: one(client),
       },
     },
@@ -242,6 +273,35 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
     },
   );
 
+  routes.patch(
+    `${byId}/expected-return`,
+    {
+      schema: {
+        params,
+        body: z.strictObject({
+          expectedReturnOn: calendarDate.nullable(),
+          reason: requiredText(500),
+          version,
+        }),
+        response: one(client),
+      },
+    },
+    async (request) =>
+      success(
+        request.id,
+        await clients.changeExpectedReturn(actorFrom(request), request.params.id, request.body),
+      ),
+  );
+
+  routes.get(
+    `${byId}/health-history`,
+    { schema: { params, response: one(z.array(healthChange)) } },
+    async (request) => {
+      const changes = await clients.healthHistory(actorFrom(request), request.params.id);
+      return success(request.id, changes.map(changeView));
+    },
+  );
+
   routes.get(
     `${byId}/contacts`,
     { schema: { params, response: one(z.array(contact)) } },
@@ -251,7 +311,13 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
 
   routes.post(
     `${byId}/contacts`,
-    { schema: { params, body: z.strictObject(contactBody), response: made(contact) } },
+    {
+      schema: {
+        params,
+        body: z.strictObject({ ...contactBody, confirmDuplicate }),
+        response: made(contact),
+      },
+    },
     async (request, reply) => {
       reply.code(201);
       return success(
@@ -266,7 +332,7 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
     {
       schema: {
         params: childParams,
-        body: z.strictObject({ ...contactBody, version }),
+        body: z.strictObject({ ...contactBody, confirmDuplicate, version }),
         response: one(contact),
       },
     },
@@ -281,9 +347,17 @@ export function registerClientRoutes(app: FastifyInstance, clients: ClientServic
 
   routes.delete(
     `${byId}/contacts/:itemId`,
-    { schema: { params: childParams, response: one(z.object({})) } },
+    {
+      schema: {
+        params: childParams,
+        // Who becomes the primary contact, when the primary one is removed.
+        querystring: z.strictObject({ primaryId: z.uuid().optional() }),
+        response: one(z.object({})),
+      },
+    },
     async (request) => {
-      await clients.removeContact(actorFrom(request), request.params.id, request.params.itemId);
+      const { id, itemId } = request.params;
+      await clients.removeContact(actorFrom(request), id, itemId, request.query.primaryId);
       return success(request.id, {}, 'Contact removed');
     },
   );

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -67,18 +68,19 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
         dateOfBirth: null,
         serviceNotes: null,
         status: 'active',
+        contact: CONTACT,
+        location: {
+          label: 'Home',
+          addressLine1: '1 Oak',
+          addressLine2: null,
+          city: 'Vancouver',
+          province: 'BC',
+          postalCode: 'V6H 1C1',
+          accessNotes: null,
+          areaId,
+        },
       });
-      const place = await ok(owner, 'POST', `/clients/${client.id}/locations`, {
-        label: 'Home',
-        addressLine1: '1 Oak',
-        addressLine2: null,
-        city: 'Vancouver',
-        province: 'BC',
-        postalCode: 'V6H 1C1',
-        accessNotes: null,
-        isPrimary: true,
-        areaId,
-      });
+      const [place] = await ok(owner, 'GET', `/clients/${client.id}/locations`);
       await ok(owner, 'PUT', `/clients/${client.id}/requirements`, requirements(needs));
       return { ...client, locationId: place.id };
     };
@@ -93,7 +95,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
       const person = await ok(owner, 'POST', '/caregivers', {
         name,
         email,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -175,7 +177,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
       await message(w.owner, 'PATCH', `/caregivers/${w.people.Ben!.id}`, {
         name: 'Ben',
         email: `ben@${w.label}.test`,
-        phone: null,
+        phone: '604-555-0110',
         status: 'active',
         skills: [],
         preferredWeeklyMinutes: null,
@@ -207,7 +209,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     const profile = (areaIds: string[], version: number) => ({
       name: 'Asha',
       email: `asha@${w.label}.test`,
-      phone: null,
+      phone: '604-555-0110',
       status: 'active',
       skills: [],
       preferredWeeklyMinutes: null,
@@ -264,6 +266,7 @@ describe.each(engines)('areas, matching and priority on $engine', ({ open, concu
     expect(await codes('Asha')).toEqual(expect.arrayContaining(['outsideArea']));
     expect(await codes('Asha', w.margaret)).not.toContain('outsideArea');
 
+    await ok(w.owner, 'POST', '/skills', { name: 'Lifting' });
     await ok(
       w.owner,
       'PUT',

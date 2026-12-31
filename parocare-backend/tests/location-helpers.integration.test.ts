@@ -69,7 +69,7 @@ describe.each(engines)('location helpers on $engine', ({ open }) => {
       preferredName: null,
       dateOfBirth: null,
       serviceNotes: null,
-      status: 'active',
+      status: 'inquiry',
     });
     return { owner, west, east, client };
   };

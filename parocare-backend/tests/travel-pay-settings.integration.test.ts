@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createHarness, engines, PASSWORD, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -51,18 +52,19 @@ describe.each(engines)('travel pay and settings on $engine', ({ open, concurrent
         dateOfBirth: null,
         serviceNotes: null,
         status: 'active',
+        contact: CONTACT,
+        location: {
+          label: 'Home',
+          addressLine1: '1 Oak',
+          addressLine2: null,
+          city: 'Vancouver',
+          province: 'BC',
+          postalCode: 'V6H 1C1',
+          accessNotes: null,
+          areaId,
+        },
       });
-      const place = await ok(owner, 'POST', `/clients/${added.id}/locations`, {
-        label: 'Home',
-        addressLine1: '1 Oak',
-        addressLine2: null,
-        city: 'Vancouver',
-        province: 'BC',
-        postalCode: 'V6H 1C1',
-        accessNotes: null,
-        isPrimary: true,
-        areaId,
-      });
+      const [place] = (await ok(owner, 'GET', `/clients/${added.id}/locations`)) as [Json];
       return { id: added.id as string, locationId: place.id as string };
     };
     const first = await client('Margaret Chen', west.id);
@@ -71,7 +73,7 @@ describe.each(engines)('travel pay and settings on $engine', ({ open, concurrent
     const asha = await ok(owner, 'POST', '/caregivers', {
       name: 'Asha',
       email,
-      phone: null,
+      phone: '604-555-0110',
       status: 'active',
       skills: [],
       preferredWeeklyMinutes: null,

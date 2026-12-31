@@ -2,7 +2,7 @@
 
 The 12-step plan for working through Meri's review of Parocare. It is the permanent record of the plan, so any new conversation can pick it up. Keep the steps in this order; do not regroup them by technical layer.
 
-Last updated: 30 December 2026.
+Last updated: 31 December 2026.
 
 ## Status
 
@@ -11,8 +11,8 @@ Last updated: 30 December 2026.
 | 1 | Login and Security | **COMPLETE** |
 | 2 | Staff, Roles and Permissions | **COMPLETE** |
 | 3 | Settings and Areas | **IMPLEMENTATION IN PROGRESS** |
-| 4 | Clients | NOT STARTED |
-| 5 | Caregivers | NOT STARTED |
+| 4 | Clients | IMPLEMENTATION IN PROGRESS (built; awaiting independent review) |
+| 5 | Caregivers | IMPLEMENTATION IN PROGRESS (built; awaiting independent review) |
 | 6 | Scheduling | NOT STARTED |
 | 7 | Coverage | NOT STARTED |
 | 8 | Caregiver App | NOT STARTED |
@@ -21,7 +21,7 @@ Last updated: 30 December 2026.
 | 11 | Admin Portal | NOT STARTED |
 | 12 | Whole-Application Audit and Acceptance | NOT STARTED |
 
-Step documents: [Step 2](./STEP_2.md) · [Step 3 audit](./STEP_3_AUDIT.md) · [Step 3 implementation](./STEP_3.md)
+Step documents: [Step 2](./STEP_2.md) · [Step 3 audit](./STEP_3_AUDIT.md) · [Step 3 implementation](./STEP_3.md) · [Steps 4 and 5](./STEP_4_5.md)
 
 ## Product authority and precedence
 
@@ -117,7 +117,7 @@ Status: **IMPLEMENTATION IN PROGRESS.** Findings: [STEP_3_AUDIT.md](./STEP_3_AUD
 - Visit history and dated notes.
 - Verify primary contact behavior.
 
-Status: NOT STARTED.
+Status: **IMPLEMENTATION IN PROGRESS.** Built together with step 5: [STEP_4_5.md](./STEP_4_5.md). Not complete until it has been reviewed independently and a human has made the commit. Dated notes on clients are not approved and not built.
 
 ### Step 5 — Caregivers
 
@@ -132,7 +132,7 @@ Status: NOT STARTED.
 - Official notes, emergency contact and address.
 - Remaining availability scenarios.
 
-Status: NOT STARTED.
+Status: **IMPLEMENTATION IN PROGRESS.** Built together with step 4: [STEP_4_5.md](./STEP_4_5.md). Not complete until it has been reviewed independently and a human has made the commit. Certificate file upload is deferred. Official notes, emergency contact and address are not approved and not built. The remaining availability scenarios (5.12) are unverified: nobody has explained them.
 
 ### Step 6 — Scheduling
 
@@ -251,6 +251,8 @@ Items the roadmap or Meri's review already marks as undecided. Each step's audit
 | 3 | Contractor location: whether to collect it at all. OFF until approved | OPEN / DECISION REQUIRED |
 | 3 | Employee location and geofencing: enablement, accuracy, radius, privacy review | OPEN / DECISION REQUIRED |
 | 3 | Whether prefix changes affect existing addresses. DECISIONS.md already says they never do in bulk; confirm or change it | OPEN / DECISION REQUIRED |
+| 5 | Certificate files: where they are stored, which types and sizes, how long they are kept, who may open them | OPEN / DECISION REQUIRED |
+| 5 | What the availability scenarios in item 5.12 of Meri's review are | OPEN / DECISION REQUIRED |
 | 9 | GST/PST on home care: ask an accountant | OPEN / DECISION REQUIRED |
 | 9 | Rounding policy: the review notes that only rounding up is offered | OPEN / DECISION REQUIRED |
 | 11 | Support sessions: agency approval, or notification only. The approved policy stands until changed | OPEN / DECISION REQUIRED |

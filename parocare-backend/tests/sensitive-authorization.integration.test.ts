@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { DrizzleAgencyRepository } from '../src/modules/identity/infrastructure/drizzle-repositories.js';
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 function barrier() {
   let arrive!: () => void;
@@ -18,7 +19,7 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
   });
   afterAll(() => h.close());
 
-  type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   const send = (user: SignedIn, method: Method, path: string, payload?: object) =>
     h.app.inject({
       method,
@@ -91,21 +92,23 @@ describe.each(engines)('operational authorization on $engine', ({ open, concurre
       dateOfBirth: null,
       serviceNotes: null,
       status: 'active',
+      contact: CONTACT,
+      location: {
+        label: 'Home',
+        addressLine1: '1 Oak',
+        addressLine2: null,
+        city: 'Vancouver',
+        province: 'BC',
+        postalCode: 'V6H 1C1',
+        accessNotes: null,
+      },
     });
-    const locationId = await create(owner, `/clients/${clientId}/locations`, {
-      label: 'Home',
-      addressLine1: '1 Oak',
-      addressLine2: null,
-      city: 'Vancouver',
-      province: 'BC',
-      postalCode: 'V6H 1C1',
-      accessNotes: null,
-      isPrimary: true,
-    });
+    const places = await send(owner, 'GET', `/clients/${clientId}/locations`);
+    const locationId = places.json().data[0].id as string;
     const caregiverId = await create(owner, '/caregivers', {
       name: 'Caregiver',
       email: `caregiver@${label}.test`,
-      phone: null,
+      phone: '604-555-0110',
       status: 'active',
       skills: [],
       preferredWeeklyMinutes: null,

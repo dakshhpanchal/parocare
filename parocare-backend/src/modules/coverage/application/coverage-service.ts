@@ -185,7 +185,9 @@ export class CoverageService {
         (item) => item.caregiverId,
       ),
     );
-    const suggestions = [...board.caregivers.values()]
+    // Nobody can be put on a visit while its client is not receiving care.
+    const people = board.client(visit.clientId)?.active ? [...board.caregivers.values()] : [];
+    const suggestions = people
       .filter((person) => person.active && person.id !== visit.caregiverId)
       .map((person): Suggestion => {
         const { findings, outcome } = board.check(visit, person.id);

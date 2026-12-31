@@ -11,7 +11,7 @@ import { useRecord, useWrite } from '../../records/api';
 import { dayLabel, hoursText, timeRange } from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { required } from '../../records/values';
-import { TONE_LABELS, toneOf, type Evidence, type Visit } from './model';
+import { clientPaused, TONE_LABELS, toneOf, type Evidence, type Visit } from './model';
 
 const reasonSchema = z.object({ reason: required('a reason', 500) });
 const cancelSchema = z.object({
@@ -204,7 +204,7 @@ export function VisitDrawer({
             ) : null}
           </Can>
         ) : null}
-        {editable && (!visit.caregiverId || visit.problems.length > 0) ? (
+        {editable && !clientPaused(visit) && (!visit.caregiverId || visit.problems.length > 0) ? (
           <Can need={Permission.coverage.suggestions.read}>
             <Button asChild variant="outline">
               <Link href={`/coverage/${visit.id}`}>Find cover</Link>

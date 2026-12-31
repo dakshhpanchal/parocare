@@ -5,6 +5,8 @@ import type {
   AuthorizeSensitive,
   CaregiverLookup,
   FutureVisits,
+  KnownSkills,
+  StaffNames,
 } from '../../shared/application/ports.js';
 import type { Records } from '../../shared/application/records.js';
 import type { Notifier } from '../../shared/notifications/ports.js';
@@ -18,6 +20,7 @@ import type {
   Availability,
   Caregiver,
   Credential,
+  CredentialChange,
   CredentialType,
   Engagement,
   TimeOff,
@@ -25,6 +28,7 @@ import type {
 import {
   availabilityTable,
   caregiversTable,
+  credentialHistoryTable,
   credentialsTable,
   credentialTypesTable,
   engagementsTable,
@@ -61,6 +65,8 @@ export function createCaregiversModule(deps: {
   /** Every live area of the agency. */
   liveAreas: (tenantId: string) => Promise<ReadonlyArray<{ id: string }>>;
   authorizeSensitive: AuthorizeSensitive;
+  skills: KnownSkills;
+  staffNames: StaffNames;
 }) {
   const { database } = deps;
   const stores = {
@@ -72,6 +78,11 @@ export function createCaregiversModule(deps: {
       'Credential type',
     ),
     credentials: new DrizzleRecordStore<Credential>(database, credentialsTable, 'Credential'),
+    credentialHistory: new DrizzleRecordStore<CredentialChange>(
+      database,
+      credentialHistoryTable,
+      'Credential change',
+    ),
     availability: new DrizzleRecordStore<Availability>(database, availabilityTable, 'Availability'),
     timeOff: new DrizzleRecordStore<TimeOff>(database, timeOffTable, 'Time off request'),
   };
@@ -156,6 +167,8 @@ export function createCaregiversModule(deps: {
       deps.notifier,
       deps.areas,
       deps.authorizeSensitive,
+      deps.skills,
+      deps.staffNames,
     ),
     lookup,
   };

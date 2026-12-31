@@ -67,6 +67,118 @@ export function profileBody(values: ProfileValues) {
   };
 }
 
+const newClientShape = z.object({
+  ...profileShape,
+  status: z.enum(['inquiry', 'active']),
+  contactName: optional(),
+  contactRelationship: optional(100),
+  contactPhone: optional(40),
+  contactEmail: optionalEmail,
+  addressLine1: optional(),
+  addressLine2: optional(),
+  city: optional(100),
+  province: optional(50),
+  postalCode: optional(20),
+});
+export type NewClientValues = z.infer<typeof newClientShape>;
+
+/** An active client needs someone to call and somewhere to go; an inquiry can wait for both. */
+export const newClientSchema = newClientShape.superRefine((values, context) => {
+  if (values.status !== 'active') {
+    return;
+  }
+  const complain = (path: keyof NewClientValues, message: string) =>
+    context.addIssue({ code: 'custom', path: [path], message });
+  if (!values.contactName) complain('contactName', 'Enter a contact’s name');
+  if (!hasPhoneNumber(values.contactPhone) && !values.contactEmail) {
+    complain('contactPhone', 'Enter a phone number or an email');
+  }
+  if (!values.addressLine1) complain('addressLine1', 'Enter the street address');
+  if (!values.city) complain('city', 'Enter a city');
+  if (!values.province) complain('province', 'Enter a province');
+  const problem = values.postalCode
+    ? postalCodeProblem(values.postalCode, values.province)
+    : 'Enter a postal code';
+  if (problem) complain('postalCode', problem);
+});
+
+const hasPhoneNumber = (text: string) => text.replace(/\D/g, '').length >= 7;
+
+export const newClientFields = (values: NewClientValues): readonly Field[] => [
+  ...profileFields,
+  {
+    name: 'status',
+    label: 'Starting status',
+    type: 'select',
+    hint: 'An active client needs a contact and an address',
+    options: [
+      { value: 'inquiry', label: 'Inquiry' },
+      { value: 'active', label: 'Active' },
+    ],
+  },
+  ...(values.status === 'active' ? careFields : []),
+];
+
+const careFields: readonly Field[] = [
+  { name: 'contactName', label: 'Contact name', hint: 'The primary contact' },
+  { name: 'contactRelationship', label: 'Contact relationship' },
+  { name: 'contactPhone', label: 'Contact phone', type: 'tel', hint: 'A phone number or an email' },
+  { name: 'contactEmail', label: 'Contact email', type: 'email' },
+  { name: 'addressLine1', label: 'Street address' },
+  { name: 'addressLine2', label: 'Unit or suite' },
+  { name: 'city', label: 'City' },
+  { name: 'province', label: 'Province' },
+  {
+    name: 'postalCode',
+    label: 'Postal code',
+    hint: 'For example V6K 1A1. The area is filled from it',
+  },
+];
+
+export function newClientValues(): NewClientValues {
+  return {
+    ...profileValues(),
+    status: 'inquiry',
+    contactName: '',
+    contactRelationship: '',
+    contactPhone: '',
+    contactEmail: '',
+    addressLine1: '',
+    addressLine2: '',
+    city: '',
+    province: 'BC',
+    postalCode: '',
+  };
+}
+
+export function newClientBody(values: NewClientValues) {
+  const profile = { ...profileBody(values), status: values.status };
+  if (values.status !== 'active') {
+    return profile;
+  }
+  return {
+    ...profile,
+    contact: {
+      name: values.contactName,
+      relationship: blankToNull(values.contactRelationship),
+      phone: blankToNull(values.contactPhone),
+      email: blankToNull(values.contactEmail),
+      canAuthorize: false,
+      authorityNote: null,
+    },
+    location: {
+      label: 'Home',
+      addressLine1: values.addressLine1,
+      addressLine2: blankToNull(values.addressLine2),
+      city: values.city,
+      province: values.province,
+      postalCode: values.postalCode,
+      accessNotes: null,
+      areaId: null,
+    },
+  };
+}
+
 export const contactSchema = z.object({
   name: required('a name'),
   relationship: optional(100),
@@ -87,6 +199,9 @@ export const contactFields: readonly Field[] = [
   { name: 'canAuthorize', label: 'Can make decisions for the client', type: 'checkbox' },
   { name: 'authorityNote', label: 'Authority details' },
 ];
+
+/** There is always a primary contact, so one is replaced by ticking another, not by unticking. */
+export const primaryContactFields = contactFields.filter((field) => field.name !== 'isPrimary');
 
 export function contactValues(contact?: Contact): ContactValues {
   return {

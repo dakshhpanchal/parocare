@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createAgency, signIn, uniqueEmail, WEB } from './support';
+import { activateClient, createAgency, signIn, uniqueEmail, WEB } from './support';
 
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 const nav = (page: Page, name: string | RegExp) =>
@@ -20,6 +20,7 @@ async function addCaregiver(page: Page, name: string) {
   const form = dialog(page, 'New caregiver');
   await form.getByLabel('Full name').fill(name);
   await form.getByLabel('Email').fill(uniqueEmail(name.toLowerCase()));
+  await form.getByLabel('Phone').fill('604-555-0110');
   await form.getByLabel('West').check();
   await form.getByLabel('Gender').selectOption('male');
   await form.getByLabel('Allergic to pets').check();
@@ -40,7 +41,6 @@ async function addClient(page: Page, name: string, area: string) {
   await page.getByRole('button', { name: 'New client' }).click();
   const form = dialog(page, 'New client');
   await form.getByLabel('Full name').fill(name);
-  await form.getByLabel('Starting status').selectOption('active');
   await form.getByRole('button', { name: 'Add client' }).click();
   await page.getByRole('link', { name }).click();
   await page.getByRole('tab', { name: 'Locations' }).click();
@@ -53,6 +53,7 @@ async function addClient(page: Page, name: string, area: string) {
   await place.getByLabel('Area').selectOption({ label: area });
   await place.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: area, exact: true })).toBeVisible();
+  await activateClient(page);
 }
 
 async function setRequirements(
@@ -99,11 +100,19 @@ test('areas, matching rules, EP0 first and moving an EP1 visit', async ({ page }
   await expect(page.getByText('Travel time saved')).toBeVisible();
 
   await addCaregiver(page, 'Ben');
+  await nav(page, 'Caregivers').click();
+  await page.getByRole('button', { name: 'Skills', exact: true }).click();
+  await page.getByRole('button', { name: 'Add skill' }).click();
+  const skill = dialog(page, 'Add skill');
+  await skill.getByLabel('Skill name').fill('Lifting');
+  await skill.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Rename Lifting' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await addClient(page, 'Margaret Chen', 'West');
   await addClient(page, 'James Wong', 'East');
   await setRequirements(page, 'Margaret Chen', async (form) => {
     await form.getByLabel('Priority').selectOption('EP0');
-    await form.getByLabel('Required skills').fill('Lifting');
+    await form.getByLabel('Lifting').check();
     await form.getByLabel('Caregiver gender').selectOption('female');
     await form.getByLabel('Only this gender').check();
   });
@@ -170,7 +179,6 @@ test('a postal prefix fills the area of a new address, and addresses without one
   await page.getByRole('button', { name: 'New client' }).click();
   const client = dialog(page, 'New client');
   await client.getByLabel('Full name').fill('Doris Campbell');
-  await client.getByLabel('Starting status').selectOption('active');
   await client.getByRole('button', { name: 'Add client' }).click();
   await page.getByRole('link', { name: 'Doris Campbell' }).click();
   await page.getByRole('tab', { name: 'Locations' }).click();

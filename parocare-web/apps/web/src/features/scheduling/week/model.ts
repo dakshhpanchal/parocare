@@ -72,3 +72,7 @@ export function searchVisits(visits: readonly Visit[], text: string): Visit[] {
     ),
   );
 }
+
+/** Nobody can be put on a visit while its client is not receiving care. */
+export const clientPaused = (visit: Pick<Visit, 'problems'>): boolean =>
+  visit.problems.some((problem) => problem.code === 'clientNotActive');

@@ -125,10 +125,12 @@ describe.each(engines)('sample data on $engine', ({ open, concurrent }) => {
         preferredName: null,
         dateOfBirth: null,
         serviceNotes: 'Keep me',
-        status: 'active',
+        status: 'inquiry',
       },
       { headers: owner.headers },
     );
+    // Active without an address, as clients could be before migration 0021.
+    await h.exec(`UPDATE clients SET status = 'active' WHERE id = '${client.json().data.id}'`);
 
     const result = await seedDemo(h.context, options({ ownerEmail: 'owner@mine.test' }));
 

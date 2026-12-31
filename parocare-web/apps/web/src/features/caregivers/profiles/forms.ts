@@ -7,9 +7,12 @@ import type { Caregiver } from './model';
 export const profileSchema = z.object({
   name: required('a name'),
   email: optionalEmail,
-  phone: optional(40),
+  phone: required('a phone number', 40).refine(
+    (value) => value.replace(/\D/g, '').length >= 7,
+    'Enter a phone number with at least 7 digits',
+  ),
   status: z.enum(['onboarding', 'active', 'on_leave', 'inactive']),
-  skills: optional(2000),
+  skills: z.array(z.string()),
   serviceAreas: optional(2000),
   workPreferences: optional(2000),
   gender: z.enum(['', 'female', 'male', 'other']),
@@ -27,13 +30,57 @@ export const profileSchema = z.object({
 });
 export type ProfileValues = z.infer<typeof profileSchema>;
 
-/** Profile fields; `areas` are the agency's areas as options. */
+/** Someone with a sign-in account needs an email address as well. */
+const signInProfileSchema = profileSchema.refine((values) => values.email !== '', {
+  path: ['email'],
+  message: 'Enter an email: this caregiver has a sign-in account',
+});
+
+/**
+ * For editing a saved profile. Contact details it already lacks have to be added, except to make
+ * the caregiver inactive.
+ */
+export function savedProfileSchema(caregiver: Caregiver): z.ZodType<ProfileValues, ProfileValues> {
+  const full = caregiver.userId ? signInProfileSchema : profileSchema;
+  const saved = profileValues(caregiver);
+  if (caregiver.status === 'inactive' || full.safeParse(saved).success) {
+    return full;
+  }
+  return profileSchema.extend({ phone: optional(40) }).superRefine((values, context) => {
+    const leaves =
+      values.status === 'inactive' && values.phone === saved.phone && values.email === saved.email;
+    if (leaves) {
+      return;
+    }
+    for (const { path, message } of full.safeParse(values).error?.issues ?? []) {
+      context.addIssue({ code: 'custom', path, message });
+    }
+  });
+}
+
+type Choice = { value: string; label: string };
+
+/** What a saved profile has to be given before it can be saved again. */
+export function missingContact(caregiver: Caregiver): string | null {
+  const missing = [
+    caregiver.phone ? null : 'a phone number',
+    caregiver.userId && !caregiver.email ? 'an email address' : null,
+  ].filter(Boolean);
+  return missing.length > 0
+    ? `This profile has no ${missing.map((item) => item!.replace(/^an? /, '')).join(' or ')}. Add ${missing.join(' and ')} to save it.${
+        caregiver.status === 'inactive' ? '' : ' Only making the caregiver inactive works without.'
+      }`
+    : null;
+}
+
+/** Profile fields, with the agency's areas and skills as options. */
 export const profileFields = (
-  areas: ReadonlyArray<{ value: string; label: string }>,
+  areas: readonly Choice[],
+  skills: readonly Choice[],
 ): readonly Field[] => [
   { name: 'name', label: 'Full name' },
-  { name: 'email', label: 'Email', type: 'email' },
-  { name: 'phone', label: 'Phone', type: 'tel' },
+  { name: 'email', label: 'Email', type: 'email', hint: 'Needed only for signing in' },
+  { name: 'phone', label: 'Phone (required)', type: 'tel' },
   {
     name: 'status',
     label: 'Status',
@@ -46,7 +93,7 @@ export const profileFields = (
       { value: 'inactive', label: 'Inactive' },
     ],
   },
-  { name: 'skills', label: 'Skills', hint: 'Separate with commas' },
+  { name: 'skills', label: 'Skills', type: 'checks', options: skills },
   {
     name: 'preferredHours',
     label: 'Preferred weekly hours',
@@ -85,14 +132,21 @@ export const profileFields = (
   },
 ];
 
-export function profileValues(caregiver?: Caregiver): ProfileValues {
+export function profileValues(
+  caregiver?: Caregiver,
+  skills: readonly Choice[] = [],
+): ProfileValues {
   const minutes = caregiver?.preferredWeeklyMinutes ?? null;
   return {
     name: caregiver?.name ?? '',
     email: caregiver?.email ?? '',
     phone: caregiver?.phone ?? '',
     status: caregiver?.status ?? 'active',
-    skills: caregiver?.skills.join(', ') ?? '',
+    // Ticked in the list's own spelling.
+    skills: (caregiver?.skills ?? []).map(
+      (name) =>
+        skills.find((skill) => skill.value.toLowerCase() === name.toLowerCase())?.value ?? name,
+    ),
     serviceAreas: caregiver?.serviceAreas.join(', ') ?? '',
     workPreferences: caregiver?.workPreferences ?? '',
     gender: caregiver?.gender ?? '',
@@ -109,7 +163,7 @@ export function profileBody(values: ProfileValues) {
     email: blankToNull(values.email),
     phone: blankToNull(values.phone),
     status: values.status,
-    skills: toList(values.skills),
+    skills: values.skills,
     serviceAreas: toList(values.serviceAreas),
     workPreferences: blankToNull(values.workPreferences),
     gender: values.gender || null,

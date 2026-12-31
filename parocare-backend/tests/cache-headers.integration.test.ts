@@ -31,7 +31,7 @@ describe.each(engines)('responses are never stored on $engine', ({ open }) => {
         preferredName: null,
         dateOfBirth: null,
         serviceNotes: null,
-        status: 'active',
+        status: 'inquiry',
       },
       {
         headers: { ...owner.headers, 'idempotency-key': 'cache-client-1' },

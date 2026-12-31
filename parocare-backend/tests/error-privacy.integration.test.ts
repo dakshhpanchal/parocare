@@ -14,6 +14,7 @@ import { serializeError } from '../src/shared/logging/error-serializer.js';
 import { UnconfiguredMailer } from '../src/shared/mail/dev-mailers.js';
 import { RecordingLogger } from './fakes.js';
 import { createHarness, engines, type Harness, type SignedIn } from './harness.js';
+import { CONTACT } from './samples.js';
 
 const NAME = 'Zelda Plantedname';
 const MAILBOX = 'zelda.planted';
@@ -264,12 +265,12 @@ describe.each(engines)('privacy of failures on $engine', ({ open }) => {
     const client = 'Margaret Private';
     h.clock.set(new Date('2026-02-01T17:00:00Z'));
     const owner = await h.agency('clientname');
-    const send = async (method: 'POST' | 'PUT', url: string, payload: object) => {
+    const send = async (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => {
       const response = await h.app.inject({
         method,
         url: `/api/v1${url}`,
         headers: { ...owner.headers, 'x-request-id': 'trace-ep0' },
-        payload,
+        ...(payload ? { payload } : {}),
       });
       return { status: response.statusCode, body: response.json() };
     };
@@ -280,20 +281,21 @@ describe.each(engines)('privacy of failures on $engine', ({ open }) => {
         dateOfBirth: null,
         serviceNotes: null,
         status: 'active',
+        contact: CONTACT,
+        location: {
+          label: 'Home',
+          addressLine1: '1 Oak',
+          addressLine2: null,
+          city: 'Vancouver',
+          province: 'BC',
+          postalCode: 'V6H 1C1',
+          accessNotes: null,
+        },
       })
     ).body;
-    const { data: place } = (
-      await send('POST', `/clients/${person.id}/locations`, {
-        label: 'Home',
-        addressLine1: '1 Oak',
-        addressLine2: null,
-        city: 'Vancouver',
-        province: 'BC',
-        postalCode: 'V6H 1C1',
-        accessNotes: null,
-        isPrimary: true,
-      })
-    ).body;
+    const {
+      data: [place],
+    } = (await send('GET', `/clients/${person.id}/locations`)).body;
     const needs = await send('PUT', `/clients/${person.id}/requirements`, {
       serviceType: null,
       careNotes: null,

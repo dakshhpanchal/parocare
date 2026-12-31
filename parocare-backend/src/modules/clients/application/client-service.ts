@@ -1,6 +1,7 @@
 import { normalizePostalCode, postalCodeProblem } from '../../../shared/addresses/postal-code.js';
 import {
   authorize,
+  type AuditDetails,
   type Kind,
   type NewRecord,
   type Records,
@@ -10,8 +11,10 @@ import type {
   AffectedVisit,
   CaregiverLookup,
   FutureVisits,
+  KnownSkills,
+  StaffNames,
 } from '../../../shared/application/ports.js';
-import { Permission as P } from '../../../shared/auth/permissions.js';
+import { hasPermission, Permission as P } from '../../../shared/auth/permissions.js';
 import {
   ConcurrentModificationError,
   ConflictError,
@@ -20,15 +23,23 @@ import {
 } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { RecordMeta, RecordStore } from '../../../shared/persistence/record-store.js';
+import { withSkillReplaced } from '../../../shared/text/keys.js';
 import {
+  assertReadyForCare,
   assertStatusChange,
+  HEALTH_FIELDS,
+  missingDetails,
+  sameContact,
   type Client,
   type ClientStatus,
   type Contact,
+  type HealthChange,
   type Location,
+  type MissingDetail,
   type Requirements,
   type StatusChange,
 } from '../domain/client.js';
+import { likelyDuplicates, type ClientIdentity } from '../domain/duplicates.js';
 
 export type ClientStores = {
   clients: RecordStore<Client>;
@@ -36,6 +47,7 @@ export type ClientStores = {
   locations: RecordStore<Location>;
   requirements: RecordStore<Requirements>;
   history: RecordStore<StatusChange>;
+  health: RecordStore<HealthChange>;
 };
 
 /** Which of the given ids are live areas of the agency. */
@@ -56,7 +68,21 @@ export type ClientInput = Pick<
 };
 export type ContactInput = Omit<NewRecord<Contact>, 'clientId'>;
 export type LocationInput = Omit<NewRecord<Location>, 'clientId'>;
+/** The first contact or address of a new client, which is its primary one. */
+export type FirstContact = Omit<ContactInput, 'isPrimary'>;
+export type FirstLocation = Omit<LocationInput, 'isPrimary'>;
+/** The person was told of clients who may be the same, and goes on. */
+type ConfirmDuplicate = { confirmDuplicate?: boolean | undefined };
 export type RequirementsInput = Omit<NewRecord<Requirements>, 'clientId'>;
+
+export type ClientDetail = Client & {
+  /** What an active client should have and does not. */
+  missing: MissingDetail[];
+};
+type Signed<T> = T & {
+  /** Null when they are no longer on the agency's staff. */
+  changedBy: string | null;
+};
 
 export type ClientSummary = Client & {
   primaryContact: string | null;
@@ -79,6 +105,7 @@ export class ClientService {
   private readonly location: Kind<Location>;
   private readonly requirement: Kind<Requirements>;
   private readonly statusChange: Kind<StatusChange>;
+  private readonly healthChange: Kind<HealthChange>;
 
   constructor(
     stores: ClientStores,
@@ -87,7 +114,10 @@ export class ClientService {
     private readonly visits: FutureVisits,
     private readonly today: AgencyToday,
     private readonly areas: AreaCheck,
-    private readonly areaForPostal: AreaForPostal = async () => null,
+    private readonly areaForPostal: AreaForPostal,
+    private readonly skills: KnownSkills,
+    private readonly staffNames: StaffNames,
+    private readonly lockAgency: (tenantId: string) => Promise<void>,
   ) {
     this.client = { store: stores.clients, label: 'Client', audit: 'clients.record' };
     this.contact = { store: stores.contacts, label: 'Contact', audit: 'clients.contact' };
@@ -101,6 +131,11 @@ export class ClientService {
       store: stores.history,
       label: 'Status change',
       audit: 'clients.statusHistory',
+    };
+    this.healthChange = {
+      store: stores.health,
+      label: 'Health change',
+      audit: 'clients.healthHistory',
     };
   }
 
@@ -167,41 +202,105 @@ export class ClientService {
     }));
   }
 
-  get(actor: ActorContext, id: string): Promise<Client> {
+  async get(actor: ActorContext, id: string): Promise<ClientDetail> {
     authorize(actor, P.clients.records.read);
-    return this.records.require(this.client, actor.tenantId, id);
+    const client = await this.records.require(this.client, actor.tenantId, id);
+    return {
+      ...client,
+      missing: client.status === 'active' ? await this.missing(actor.tenantId, id) : [],
+    };
   }
 
+  /** Adds a client, with a first contact and address when given. An active client needs both. */
   create(
     actor: ActorContext,
-    input: ClientInput & { status: 'inquiry' | 'active' },
+    input: ClientInput &
+      ConfirmDuplicate & {
+        status: 'inquiry' | 'active';
+        contact?: FirstContact | null | undefined;
+        location?: FirstLocation | null | undefined;
+      },
   ): Promise<Client> {
+    const { contact, location, confirmDuplicate, ...profile } = input;
     authorize(actor, P.clients.records.create);
+    if (contact) {
+      authorize(actor, P.clients.contacts.create);
+    }
+    if (location) {
+      authorize(actor, P.clients.locations.create);
+    }
+    if (input.status === 'active') {
+      assertReadyForCare(missingDetails(contact ? [contact] : [], location ? 1 : 0));
+    }
     return this.records.run(async () => {
-      const client = await this.records.create(this.client, actor, {
-        ...input,
-        allergies: input.allergies ?? null,
-        medicalNotes: input.medicalNotes ?? null,
-        carePlan: input.carePlan ?? null,
+      await this.lockAgency(actor.tenantId);
+      const confirmed = await this.checkDuplicates(actor, {
+        before: null,
+        after: { ...profile, phones: [contact?.phone ?? null] },
+        confirmDuplicate,
       });
+      const client = await this.records.create(
+        this.client,
+        actor,
+        {
+          ...profile,
+          allergies: profile.allergies ?? null,
+          medicalNotes: profile.medicalNotes ?? null,
+          carePlan: profile.carePlan ?? null,
+          expectedReturnOn: null,
+        },
+        confirmed,
+      );
+      await this.keepHealth(actor, null, client);
       await this.records.create(this.statusChange, actor, {
         clientId: client.id,
         fromStatus: null,
         toStatus: client.status,
         reason: 'Record created',
+        expectedReturnOn: null,
       });
+      if (contact) {
+        await this.records.create(this.contact, actor, {
+          ...contact,
+          isPrimary: true,
+          clientId: client.id,
+        });
+      }
+      if (location) {
+        await this.insertLocation(actor, client.id, { ...location, isPrimary: true });
+      }
       return client;
     });
   }
 
-  update(actor: ActorContext, id: string, input: ClientInput & { version: number }) {
+  update(
+    actor: ActorContext,
+    id: string,
+    input: ClientInput & ConfirmDuplicate & { version: number },
+  ): Promise<Client> {
     authorize(actor, P.clients.records.update);
-    const { version, ...given } = input;
+    const { version, confirmDuplicate, ...given } = input;
     // Health fields left out keep their saved values.
     const patch = Object.fromEntries(
       Object.entries(given).filter(([, value]) => value !== undefined),
     ) as Partial<Client>;
-    return this.records.change(this.client, actor, id, version, patch);
+    return this.records.run(async () => {
+      await this.lockAgency(actor.tenantId);
+      return this.underClient(actor, id, async () => {
+        const current = await this.unchangedSince(this.client, actor, id, version);
+        const { name, dateOfBirth } = { ...current, ...patch };
+        const confirmed =
+          name === current.name && dateOfBirth === current.dateOfBirth
+            ? undefined
+            : await this.checkIdentity(actor, current, { name, dateOfBirth }, confirmDuplicate);
+        const next = await this.records.change(this.client, actor, id, version, patch, () => ({
+          action: 'updated',
+          identifiers: confirmed ?? {},
+        }));
+        await this.keepHealth(actor, current, next);
+        return next;
+      });
+    });
   }
 
   /** What a status change would touch. Past visits are never part of it. */
@@ -214,37 +313,80 @@ export class ClientService {
   changeStatus(
     actor: ActorContext,
     id: string,
-    input: { status: ClientStatus; reason: string; version: number },
+    input: {
+      status: ClientStatus;
+      reason: string;
+      /** When a client going to hospital is expected home, if known. */
+      expectedReturnOn?: string | null | undefined;
+      version: number;
+    },
+  ): Promise<Client> {
+    authorize(actor, P.clients.records.changeStatus);
+    const expectedReturnOn = input.expectedReturnOn ?? null;
+    if (expectedReturnOn && input.status !== 'hospitalized') {
+      throw new ValidationError('Only a hospitalized client has an expected return date');
+    }
+    return this.underClient(actor, id, async () => {
+      const current = await this.records.require(this.client, actor.tenantId, id);
+      assertStatusChange(current.status, input.status, input.reason);
+      await this.assertReturnDate(actor.tenantId, expectedReturnOn);
+      if (input.status === 'active') {
+        assertReadyForCare(await this.missing(actor.tenantId, id));
+      }
+      return this.recordStatus(actor, current, 'statusChanged', { ...input, expectedReturnOn });
+    });
+  }
+
+  /** Corrects when a hospitalized client is expected home. No visit changes. */
+  changeExpectedReturn(
+    actor: ActorContext,
+    id: string,
+    input: { expectedReturnOn: string | null; reason: string; version: number },
   ): Promise<Client> {
     authorize(actor, P.clients.records.changeStatus);
     return this.underClient(actor, id, async () => {
       const current = await this.records.require(this.client, actor.tenantId, id);
-      assertStatusChange(current.status, input.status, input.reason);
-      const next = await this.records.change(
-        this.client,
-        actor,
-        id,
-        input.version,
-        { status: input.status },
-        'statusChanged',
-      );
-      await this.records.create(this.statusChange, actor, {
-        clientId: id,
-        fromStatus: current.status,
-        toStatus: input.status,
-        reason: input.reason.trim(),
+      if (current.status !== 'hospitalized') {
+        throw new ValidationError('Only a hospitalized client has an expected return date');
+      }
+      if (input.expectedReturnOn === current.expectedReturnOn) {
+        throw new ValidationError('That is already the expected return date');
+      }
+      if (!input.reason.trim()) {
+        throw new ValidationError('A reason is required');
+      }
+      await this.assertReturnDate(actor.tenantId, input.expectedReturnOn);
+      return this.recordStatus(actor, current, 'expectedReturnChanged', {
+        ...input,
+        status: current.status,
       });
-      return next;
     });
   }
 
-  async statusHistory(actor: ActorContext, id: string): Promise<StatusChange[]> {
+  async statusHistory(actor: ActorContext, id: string): Promise<Signed<StatusChange>[]> {
     authorize(actor, P.clients.records.read);
     await this.records.require(this.client, actor.tenantId, id);
-    return this.statusChange.store.list(actor.tenantId, {
-      where: { clientId: id },
-      direction: 'desc',
-    });
+    return this.signed(
+      actor.tenantId,
+      await this.statusChange.store.list(actor.tenantId, {
+        where: { clientId: id },
+        direction: 'desc',
+      }),
+    );
+  }
+
+  /** Each change to the client's health details, newest first. */
+  async healthHistory(actor: ActorContext, id: string): Promise<Signed<HealthChange>[]> {
+    authorize(actor, P.clients.records.read);
+    await this.records.require(this.client, actor.tenantId, id);
+    return this.signed(
+      actor.tenantId,
+      await this.healthChange.store.list(actor.tenantId, {
+        where: { clientId: id },
+        orderBy: 'seq',
+        direction: 'desc',
+      }),
+    );
   }
 
   async contacts(actor: ActorContext, clientId: string): Promise<Contact[]> {
@@ -253,11 +395,30 @@ export class ClientService {
     return this.contact.store.list(actor.tenantId, { where: { clientId } });
   }
 
-  addContact(actor: ActorContext, clientId: string, input: ContactInput): Promise<Contact> {
+  addContact(
+    actor: ActorContext,
+    clientId: string,
+    input: ContactInput & ConfirmDuplicate,
+  ): Promise<Contact> {
     authorize(actor, P.clients.contacts.create);
-    return this.underClient(actor, clientId, async () => {
-      await this.demoteOthers(this.contact, actor, clientId, input.isPrimary);
-      return this.records.create(this.contact, actor, { ...input, clientId });
+    const { confirmDuplicate, ...values } = input;
+    return this.records.run(async () => {
+      await this.lockAgency(actor.tenantId);
+      return this.underClient(actor, clientId, async () => {
+        const others = await this.contactsOf(actor.tenantId, clientId);
+        assertNewContact(values, others);
+        const client = await this.records.require(this.client, actor.tenantId, clientId);
+        const phones = [...others.map((other) => other.phone), values.phone];
+        const confirmed = await this.checkIdentity(actor, client, { phones }, confirmDuplicate);
+        const isPrimary = values.isPrimary || !others.some((other) => other.isPrimary);
+        await this.demoteOthers(this.contact, actor, clientId, isPrimary);
+        return this.records.create(
+          this.contact,
+          actor,
+          { ...values, isPrimary, clientId },
+          confirmed,
+        );
+      });
     });
   }
 
@@ -265,22 +426,76 @@ export class ClientService {
     actor: ActorContext,
     clientId: string,
     id: string,
-    input: ContactInput & { version: number },
+    input: ContactInput & ConfirmDuplicate & { version: number },
   ): Promise<Contact> {
     authorize(actor, P.clients.contacts.update);
-    const { version, ...patch } = input;
-    return this.underClient(actor, clientId, async () => {
-      await this.child(this.contact, actor, clientId, id);
-      await this.demoteOthers(this.contact, actor, clientId, patch.isPrimary, id);
-      return this.records.change(this.contact, actor, id, version, patch);
+    const { version, confirmDuplicate, ...patch } = input;
+    return this.records.run(async () => {
+      await this.lockAgency(actor.tenantId);
+      return this.underClient(actor, clientId, async () => {
+        await this.child(this.contact, actor, clientId, id);
+        const current = await this.unchangedSince(this.contact, actor, id, version);
+        if (current.isPrimary && !patch.isPrimary) {
+          throw new ValidationError(
+            'A client always has a primary contact. Make another contact the primary one instead.',
+          );
+        }
+        const others = (await this.contactsOf(actor.tenantId, clientId)).filter(
+          (other) => other.id !== id,
+        );
+        // Two that were already alike can still be edited.
+        assertNewContact(
+          patch,
+          others.filter((other) => !sameContact(current, other)),
+        );
+        const client = await this.records.require(this.client, actor.tenantId, clientId);
+        const phones = [...others.map((other) => other.phone), patch.phone];
+        const confirmed = await this.checkIdentity(actor, client, { phones }, confirmDuplicate);
+        const isPrimary = patch.isPrimary || !others.some((other) => other.isPrimary);
+        await this.demoteOthers(this.contact, actor, clientId, isPrimary, id);
+        return this.records.change(
+          this.contact,
+          actor,
+          id,
+          version,
+          { ...patch, isPrimary },
+          () => ({ action: 'updated', identifiers: confirmed ?? {} }),
+        );
+      });
     });
   }
 
-  removeContact(actor: ActorContext, clientId: string, id: string): Promise<void> {
+  /**
+   * Contacts that remain always include a primary one: the only one left, or the one named by
+   * `primaryId` when there are several to choose from.
+   */
+  removeContact(
+    actor: ActorContext,
+    clientId: string,
+    id: string,
+    primaryId?: string,
+  ): Promise<void> {
     authorize(actor, P.clients.contacts.delete);
     return this.underClient(actor, clientId, async () => {
       await this.child(this.contact, actor, clientId, id);
+      const others = (await this.contactsOf(actor.tenantId, clientId)).filter(
+        (other) => other.id !== id,
+      );
       await this.records.remove(this.contact, actor, id);
+      if (others.length === 0 || others.some((other) => other.isPrimary)) {
+        return;
+      }
+      if (others.length > 1 && !primaryId) {
+        throw new ConflictError(
+          'PRIMARY_CONTACT_NEEDED',
+          'Choose who becomes the primary contact.',
+        );
+      }
+      const next = primaryId ? others.find((other) => other.id === primaryId) : others[0];
+      if (!next) {
+        throw new NotFoundError(this.contact.label, primaryId as string);
+      }
+      await this.records.change(this.contact, actor, next.id, next.version, { isPrimary: true });
     });
   }
 
@@ -292,19 +507,25 @@ export class ClientService {
 
   addLocation(actor: ActorContext, clientId: string, input: LocationInput): Promise<Location> {
     authorize(actor, P.clients.locations.create);
-    return this.underClient(actor, clientId, async () => {
-      const postalCode = checkedPostalCode(input, null);
-      const areaId =
-        (await this.liveArea(actor.tenantId, input.areaId, null)) ??
-        (await this.areaByPostalCode(actor.tenantId, postalCode));
-      await this.demoteOthers(this.location, actor, clientId, input.isPrimary);
-      return this.records.create(
-        this.location,
-        actor,
-        { ...input, postalCode, areaId, clientId },
-        { areaId },
-      );
-    });
+    return this.underClient(actor, clientId, () => this.insertLocation(actor, clientId, input));
+  }
+
+  private async insertLocation(
+    actor: ActorContext,
+    clientId: string,
+    input: LocationInput,
+  ): Promise<Location> {
+    const postalCode = checkedPostalCode(input, null);
+    const areaId =
+      (await this.liveArea(actor.tenantId, input.areaId, null)) ??
+      (await this.areaByPostalCode(actor.tenantId, postalCode));
+    await this.demoteOthers(this.location, actor, clientId, input.isPrimary);
+    return this.records.create(
+      this.location,
+      actor,
+      { ...input, postalCode, areaId, clientId },
+      { areaId },
+    );
   }
 
   updateLocation(
@@ -392,6 +613,11 @@ export class ClientService {
     return this.underClient(actor, clientId, async () => {
       await this.assertKnown(actor.tenantId, values);
       const [current] = await this.requirement.store.list(actor.tenantId, { where: { clientId } });
+      values.requiredSkills = await this.skills(
+        actor.tenantId,
+        values.requiredSkills,
+        current?.requiredSkills ?? [],
+      );
       if (!current) {
         if (version !== 0) {
           throw new ValidationError('Requirements have not been saved before');
@@ -400,6 +626,188 @@ export class ClientService {
       }
       return this.records.change(this.requirement, actor, current.id, version, values);
     });
+  }
+
+  /** What duplicates are recognised by, for every client of the agency. */
+  async identities(tenantId: string): Promise<Array<ClientIdentity & { id: string }>> {
+    const clients = await this.client.store.list(tenantId);
+    const phones = new Map<string, Array<string | null>>();
+    for (const { clientId, phone } of await this.contact.store.list(tenantId)) {
+      phones.set(clientId, [...(phones.get(clientId) ?? []), phone]);
+    }
+    return clients.map(({ id, name, dateOfBirth }) => ({
+      id,
+      name,
+      dateOfBirth,
+      phones: phones.get(id) ?? [],
+    }));
+  }
+
+  /** Every client with the skills their caregivers need. */
+  async neededSkills(
+    tenantId: string,
+  ): Promise<Array<{ id: string; name: string; skills: readonly string[] }>> {
+    const clients = await this.client.store.list(tenantId);
+    const needs = await this.requirement.store.list(tenantId);
+    return clients.map(({ id, name }) => ({
+      id,
+      name,
+      skills: needs.find((need) => need.clientId === id)?.requiredSkills ?? [],
+    }));
+  }
+
+  /** Part of renaming or merging a skill, which checks authority and holds these clients first. */
+  async replaceSkill(actor: ActorContext, from: string, to: string): Promise<void> {
+    for (const need of await this.requirement.store.list(actor.tenantId)) {
+      const requiredSkills = withSkillReplaced(need.requiredSkills, from, to);
+      if (requiredSkills) {
+        await this.records.change(
+          this.requirement,
+          actor,
+          need.id,
+          need.version,
+          { requiredSkills },
+          () => ({ action: 'skillReplaced', identifiers: { from, to } }),
+        );
+      }
+    }
+  }
+
+  /** Adds a client's new status, or return date, to the record and to its history. */
+  private async recordStatus(
+    actor: ActorContext,
+    current: Client,
+    action: string,
+    input: {
+      status: ClientStatus;
+      reason: string;
+      expectedReturnOn: string | null;
+      version: number;
+    },
+  ): Promise<Client> {
+    const { status, expectedReturnOn } = input;
+    const next = await this.records.change(
+      this.client,
+      actor,
+      current.id,
+      input.version,
+      { status, expectedReturnOn },
+      action,
+    );
+    await this.records.create(this.statusChange, actor, {
+      clientId: current.id,
+      fromStatus: current.status,
+      toStatus: status,
+      reason: input.reason.trim(),
+      expectedReturnOn,
+    });
+    return next;
+  }
+
+  private async assertReturnDate(tenantId: string, date: string | null): Promise<void> {
+    if (date && date < (await this.today(tenantId))) {
+      throw new ValidationError('The expected return date has already passed');
+    }
+  }
+
+  /** Keeps the text before and after for each health detail that changed. */
+  private async keepHealth(actor: ActorContext, before: Client | null, after: Client) {
+    for (const field of HEALTH_FIELDS) {
+      const old = before?.[field] ?? null;
+      if (old !== after[field]) {
+        await this.records.create(this.healthChange, actor, {
+          clientId: after.id,
+          field,
+          before: old,
+          after: after[field],
+        });
+      }
+    }
+  }
+
+  private async signed<T extends RecordMeta>(tenantId: string, items: T[]): Promise<Signed<T>[]> {
+    const names = await this.staffNames(
+      tenantId,
+      items.map((item) => item.createdBy),
+    );
+    return items.map((item) => ({ ...item, changedBy: names.get(item.createdBy) ?? null }));
+  }
+
+  private contactsOf(tenantId: string, clientId: string): Promise<Contact[]> {
+    return this.contact.store.list(tenantId, { where: { clientId } });
+  }
+
+  private async missing(tenantId: string, clientId: string): Promise<MissingDetail[]> {
+    const places = await this.location.store.list(tenantId, { where: { clientId } });
+    return missingDetails(await this.contactsOf(tenantId, clientId), places.length);
+  }
+
+  private async unchangedSince<T extends RecordMeta>(
+    kind: Kind<T>,
+    actor: ActorContext,
+    id: string,
+    version: number,
+  ): Promise<T> {
+    const record = await this.records.require(kind, actor.tenantId, id);
+    if (record.version !== version) {
+      throw new ConcurrentModificationError(kind.label, id);
+    }
+    return record;
+  }
+
+  /** Checks a change to what a saved client is recognised by. */
+  private async checkIdentity(
+    actor: ActorContext,
+    { id, name, dateOfBirth }: Client,
+    change: Partial<ClientIdentity>,
+    confirmDuplicate: boolean | undefined,
+  ): Promise<AuditDetails | undefined> {
+    const phones = (await this.contactsOf(actor.tenantId, id)).map(({ phone }) => phone);
+    const before = { id, name, dateOfBirth, phones };
+    return this.checkDuplicates(actor, {
+      before,
+      after: { ...before, ...change },
+      confirmDuplicate,
+    });
+  }
+
+  /**
+   * Asks a person to confirm when a client newly looks like another one of the agency. Call with
+   * the agency held, so that two alike cannot be added at once. Returns what to audit.
+   */
+  private async checkDuplicates(
+    actor: ActorContext,
+    {
+      before,
+      after,
+      confirmDuplicate,
+    }: {
+      before: (ClientIdentity & { id: string }) | null;
+      after: ClientIdentity;
+      confirmDuplicate: boolean | undefined;
+    },
+  ): Promise<AuditDetails | undefined> {
+    const others = (await this.identities(actor.tenantId)).filter(({ id }) => id !== before?.id);
+    const known = new Set(before ? likelyDuplicates(before, others).map(({ id }) => id) : []);
+    const found = likelyDuplicates(after, others).filter(({ id }) => !known.has(id));
+    if (found.length === 0) {
+      return undefined;
+    }
+    if (!confirmDuplicate) {
+      const who = hasPermission(actor.permissions, P.clients.records.read)
+        ? `: ${found
+            .slice(0, 3)
+            .map(({ name, dateOfBirth }) =>
+              dateOfBirth ? `${name}, born ${dateOfBirth}` : `${name}, no birth date recorded`,
+            )
+            .join('; ')}`
+        : '';
+      throw new ConflictError(
+        'POSSIBLE_DUPLICATE',
+        `This may be a client you already have${who}. Check that it isn’t the same person.`,
+      );
+    }
+    return { duplicateConfirmed: true, matches: found.map(({ id }) => id) };
   }
 
   /** The area of a postal code, held so that it cannot be removed meanwhile. */
@@ -515,6 +923,15 @@ export class ClientService {
         isPrimary: false,
       } as Partial<NewRecord<T>>);
     }
+  }
+}
+
+function assertNewContact(contact: ContactInput, others: readonly Contact[]): void {
+  if (others.some((other) => sameContact(contact, other))) {
+    throw new ConflictError(
+      'DUPLICATE_CONTACT',
+      `${contact.name.trim()} is already a contact of this client.`,
+    );
   }
 }
 

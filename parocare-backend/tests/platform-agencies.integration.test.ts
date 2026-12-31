@@ -677,7 +677,7 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
         preferredName: null,
         dateOfBirth: null,
         serviceNotes: marker,
-        status: 'active',
+        status: 'inquiry',
       },
       { headers: owner.headers },
     );

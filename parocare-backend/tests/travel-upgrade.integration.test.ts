@@ -228,7 +228,11 @@ describe.each(engines)('upgrading a database with old pay periods on $engine', (
   it('matches or flags every approved period and changes nothing that was paid', async () => {
     const before = await untouched();
     const { applied, travel } = await upgrade();
-    expect(applied).toEqual(['0019_submitted_travel.sql', '0020_check_submitted_travel.sql']);
+    expect(applied).toEqual([
+      '0019_submitted_travel.sql',
+      '0020_check_submitted_travel.sql',
+      '0021_client_history_credentials_skills.sql',
+    ]);
     expect(travel).toEqual({ kept: 1, matched: 1, flagged: 3, waiting: 3 });
     expect(await checks()).toEqual({
       submitted: [null, 15],

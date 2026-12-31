@@ -7,14 +7,16 @@ import { parseCsv } from '../../../shared/csv/csv.js';
 import { ValidationError } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { CaregiverService } from '../../caregivers/application/caregiver-service.js';
+import { clientMatch } from '../../clients/domain/duplicates.js';
 import type { ClientService } from '../../clients/application/client-service.js';
 import type { Visit } from '../../scheduling/domain/visit.js';
 import {
   caregiverMatch,
-  clientMatch,
+  clientRowMatch,
   markDuplicates,
   readCaregivers,
   readClients,
+  refuseUnknownSkills,
   type ImportedCaregiver,
   type ImportedClient,
   type ParsedFile,
@@ -68,6 +70,13 @@ export class PortabilityService {
     private readonly visits: VisitSource,
     private readonly clientLookup: ClientLookup,
     private readonly caregiverLookup: CaregiverLookup,
+    /** Those of the names that are not in the agency's skill list. */
+    private readonly unknownSkills: (
+      tenantId: string,
+      names: readonly string[],
+    ) => Promise<string[]>,
+    /** Imports take turns, so that two of the same file cannot both find every row new. */
+    private readonly lockAgency: (tenantId: string) => Promise<void>,
   ) {}
 
   /** Checks a file. With `commit`, also creates every ready row, all in one transaction. */
@@ -87,9 +96,10 @@ export class PortabilityService {
     authorize(actor, P.clients.records.create);
     const parsed = readClients(table);
     return this.records.run(async () => {
-      const existing = await this.clients.all(actor);
+      await this.lockAgency(actor.tenantId);
+      const existing = await this.clients.identities(actor.tenantId);
       const known = new Set(existing.flatMap((client) => clientMatch.stored(client)));
-      const file = { ...parsed, rows: markDuplicates(parsed.rows, clientMatch, known) };
+      const file = { ...parsed, rows: markDuplicates(parsed.rows, clientRowMatch, known) };
       const ready = file.problems.length > 0 ? [] : this.readyValues(file);
       if (!commit) return report(file, 0);
       this.assertClientParts(actor, ready);
@@ -102,9 +112,13 @@ export class PortabilityService {
     authorize(actor, P.caregivers.profiles.create);
     const parsed = readCaregivers(table);
     return this.records.run(async () => {
+      await this.lockAgency(actor.tenantId);
       const existing = await this.caregivers.all(actor);
       const known = new Set(existing.flatMap((person) => caregiverMatch.stored(person)));
-      const file = { ...parsed, rows: markDuplicates(parsed.rows, caregiverMatch, known) };
+      const skills = parsed.rows.flatMap((row) => row.value?.skills ?? []);
+      const unknown = new Set(await this.unknownSkills(actor.tenantId, skills));
+      const rows = refuseUnknownSkills(parsed.rows, unknown);
+      const file = { ...parsed, rows: markDuplicates(rows, caregiverMatch, known) };
       const ready = file.problems.length > 0 ? [] : this.readyValues(file);
       if (!commit) return report(file, 0);
       if (ready.some((row) => row.engagement)) {
@@ -135,22 +149,9 @@ export class PortabilityService {
       dateOfBirth: row.dateOfBirth,
       serviceNotes: row.serviceNotes,
       status: row.status,
+      contact: row.contact && { ...row.contact, authorityNote: null },
+      location: row.location && { ...row.location, label: 'Home', areaId: null },
     });
-    if (row.contact) {
-      await this.clients.addContact(actor, client.id, {
-        ...row.contact,
-        isPrimary: true,
-        authorityNote: null,
-      });
-    }
-    if (row.location) {
-      await this.clients.addLocation(actor, client.id, {
-        ...row.location,
-        label: 'Home',
-        isPrimary: true,
-        areaId: null,
-      });
-    }
     if (row.requirements) {
       await this.clients.saveRequirements(actor, client.id, {
         ...row.requirements,

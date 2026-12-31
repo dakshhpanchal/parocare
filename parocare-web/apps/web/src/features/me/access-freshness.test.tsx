@@ -606,11 +606,11 @@ it('brings back unsaved time off', async () => {
   expect(screen.getByLabelText<HTMLInputElement>('Reason').value).toBe('Private reason');
 });
 
-const from = () => screen.getByLabelText<HTMLInputElement>('From 1').value;
+const from = () => screen.getByLabelText<HTMLInputElement>('From').value;
 
 it('brings back an availability edit, unless the office changed it meanwhile', async () => {
   await open(<MyAvailability />, saved);
-  fireEvent.change(screen.getByLabelText('From 1'), { target: { value: '07:30' } });
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '07:30' } });
   setHidden(true);
   await comeBack(saved);
   expect(from()).toBe('07:30');
