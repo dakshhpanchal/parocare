@@ -534,7 +534,13 @@ test('R3 a competing booking requires a new review before a published series los
   await expect(apply).toHaveCount(0);
   await edit.getByRole('button', { name: 'Save anyway' }).click();
   const impact = edit.getByRole('alert');
-  await expect(impact).toContainText(later);
+  const laterText = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${later}T00:00:00Z`));
+  await expect(impact).toContainText(laterText);
   await expect(impact).toContainText(/Asha.*Already assigned/);
   await apply.click();
   await expect(block(page, /8:00 AM–11:00 AM.*Open shift/)).toHaveCount(1);
@@ -628,6 +634,7 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   // They can't be put back until the call-off turns out to be a mistake.
   await expect(page.getByText('Alex Owner is finding cover')).toBeVisible();
   const assign = page.getByRole('button', { name: 'Assign Asha' });
+  await page.getByText(/^Not eligible — why/).click();
   await expect(page.getByText('This caregiver called off this visit')).toBeVisible();
   await expect(assign).toHaveCount(0);
   await expect(page.getByText(/^Call received \d{1,2} [A-Z][a-z]{2} \d{4}, 12:00 AM · Entered/)).toBeVisible();

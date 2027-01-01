@@ -604,7 +604,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           reason: null,
         });
         const { token } = await ok(w.owner, 'GET', `/time-off/${request.id}/impact`);
-        await Promise.all([
+        const [decided] = await Promise.all([
           call(w.owner, 'POST', `/time-off/${request.id}/decision`, {
             decision: 'approved',
             confirmed: token,
@@ -618,7 +618,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
             overrideReason: null,
           }),
         ]);
-        // Either it was refused, or it is there and flagged. Never there and unnoticed.
+        // A visit saved first changes what the approval affects, so the approval is refused and
+        // asked for again. Otherwise the visit is refused, or it is there and flagged.
+        // Never both approved and unnoticed.
+        if (decided.statusCode === 409) continue;
+        expect(decided.statusCode).toBeLessThan(300);
         for (const item of await week(w)) {
           expect(item.problems).toMatchObject([{ code: 'timeOff' }]);
         }
