@@ -90,6 +90,7 @@ Steps 8 to 12 of Meri's review, FD-7 and the employee location check. Merged int
 ### Next session
 
 - Nothing is half-done. The fork's main and the VM are on `c4ab2a3`.
+- CI (`.github/workflows/ci.yml`) runs once per pull request and on pushes to main, and skips changes that touch only `documentation/` or `.md` files. A newer push cancels the run it replaces. Push to a branch without a PR and nothing runs; use **Run workflow** in GitHub Actions if you want it.
 - The fork's `deploy/` and `images.yml` differ from upstream `vedantsinggh/parocare`. Steps 1–12 are not upstream yet; ask before opening an upstream PR.
 - Untracked files in the repo root (the review PDF, the founder PDF, the video and the prototype zip) are reference material. Don't commit them.
 
