@@ -10,11 +10,88 @@ Clients sending caregiver invitations must submit the reviewed profile version. 
 
 ## Review steps 8 to 12 · 1 January 2027
 
-Fork branch `feat/review-steps-8-12`, built on fork PR #1 (steps 1–7). What changed and what is left: [STEP_8_12.md](STEP_8_12.md). Decisions: [DECISIONS.md](DECISIONS.md#review-remediation-decisions--1-january-2027).
+Steps 8 to 12 of Meri's review, FD-7 and the employee location check. Merged into the fork's main as PR #2 (`c4ab2a3`) on top of PR #1 (steps 1–7), and deployed to the Azure VM the same day. What changed: [STEP_8_12.md](STEP_8_12.md). Decisions: [DECISIONS.md](DECISIONS.md#review-remediation-decisions--1-january-2027). Status per step: [REMEDIATION_ROADMAP.md](REMEDIATION_ROADMAP.md).
 
-- **Migrations 0029 to 0033:** notification email copy, agreement rounding, incident type and times, agency province, and the location check. They only add columns, with defaults, so run them before starting the new API.
-- **Clients must send the new fields:** `locationCheck` and `locationRadiusMeters` on agency settings. Both have defaults, so older clients keep working.
-- **Not yet run:** the PostgreSQL tests and Playwright. Docker was off, so only PGlite was used. Before release, run the backend tests with `TEST_DATABASE_URL` set to a PostgreSQL database, and run the e2e suite.
+### What was built
+
+- **Step 8, caregiver app:**
+  - notices write visits as "Mon 2 Feb, 9:00 AM–11:00 AM", and emails never name the client;
+  - visits inside approved time off are marked;
+  - offers can't be answered twice;
+  - sign-out goes straight to sign-in;
+  - phone form fields fit the screen.
+- **Step 9, verification, timesheets and billing:**
+  - early clock-ins are flagged;
+  - the office can correct the clock-in, and "not worked" is allowed after one;
+  - leaving early asks for an optional reason;
+  - the Visits page has search, filters and bulk accept;
+  - timesheets show an overtime estimate and have a payroll CSV;
+  - agreements round up, to the nearest step, or down, and rates change from a date, never in place (the first rate of an agreement without one may be set in place);
+  - invoice drafts list what was left out and why.
+- **Step 10, incidents and reports:**
+  - incidents have a type, when it happened, when the office found out and a visit link;
+  - the incident list has search and filters, and resolving needs an owner;
+  - the dashboard shows pending offers and the cover you own;
+  - reports have a period picker, plain words and CSVs that match the screen.
+- **Step 11, admin portal:**
+  - support sessions notify the owner in the app and by email, one at a time per operator, with a reason of at least 20 characters;
+  - every page opened during a session is recorded;
+  - agencies are created with a province and timezone, and duplicate names are refused;
+  - the agency page shows the owner and the number of users.
+- **Step 12, whole application:**
+  - an owner/admin audit log (`agency.audit.read`);
+  - one date and time format on every screen (`packages/ui/src/dates.ts`): "2 Feb 2026", "Mon 2 Feb", "9:00 AM". Time inputs still take "09:00";
+  - search on billing agreements, invoice drafts and the coverage queue;
+  - demo clients in Richmond and North Vancouver.
+- **FD-7:** employees can be offered visits as well as assigned. Contractors are offered only.
+- **FD-6:** this was Meri's label for a finding. The skill check was already fixed, and the "Not eligible" list on the cover page is now closed until opened.
+- **Employee location check (founder §6.3):**
+  - OFF by default, with a radius setting (50–2000 m);
+  - employees only, and the caregiver is told why;
+  - an outside or missing location goes to review;
+  - a contractor's position is never kept.
+
+### Bugs found and fixed on the way
+
+- The visit review dialog filled its times before the clock records loaded, so a correctly clocked time could show as "Corrected". It now waits.
+- The dashboard's pending-offer count failed on PostgreSQL (a date compared as text).
+- The first rate of a new agreement could not be set.
+- `does not let time off and an assignment pass each other` failed on main's CI too. The app was right: a visit saved first makes the approval refuse and ask again. The test did not allow for that, and now does.
+
+### Database and deploy
+
+- **Migrations 0029 to 0033:** notification email copy, agreement rounding, incident type and times, agency province, and the location check. They only add columns with defaults.
+- **New settings fields:** `locationCheck` and `locationRadiusMeters` on agency settings. Both have defaults.
+- **Azure VM:** deployed with `deploy/scripts/deploy.sh`, which backs up first; the dump is in `deploy/backups`. All four addresses answered 200 afterwards.
+- **Daily backup:** a cron job now runs `backup.sh` at 03:15 UTC and keeps 14 days (log `/var/log/parocare-backup.log`). Backups are not yet copied off the server.
+
+### Checks
+
+- CI on the merged commit: backend on PGlite and PostgreSQL, web, admin and the Playwright suite all pass.
+- Locally (PGlite only, Docker off): backend 813 passed, web 308, admin 13; typecheck and lint clean.
+- Heavy local commands were run one at a time under a memory limit, because two sessions on this laptop had run it out of memory.
+
+### Waiting for someone else
+
+| Who | What |
+|---|---|
+| Meri | The sample import file, for test 10.9 |
+| Meri | What the availability scenarios in 5.12 are |
+| Founder | Whether lifting and other special skills need a licence. Meanwhile a skill needs no credential |
+| Founder | Approval of the Central India server before real Canadian client data goes on it |
+| Founder | Whether to collect contractors' location at all (OFF until decided) |
+| Founder | Certificate file uploads: storage, types and sizes, retention, who may open them |
+| Founder | Whether an uncovered visit escalates after a set time, and after how long |
+| Founder | Whether support sessions are recorded, and approval to remove the test agencies |
+| Founder | The full acceptance run |
+| Accountant | GST/PST on home care. Meanwhile it stays a per-agreement rate |
+| Product owner | Whether backups should be copied off the server (needs an Azure storage account) |
+
+### Next session
+
+- Nothing is half-done. The fork's main and the VM are on `c4ab2a3`.
+- The fork's `deploy/` and `images.yml` differ from upstream `vedantsinggh/parocare`. Steps 1–12 are not upstream yet; ask before opening an upstream PR.
+- Untracked files in the repo root (the review PDF, the founder PDF, the video and the prototype zip) are reference material. Don't commit them.
 
 ## Current status
 
