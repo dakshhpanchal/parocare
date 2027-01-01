@@ -1,8 +1,23 @@
 name: ci
 
+# Pull requests are tested once, not again for the branch push. Changes that touch only docs skip
+# CI: they cannot break a test.
 on:
   push:
+    branches: [main]
+    paths-ignore:
+      - 'documentation/**'
+      - '**/*.md'
   pull_request:
+    paths-ignore:
+      - 'documentation/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+# A newer push to the same pull request or branch replaces a run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
