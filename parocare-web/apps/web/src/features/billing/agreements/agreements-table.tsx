@@ -4,8 +4,16 @@ import { DataTable, EmptyState } from '@parocare/ui';
 import Link from 'next/link';
 
 import { useRecord } from '../../records/api';
+import { Searched } from '../../records/searched';
 import { Loaded } from '../../records/query-state';
-import { AddAgreement, EditAgreement, dates, terms, type Agreement } from './agreement-form';
+import {
+  AddAgreement,
+  ChangeAgreement,
+  EditAgreement,
+  dates,
+  terms,
+  type Agreement,
+} from './agreement-form';
 
 /** All agreements, or one client's with a button to add more. */
 export function AgreementsTable({ clientId }: { clientId?: string }) {
@@ -27,32 +35,44 @@ export function AgreementsTable({ clientId }: { clientId?: string }) {
               }
             />
           ) : (
-            <DataTable
-              caption="Billing agreements"
-              rows={items}
-              rowKey={(item) => item.id}
-              columns={[
-                ...(clientId
-                  ? []
-                  : [
-                      {
-                        header: 'Client',
-                        cell: (item: Agreement) => (
-                          <Link
-                            href={`/clients/${item.clientId}`}
-                            className="text-primary underline"
-                          >
-                            {item.clientName}
-                          </Link>
-                        ),
-                      },
-                    ]),
-                { header: 'Dates', cell: dates },
-                { header: 'Terms', cell: terms },
-                { header: 'Notes', cell: (item) => item.notes ?? '—' },
-                { header: 'Actions', cell: (item) => <EditAgreement agreement={item} /> },
-              ]}
-            />
+            <Searched rows={items} label="Search by client" text={(item) => [item.clientName]}>
+              {(found) => (
+                <DataTable
+                  caption="Billing agreements"
+                  rows={found}
+                  rowKey={(item) => item.id}
+                  columns={[
+                    ...(clientId
+                      ? []
+                      : [
+                          {
+                            header: 'Client',
+                            cell: (item: Agreement) => (
+                              <Link
+                                href={`/clients/${item.clientId}`}
+                                className="text-primary underline"
+                              >
+                                {item.clientName}
+                              </Link>
+                            ),
+                          },
+                        ]),
+                    { header: 'Dates', cell: dates },
+                    { header: 'Terms', cell: terms },
+                    { header: 'Notes', cell: (item) => item.notes ?? '—' },
+                    {
+                      header: 'Actions',
+                      cell: (item) => (
+                        <span className="inline-flex flex-wrap gap-2">
+                          <EditAgreement agreement={item} />
+                          {item.endsOn === null ? <ChangeAgreement agreement={item} /> : null}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Searched>
           )
         }
       </Loaded>

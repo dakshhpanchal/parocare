@@ -285,11 +285,17 @@ test('schedules a visit, publishes it, and the caregiver works it on a phone', a
   const { phone } = await openPublishedVisit(page, browser);
   await noSidewaysScroll(phone);
   await phone.getByRole('button', { name: 'Clock in' }).click();
-  await expect(phone.getByText(/^Clocked in: \d{4}-\d\d-\d\d \d\d:\d\d$/)).toBeVisible();
+  await expect(phone.getByText(/^Clocked in: \d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d\d [AP]M$/)).toBeVisible();
   await phone.getByRole('button', { name: 'Add note' }).click();
   await dialog(phone, 'Add note').getByLabel('Note').fill('Arrived, all well');
   await dialog(phone, 'Add note').getByRole('button', { name: 'Save' }).click();
   await phone.getByRole('button', { name: 'Clock out' }).click();
+  // Before the booked end, the phone asks why; the reason is optional.
+  const leaving = phone.getByRole('dialog', { name: 'Leaving before the visit ends?' });
+  if (await leaving.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await leaving.getByLabel('Reason').fill('Client asked me to leave early');
+    await leaving.getByRole('button', { name: 'Clock out' }).click();
+  }
   await expect(phone.getByText('Completed')).toBeVisible();
   await expect(phone.getByText('Key under mat')).toHaveCount(0);
 
@@ -324,18 +330,18 @@ test('repeats weekly, edits one and all, and cancels the rest', async ({ page })
   }
   await form.getByRole('button', { name: 'Create series' }).click();
   await expect(page.getByText('Series created')).toBeVisible();
-  await expect(block(page, /09:00–11:00.*Open/)).toHaveCount(3);
+  await expect(block(page, /9:00 AM–11:00 AM.*Open/)).toHaveCount(3);
 
-  await block(page, /09:00–11:00/)
+  await block(page, /9:00 AM–11:00 AM/)
     .first()
     .click();
   await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
   let edit = dialog(page, 'Edit visit');
   await edit.getByLabel('Start time').fill('08:00');
   await edit.getByRole('button', { name: 'Save visit' }).click();
-  await expect(block(page, /08:00–11:00/)).toHaveCount(1);
+  await expect(block(page, /8:00 AM–11:00 AM/)).toHaveCount(1);
 
-  await block(page, /09:00–11:00/)
+  await block(page, /9:00 AM–11:00 AM/)
     .first()
     .click();
   await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
@@ -343,12 +349,12 @@ test('repeats weekly, edits one and all, and cancels the rest', async ({ page })
   await edit.getByLabel('End time').fill('12:00');
   await edit.getByLabel('Apply changes to').selectOption('all');
   await edit.getByRole('button', { name: 'Save visit' }).click();
-  await expect(block(page, /09:00–12:00/)).toHaveCount(2);
-  await expect(block(page, /08:00–11:00/)).toHaveCount(1);
+  await expect(block(page, /9:00 AM–12:00 PM/)).toHaveCount(2);
+  await expect(block(page, /8:00 AM–11:00 AM/)).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(block(page, /09:00–12:00/)).toHaveCount(3);
-  await block(page, /09:00–12:00/)
+  await expect(block(page, /9:00 AM–12:00 PM/)).toHaveCount(3);
+  await block(page, /9:00 AM–12:00 PM/)
     .nth(1)
     .click();
   await dialog(page, 'Visit details').getByRole('button', { name: 'Cancel visit' }).click();
@@ -358,7 +364,7 @@ test('repeats weekly, edits one and all, and cancels the rest', async ({ page })
   await cancel.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(page.getByText(/^\d+ visits cancelled$/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(block(page, /09:00–12:00.*Cancelled/)).toHaveCount(2);
+  await expect(block(page, /9:00 AM–12:00 PM.*Cancelled/)).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(block(page, /Cancelled/)).toHaveCount(0);
@@ -379,10 +385,10 @@ test('cancels an entire series from its first part after it was split', async ({
     await form.getByLabel(day).check();
   }
   await form.getByRole('button', { name: 'Create series' }).click();
-  await expect(block(page, /09:00–11:00/)).toHaveCount(3);
+  await expect(block(page, /9:00 AM–11:00 AM/)).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Next week' }).click();
-  await block(page, /09:00–11:00/)
+  await block(page, /9:00 AM–11:00 AM/)
     .first()
     .click();
   await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
@@ -391,10 +397,10 @@ test('cancels an entire series from its first part after it was split', async ({
   await edit.getByLabel('Apply changes to').selectOption('future');
   await edit.getByRole('button', { name: 'Save visit' }).click();
   await expect(page.getByText(/^\d+ visits changed$/)).toBeVisible();
-  await expect(block(page, /09:00–12:00/)).toHaveCount(3);
+  await expect(block(page, /9:00 AM–12:00 PM/)).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Previous week' }).click();
-  await block(page, /09:00–11:00/)
+  await block(page, /9:00 AM–11:00 AM/)
     .first()
     .click();
   await dialog(page, 'Visit details').getByRole('button', { name: 'Cancel visit' }).click();
@@ -404,9 +410,9 @@ test('cancels an entire series from its first part after it was split', async ({
   await cancel.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(page.getByText(/^\d+ visits cancelled$/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(block(page, /09:00–11:00.*Cancelled/)).toHaveCount(3);
+  await expect(block(page, /9:00 AM–11:00 AM.*Cancelled/)).toHaveCount(3);
   await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(block(page, /09:00–12:00.*Cancelled/)).toHaveCount(3);
+  await expect(block(page, /9:00 AM–12:00 PM.*Cancelled/)).toHaveCount(3);
 });
 
 test('previews both linked ranges and saves only after explicit confirmation', async ({ page }) => {
@@ -421,10 +427,10 @@ test('previews both linked ranges and saves only after explicit confirmation', a
   await form.getByLabel('Repeat every week').check();
   for (const day of ['Mon', 'Wed', 'Fri']) await form.getByLabel(day).check();
   await form.getByRole('button', { name: 'Create series' }).click();
-  await expect(block(page, /09:00–11:00/)).toHaveCount(3);
+  await expect(block(page, /9:00 AM–11:00 AM/)).toHaveCount(3);
   const edit = dialog(page, 'Edit visit');
   const startEdit = async (index: number) => {
-    await block(page, /09:00–11:00/)
+    await block(page, /9:00 AM–11:00 AM/)
       .nth(index)
       .click();
     await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
@@ -434,7 +440,7 @@ test('previews both linked ranges and saves only after explicit confirmation', a
   await edit.getByLabel('End time').fill('16:00');
   await edit.getByLabel('Apply changes to').selectOption('future');
   await edit.getByRole('button', { name: 'Save visit' }).click();
-  await expect(block(page, /14:00–16:00/)).toHaveCount(2);
+  await expect(block(page, /2:00 PM–4:00 PM/)).toHaveCount(2);
   await startEdit(0);
   await edit.getByLabel('Start time').fill('08:00');
   await edit.getByLabel('Apply changes to').selectOption('all');
@@ -444,16 +450,16 @@ test('previews both linked ranges and saves only after explicit confirmation', a
   await expect(edit).toContainText('8:00 AM to 11:00 AM, 3 hours');
   await edit.getByRole('button', { name: 'Back to editing' }).click();
   await edit.getByRole('button', { name: 'Cancel' }).click();
-  await expect(block(page, /09:00–11:00/)).toHaveCount(1);
-  await expect(block(page, /14:00–16:00/)).toHaveCount(2);
+  await expect(block(page, /9:00 AM–11:00 AM/)).toHaveCount(1);
+  await expect(block(page, /2:00 PM–4:00 PM/)).toHaveCount(2);
   await startEdit(0);
   await edit.getByLabel('Start time').fill('08:00');
   await edit.getByLabel('Apply changes to').selectOption('all');
   await edit.getByRole('button', { name: 'Save visit' }).click();
   await edit.getByRole('button', { name: 'Apply this time range' }).click();
-  await expect(block(page, /08:00–11:00/)).toHaveCount(3);
+  await expect(block(page, /8:00 AM–11:00 AM/)).toHaveCount(3);
   await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(block(page, /08:00–11:00/)).toHaveCount(3);
+  await expect(block(page, /8:00 AM–11:00 AM/)).toHaveCount(3);
 });
 
 test('R3 a competing booking requires a new review before a published series loses cover', async ({
@@ -473,11 +479,11 @@ test('R3 a competing booking requires a new review before a published series los
   for (const day of ['Mon', 'Wed']) await form.getByLabel(day).check();
   await form.getByRole('button', { name: 'Create series' }).click();
   await form.getByRole('button', { name: 'Save anyway' }).click();
-  await expect(block(page, /09:00–11:00/)).toHaveCount(2);
+  await expect(block(page, /9:00 AM–11:00 AM/)).toHaveCount(2);
 
   const edit = dialog(page, 'Edit visit');
   const begin = async (index: number) => {
-    await block(page, /09:00–11:00/)
+    await block(page, /9:00 AM–11:00 AM/)
       .nth(index)
       .click();
     await dialog(page, 'Visit details').getByRole('button', { name: 'Edit visit' }).click();
@@ -492,7 +498,7 @@ test('R3 a competing booking requires a new review before a published series los
   await edit.getByLabel('End time').fill('16:00');
   await edit.getByLabel('Apply changes to').selectOption('future');
   await review();
-  await expect(block(page, /14:00–16:00/)).toHaveCount(1);
+  await expect(block(page, /2:00 PM–4:00 PM/)).toHaveCount(1);
   await page.getByRole('button', { name: 'Publish week' }).click();
   const publish = dialog(page, 'Publish week');
   await publish.getByRole('button', { name: 'Publish and notify' }).click();
@@ -518,7 +524,7 @@ test('R3 a competing booking requires a new review before a published series los
     await booking.getByLabel('End time').fill('09:30');
     await booking.getByRole('button', { name: 'Create visit' }).click();
     await booking.getByRole('button', { name: 'Save anyway' }).click();
-    await expect(block(other, /08:30–09:30/)).toHaveCount(1);
+    await expect(block(other, /8:30 AM–9:30 AM/)).toHaveCount(1);
   } finally {
     await other.close();
   }
@@ -528,11 +534,17 @@ test('R3 a competing booking requires a new review before a published series los
   await expect(apply).toHaveCount(0);
   await edit.getByRole('button', { name: 'Save anyway' }).click();
   const impact = edit.getByRole('alert');
-  await expect(impact).toContainText(later);
+  const laterText = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${later}T00:00:00Z`));
+  await expect(impact).toContainText(laterText);
   await expect(impact).toContainText(/Asha.*Already assigned/);
   await apply.click();
-  await expect(block(page, /08:00–11:00.*Open shift/)).toHaveCount(1);
-  await expect(block(page, /08:00–11:00.*Asha/)).toHaveCount(1);
+  await expect(block(page, /8:00 AM–11:00 AM.*Open shift/)).toHaveCount(1);
+  await expect(block(page, /8:00 AM–11:00 AM.*Asha/)).toHaveCount(1);
 });
 
 test('an overnight visit is booked on purpose, published, changed with a reason and called off by mistake', async ({
@@ -549,12 +561,14 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
 
   // Any date can be reached directly, by day and by week.
   const later = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
-  const label = new Intl.DateTimeFormat('en-CA', {
+  const label = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
-  }).format(new Date(later));
+  })
+    .format(new Date(later))
+    .replace(',', '');
   await page.getByLabel('Show').selectOption('day');
   await page.getByLabel('Go to date').fill(later);
   await page.getByRole('button', { name: 'Go', exact: true }).click();
@@ -574,7 +588,7 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   await expect(form).toContainText('10:00 PM to 6:00 AM the next day, 8 hours');
   await form.getByRole('button', { name: 'Create visit' }).click();
   await form.getByRole('button', { name: 'Save anyway' }).click();
-  await expect(block(page, /22:00–06:00 \(next day\).*Asha/)).toBeVisible();
+  await expect(block(page, /10:00 PM–6:00 AM \(next day\).*Asha/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Publish week' }).click();
   const publish = dialog(page, 'Publish week');
@@ -592,7 +606,7 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   await expect(publish).toContainText('please phone: Asha');
   await publish.getByRole('button', { name: 'Done' }).click();
 
-  await block(page, /22:00–06:00/).click();
+  await block(page, /10:00 PM–6:00 AM/).click();
   const drawer = dialog(page, 'Visit details');
   await drawer.getByRole('button', { name: 'Edit visit' }).click();
   const edit = dialog(page, 'Edit visit');
@@ -603,10 +617,10 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   await edit.getByLabel('Reason for the change').fill('Her daughter leaves earlier');
   await edit.getByRole('button', { name: 'Save anyway' }).click();
   await expect(page.getByText(/Visit saved.*Please phone Asha/)).toBeVisible();
-  await block(page, /21:00–06:00/).click();
+  await block(page, /9:00 PM–6:00 AM/).click();
   const changes = drawer.getByRole('region', { name: 'Changes' });
   await expect(changes).toContainText('Her daughter leaves earlier');
-  await expect(changes).toContainText('22:00–06:00 (next day) → 21:00–06:00 (next day)');
+  await expect(changes).toContainText('10:00 PM–6:00 AM (next day) → 9:00 PM–6:00 AM (next day)');
 
   await drawer.getByRole('button', { name: 'Record call-off' }).click();
   const callOff = dialog(page, 'Record call-off');
@@ -620,9 +634,10 @@ test('an overnight visit is booked on purpose, published, changed with a reason 
   // They can't be put back until the call-off turns out to be a mistake.
   await expect(page.getByText('Alex Owner is finding cover')).toBeVisible();
   const assign = page.getByRole('button', { name: 'Assign Asha' });
+  await page.getByText(/^Not eligible — why/).click();
   await expect(page.getByText('This caregiver called off this visit')).toBeVisible();
   await expect(assign).toHaveCount(0);
-  await expect(page.getByText(/^Call received \d{4}-\d\d-\d\d 00:00 · Entered/)).toBeVisible();
+  await expect(page.getByText(/^Call received \d{1,2} [A-Z][a-z]{2} \d{4}, 12:00 AM · Entered/)).toBeVisible();
   await page.getByRole('button', { name: 'Correct call-off by Asha' }).click();
   const correct = dialog(page, 'Correct call-off');
   await correct.getByLabel('What was wrong').fill('Another Asha called');
@@ -695,6 +710,8 @@ test('covers a call-off through a contractor’s offer', async ({ page, browser 
     'Uncovered',
   );
   await page.getByRole('link', { name: /Margaret Chen/ }).click();
+  // People who can't take it are listed, closed, below the suitable ones.
+  await page.getByText(/^Not eligible — why/).click();
   await expect(page.getByText('This caregiver called off this visit')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Assign Asha' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Send offer to Priya' }).click();

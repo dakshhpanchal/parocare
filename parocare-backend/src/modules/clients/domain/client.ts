@@ -49,6 +49,9 @@ export type Location = RecordMeta & {
   isPrimary: boolean;
   /** The area the address is in, for travel and nearby caregivers. */
   areaId: string | null;
+  /** The pin on the map, for the employee location check. Set by the office. */
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 /** EP0 is never missed and is covered first; EP1 may move to another day if the family agrees. */

@@ -6,6 +6,7 @@ import {
   Button,
   Details,
   Dialog,
+  momentText,
   NoAccessState,
   PageHeader,
   SelectField,
@@ -19,7 +20,15 @@ import { toast } from 'sonner';
 import { useRecord, useWrite } from '../../records/api';
 import { Loaded } from '../../records/query-state';
 import { EditIncident } from './incident-form';
-import { KINDS, SEVERITIES, STATUSES, incidentNumber, type IncidentDetail } from './model';
+import { wallText } from '../../records/clock-text';
+import {
+  KINDS,
+  KIND_SHORT,
+  SEVERITIES,
+  STATUSES,
+  incidentNumber,
+  type IncidentDetail,
+} from './model';
 
 /** A dialog with one text box, for resolving, reopening and adding to the timeline. */
 function TextDialog({
@@ -119,7 +128,11 @@ function Actions({ incident }: { incident: IncidentDetail }) {
         ) : null}
       </Can>
       <Can need={Permission.incidents.records.resolve}>
-        {incident.status === 'open' ? (
+        {incident.status === 'open' && !incident.ownerId ? (
+          <p className="self-center text-sm text-muted-foreground">
+            Give it an owner (Edit) before it can be resolved.
+          </p>
+        ) : incident.status === 'open' ? (
           <TextDialog
             title={`Resolve ${incidentNumber(incident)}`}
             trigger="Resolve"
@@ -163,11 +176,15 @@ function Body({ id }: { id: string }) {
           </div>
           <Details
             items={[
+              ['Type', KIND_SHORT[record.kind]],
               ['Details', record.description],
               ['Owner', record.ownerName ?? 'Nobody yet'],
               ['Client', record.clientName],
               ['Caregiver', record.caregiverName],
-              ['Reported', new Date(record.reportedAt).toLocaleString('en-CA')],
+              ['Visit', record.visitId ? 'Linked to a visit' : null],
+              ['Happened', wallText(record.occurredAt) || null],
+              ['Office found out', wallText(record.officeKnewAt) || null],
+              ['Recorded', wallText(record.reportedAt)],
               ['Resolution', record.resolution],
             ]}
           />
@@ -180,7 +197,7 @@ function Body({ id }: { id: string }) {
                   <p className="font-medium">{KINDS[entry.kind]}</p>
                   <p>{entry.body}</p>
                   <p className="text-muted-foreground">
-                    {entry.by} · {new Date(entry.at).toLocaleString('en-CA')}
+                    {entry.by} · {momentText(entry.at)}
                   </p>
                 </li>
               ))}

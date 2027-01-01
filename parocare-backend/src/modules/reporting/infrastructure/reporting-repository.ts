@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { DatabaseContext } from '../../../database/transaction.js';
 import {
@@ -52,6 +52,33 @@ export class DrizzleReportingRepository implements ReportingRepository {
         isNull(visitsTable.deletedAt),
         sql`${visitsTable.caregiverId} is null`,
         eq(visitsTable.status, 'scheduled'),
+      ));
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  /** Offers sent and still waiting for an answer, before their deadline. */
+  async countPendingOffers(tenantId: string, now: Date) {
+    const rows = await this.db().select({ count: sql<number>`count(*)::int` })
+      .from(offersTable)
+      .where(and(
+        eq(offersTable.tenantId, tenantId),
+        isNull(offersTable.deletedAt),
+        eq(offersTable.status, 'pending'),
+        gt(offersTable.deadlineAt, now),
+      ));
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  /** Visits without a caregiver that this person is responsible for covering. */
+  async countMyCover(tenantId: string, userId: string) {
+    const rows = await this.db().select({ count: sql<number>`count(*)::int` })
+      .from(visitsTable)
+      .where(and(
+        eq(visitsTable.tenantId, tenantId),
+        isNull(visitsTable.deletedAt),
+        sql`${visitsTable.caregiverId} is null`,
+        eq(visitsTable.status, 'scheduled'),
+        eq(visitsTable.coverOwnerId, userId),
       ));
     return Number(rows[0]?.count ?? 0);
   }

@@ -49,6 +49,8 @@ const locationBody = {
   accessNotes: optionalText(2000),
   isPrimary: z.boolean(),
   areaId: z.uuid().nullable().default(null),
+  latitude: z.number().min(-90).max(90).nullable().default(null),
+  longitude: z.number().min(-180).max(180).nullable().default(null),
 };
 /** Set after being told of clients who may be the same person. */
 const confirmDuplicate = z.boolean().optional();
@@ -108,6 +110,8 @@ const location = z.object({
   accessNotes: z.string().nullable(),
   isPrimary: z.boolean(),
   areaId: z.string().nullable(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
 });
 const requirements = z.object({
   version: z.number().int(),

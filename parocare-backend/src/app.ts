@@ -30,6 +30,7 @@ import { serializeError } from './shared/logging/error-serializer.js';
 import { registerHealthRoutes } from './modules/health/health.routes.js';
 import type { AgencyModule } from './modules/agency/agency.module.js';
 import { registerSettingsRoutes } from './modules/agency/presentation/settings.routes.js';
+import { registerAuditRoutes } from './modules/agency/presentation/audit.routes.js';
 import type { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { registerNotificationRoutes } from './modules/notifications/presentation/notification.routes.js';
 import type { Operations } from './modules/operations.js';
@@ -100,7 +101,7 @@ export type AppDependencies = {
     PlatformModule,
     'agencyDirectory' | 'agencyCreation' | 'agencyLifecycle' | 'supportSessions' | 'demoRequests'
   >;
-  agency: Pick<AgencyModule, 'settings'>;
+  agency: Pick<AgencyModule, 'settings' | 'auditTrail'>;
   notifications: Pick<NotificationsModule, 'inbox'>;
   operations: Omit<Operations, 'outboxHandlers' | 'reporting'> & {
     reporting?: Operations['reporting'];
@@ -308,6 +309,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         supportSessionId,
       );
       rejectSupportMutation(request.method);
+      await deps.platform.supportSessions.recordAccess(operator, supportSessionId, tenantId, {
+        id: request.id,
+        method: request.method,
+        route: request.routeOptions.url ?? 'unknown',
+      });
       request.actor = {
         actorId: operator.operatorId,
         tenantId,
@@ -338,6 +344,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
   registerAccountRoutes(app, deps.identity.accounts, deps.idempotent);
   registerSettingsRoutes(app, deps.agency.settings);
+  registerAuditRoutes(app, deps.agency.auditTrail);
   registerNotificationRoutes(app, deps.notifications.inbox);
   const {
     clients,

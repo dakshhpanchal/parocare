@@ -11,6 +11,8 @@ export const notificationsTable = pgTable('notifications', {
   category: varchar('category', { length: 30 }).$type<NotificationCategory>().notNull(),
   title: varchar('title', { length: 200 }).notNull(),
   body: text('body').notNull(),
+  /** What email says instead of body. Null: the same as body. */
+  emailBody: text('email_body'),
   link: varchar('link', { length: 300 }),
   createdAt: instant('created_at').notNull(),
   readAt: instant('read_at'),

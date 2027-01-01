@@ -28,7 +28,7 @@ import {
 } from '../../../shared/errors/domain-error.js';
 import type { ActorContext } from '../../../shared/http/actor.js';
 import type { AgencyClock, AgencyTime } from '../../../shared/time/agency-clock.js';
-import { dayText, elapsedMinutes, timeText } from '../../../shared/time/zoned.js';
+import { clockText, dayText, elapsedMinutes } from '../../../shared/time/zoned.js';
 import {
   assertDuration,
   assertTimes,
@@ -585,7 +585,7 @@ export class SchedulingService implements FutureVisits {
     const text = (field: ChangedField, values: VisitChangeEntry['before']): string | null => {
       switch (field) {
         case 'time':
-          return `${timeText(values.startMinute as number)}–${timeText(values.endMinute as number)}${
+          return `${clockText(values.startMinute as number)}–${clockText(values.endMinute as number)}${
             (values.endMinute as number) > MINUTES_PER_DAY ? ' (next day)' : ''
           }`;
         case 'caregiver':
@@ -1217,7 +1217,7 @@ export class SchedulingService implements FutureVisits {
       return;
     }
     const range = (item: NonNullable<typeof next>) =>
-      `${timeText(item.startMinute)}–${timeText(item.endMinute)}`;
+      `${clockText(item.startMinute)}–${clockText(item.endMinute)}`;
     const described = groups.map(
       (group) =>
         `${range(group)} (${group.visits} ${group.visits === 1 ? 'visit' : 'visits'}, ${dayText(group.from)}${

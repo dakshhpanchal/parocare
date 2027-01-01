@@ -3,6 +3,7 @@
 import { Can, Permission, useCan } from '@parocare/permissions';
 import {
   Button,
+  clockText,
   DataTable,
   EmptyState,
   NoAccessState,
@@ -13,7 +14,6 @@ import Link from 'next/link';
 import { z } from 'zod';
 
 import { useRecord } from '../../records/api';
-import { timeText } from '../../records/clock-text';
 import { FormDialog } from '../../records/form-dialog';
 import { Loaded } from '../../records/query-state';
 import { blankToNull, formatDate, optional, required, requiredDate } from '../../records/values';
@@ -40,7 +40,7 @@ function Impact({ id }: { id: string }) {
       {visits.map((visit) => (
         <li key={visit.visitId} className="flex flex-wrap items-center gap-2">
           <span>
-            {formatDate(visit.date)} · {timeText(visit.startMinute)} · {visit.clientName}
+            {formatDate(visit.date)} · {clockText(visit.startMinute)} · {visit.clientName}
           </span>
           {canCover ? (
             <Button asChild variant="outline" size="small">

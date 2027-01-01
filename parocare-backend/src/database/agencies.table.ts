@@ -1,4 +1,4 @@
-import { date, integer, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, date, integer, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { instant } from './columns.js';
 
@@ -8,6 +8,7 @@ export const agenciesTable = pgTable('agencies', {
   name: varchar('name', { length: 200 }).notNull(),
   status: varchar('status', { length: 20 }).$type<'active' | 'suspended'>().notNull(),
   timezone: varchar('timezone', { length: 64 }).notNull().default('America/Vancouver'),
+  province: varchar('province', { length: 2 }).notNull().default('BC'),
   opsEmail: varchar('ops_email', { length: 320 }),
   offerDeadlineMinutes: integer('offer_deadline_minutes'),
   timesheetPeriod: varchar('timesheet_period', { length: 20 })
@@ -17,6 +18,8 @@ export const agenciesTable = pgTable('agencies', {
   timesheetAnchor: date('timesheet_anchor', { mode: 'string' }).notNull().default('2026-01-05'),
   visitToleranceMinutes: integer('visit_tolerance_minutes').notNull().default(15),
   normalTravelMinutes: integer('normal_travel_minutes').notNull().default(15),
+  locationCheck: boolean('location_check').notNull().default(false),
+  locationRadiusMeters: integer('location_radius_meters').notNull().default(200),
   createdAt: instant('created_at').notNull(),
   updatedAt: instant('updated_at').notNull(),
   updatedBy: uuid('updated_by'),

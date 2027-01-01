@@ -11,3 +11,4 @@ export { StatusBadge, type StatusTone } from './components/status-badge';
 export { Input, TextAreaField, TextField } from './components/text-field';
 export { Tabs, type Tab } from './components/tabs';
 export { Details } from './components/details';
+export { clockText, dateText, momentText, weekdayText } from './dates';

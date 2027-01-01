@@ -158,6 +158,11 @@ describe.each(upgradeEngines)('upgrading from step 5 on $engine', ({ open }) => 
       '0026_timezone_booking_validation.sql',
       '0027_schedule_delivery_recipient.sql',
       '0028_missed_visit_intervals.sql',
+      '0029_notification_email_body.sql',
+      '0030_agreement_rounding_method.sql',
+      '0031_incident_kind_and_times.sql',
+      '0032_agency_province.sql',
+      '0033_location_check.sql',
     ]);
 
     expect(await database.rows(all)).toEqual(rows);
@@ -355,7 +360,14 @@ describe.each(upgradeEngines)('upgrading from step 5 on $engine', ({ open }) => 
       WHERE id='${A}'`,
     ];
     await expect(run(change)).rejects.toMatchObject({ code: 'PC002' });
-    expect(await upgrade()).toEqual([migration]);
+    expect(await upgrade()).toEqual([
+      migration,
+      '0029_notification_email_body.sql',
+      '0030_agreement_rounding_method.sql',
+      '0031_incident_kind_and_times.sql',
+      '0032_agency_province.sql',
+      '0033_location_check.sql',
+    ]);
     expect(await history()).toEqual(original);
     expect(await database.rows('SELECT * FROM missed_open_visit_intervals')).toEqual([]);
     await run(change);

@@ -1921,6 +1921,42 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "timezone": {
+                    "default": "America/Vancouver",
+                    "type": "string",
+                    "enum": [
+                      "America/Vancouver",
+                      "America/Edmonton",
+                      "America/Regina",
+                      "America/Winnipeg",
+                      "America/Toronto",
+                      "America/Halifax",
+                      "America/Moncton",
+                      "America/St_Johns",
+                      "America/Whitehorse",
+                      "America/Yellowknife",
+                      "America/Iqaluit"
+                    ]
+                  },
+                  "province": {
+                    "default": "BC",
+                    "type": "string",
+                    "enum": [
+                      "AB",
+                      "BC",
+                      "MB",
+                      "NB",
+                      "NL",
+                      "NS",
+                      "NT",
+                      "NU",
+                      "ON",
+                      "PE",
+                      "QC",
+                      "SK",
+                      "YT"
+                    ]
                   }
                 },
                 "required": [
@@ -2082,6 +2118,34 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "province": {
+                          "type": "string"
+                        },
+                        "ownerName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ownerEmail": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ownerStatus": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "invited",
+                            "active",
+                            "deactivated"
+                          ]
+                        },
+                        "userCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -2091,7 +2155,13 @@
                         "createdAt",
                         "updatedAt",
                         "version",
-                        "updatedBy"
+                        "updatedBy",
+                        "timezone",
+                        "province",
+                        "ownerName",
+                        "ownerEmail",
+                        "ownerStatus",
+                        "userCount"
                       ],
                       "additionalProperties": false
                     },
@@ -2143,8 +2213,7 @@
                 "properties": {
                   "justification": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000
+                    "maxLength": 2000
                   }
                 },
                 "required": [
@@ -2225,6 +2294,14 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "agencyName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "operatorName": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2235,7 +2312,9 @@
                         "status",
                         "createdAt",
                         "expiresAt",
-                        "endedAt"
+                        "endedAt",
+                        "agencyName",
+                        "operatorName"
                       ],
                       "additionalProperties": false
                     },
@@ -2385,6 +2464,14 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "agencyName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "operatorName": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -2395,7 +2482,9 @@
                           "status",
                           "createdAt",
                           "expiresAt",
-                          "endedAt"
+                          "endedAt",
+                          "agencyName",
+                          "operatorName"
                         ],
                         "additionalProperties": false
                       }
@@ -2536,6 +2625,14 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "agencyName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "operatorName": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2546,9 +2643,101 @@
                         "status",
                         "createdAt",
                         "expiresAt",
-                        "endedAt"
+                        "endedAt",
+                        "agencyName",
+                        "operatorName"
                       ],
                       "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/v1/support-sessions/{id}/accesses": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "route": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "method",
+                          "route"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "message": {
                       "type": "string"
@@ -2659,6 +2848,14 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "agencyName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "operatorName": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2669,7 +2866,9 @@
                         "status",
                         "createdAt",
                         "expiresAt",
-                        "endedAt"
+                        "endedAt",
+                        "agencyName",
+                        "operatorName"
                       ],
                       "additionalProperties": false
                     },
@@ -3814,7 +4013,7 @@
                   },
                   "extraPermissions": {
                     "default": [],
-                    "maxItems": 85,
+                    "maxItems": 86,
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -4464,7 +4663,7 @@
                   },
                   "extraPermissions": {
                     "default": [],
-                    "maxItems": 85,
+                    "maxItems": 86,
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -5432,6 +5631,14 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "locationCheck": {
+                          "type": "boolean"
+                        },
+                        "locationRadiusMeters": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -5447,6 +5654,8 @@
                         "timesheetPeriod",
                         "timesheetAnchor",
                         "normalTravelMinutes",
+                        "locationCheck",
+                        "locationRadiusMeters",
                         "version"
                       ],
                       "additionalProperties": false
@@ -5541,6 +5750,16 @@
                     "minimum": 0,
                     "maximum": 120
                   },
+                  "locationCheck": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "locationRadiusMeters": {
+                    "default": 200,
+                    "type": "integer",
+                    "minimum": 50,
+                    "maximum": 2000
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 0,
@@ -5617,6 +5836,14 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "locationCheck": {
+                          "type": "boolean"
+                        },
+                        "locationRadiusMeters": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -5632,9 +5859,282 @@
                         "timesheetPeriod",
                         "timesheetAnchor",
                         "normalTravelMinutes",
+                        "locationCheck",
+                        "locationRadiusMeters",
                         "version"
                       ],
                       "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency/audit-log": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "actorId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "entityType",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "actorId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "actorName": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "actorId",
+                          "actorName",
+                          "action",
+                          "entityType",
+                          "what",
+                          "entityId",
+                          "fields"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "totalItems": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "pageSize",
+                        "totalItems"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "pagination",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency/audit-log/kinds": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "message": {
                       "type": "string"
@@ -6401,6 +6901,18 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "pendingOffers": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "myCover": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -6409,7 +6921,9 @@
                         "credentialExceptions",
                         "timesheetsAwaitingAction",
                         "openIncidents",
-                        "invoiceDrafts"
+                        "invoiceDrafts",
+                        "pendingOffers",
+                        "myCover"
                       ],
                       "additionalProperties": false
                     },
@@ -7539,6 +8053,21 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "visits": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "payableMinutes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "overtimeMinutes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "travelToReview": {
                             "type": "boolean"
                           }
@@ -7553,6 +8082,9 @@
                           "actualMinutes",
                           "needsReview",
                           "pending",
+                          "visits",
+                          "payableMinutes",
+                          "overtimeMinutes",
                           "travelToReview"
                         ],
                         "additionalProperties": false
@@ -7739,6 +8271,11 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "overtimeMinutes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -7754,7 +8291,58 @@
                               "contractorPayableMinutes",
                               "travelMinutes",
                               "payRateCents",
-                              "payCents"
+                              "payCents",
+                              "overtimeMinutes"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "toDecide": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "visitId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "date": {
+                                "type": "string"
+                              },
+                              "startMinute": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "endMinute": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "clientName": {
+                                "type": "string"
+                              },
+                              "caregiverName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "needsReview",
+                                  "pending"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "visitId",
+                              "date",
+                              "startMinute",
+                              "endMinute",
+                              "clientName",
+                              "caregiverName",
+                              "state"
                             ],
                             "additionalProperties": false
                           }
@@ -7878,6 +8466,7 @@
                         "submittedAt",
                         "approvedAt",
                         "rows",
+                        "toDecide",
                         "unknownDrives",
                         "travelReview"
                       ],
@@ -7916,6 +8505,37 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/timesheets/period/export": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "startsOn",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "endsOn",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
           }
         }
       }
@@ -8388,6 +9008,14 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "roundingMethod": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "nearest",
+                              "down"
+                            ]
+                          },
                           "taxBasisPoints": {
                             "nullable": true,
                             "type": "integer",
@@ -8415,6 +9043,7 @@
                           "rateCents",
                           "minimumMinutes",
                           "roundingMinutes",
+                          "roundingMethod",
                           "taxBasisPoints",
                           "startsOn",
                           "endsOn",
@@ -8493,6 +9122,15 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 60
+                  },
+                  "roundingMethod": {
+                    "default": "up",
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "nearest",
+                      "down"
+                    ]
                   },
                   "taxBasisPoints": {
                     "nullable": true,
@@ -8605,6 +9243,14 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "roundingMethod": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "nearest",
+                            "down"
+                          ]
+                        },
                         "taxBasisPoints": {
                           "nullable": true,
                           "type": "integer",
@@ -8632,6 +9278,7 @@
                         "rateCents",
                         "minimumMinutes",
                         "roundingMinutes",
+                        "roundingMethod",
                         "taxBasisPoints",
                         "startsOn",
                         "endsOn",
@@ -8709,6 +9356,15 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 60
+                  },
+                  "roundingMethod": {
+                    "default": "up",
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "nearest",
+                      "down"
+                    ]
                   },
                   "taxBasisPoints": {
                     "nullable": true,
@@ -8828,6 +9484,14 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "roundingMethod": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "nearest",
+                            "down"
+                          ]
+                        },
                         "taxBasisPoints": {
                           "nullable": true,
                           "type": "integer",
@@ -8855,6 +9519,7 @@
                         "rateCents",
                         "minimumMinutes",
                         "roundingMinutes",
+                        "roundingMethod",
                         "taxBasisPoints",
                         "startsOn",
                         "endsOn",
@@ -8895,6 +9560,261 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/agreements/{id}/change": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "actual",
+                      "scheduled"
+                    ]
+                  },
+                  "rateCents": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000000
+                  },
+                  "minimumMinutes": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "roundingMinutes": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  },
+                  "roundingMethod": {
+                    "default": "up",
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "nearest",
+                      "down"
+                    ]
+                  },
+                  "taxBasisPoints": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5000
+                  },
+                  "notes": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "effectiveFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "basis",
+                  "rateCents",
+                  "minimumMinutes",
+                  "roundingMinutes",
+                  "taxBasisPoints",
+                  "notes",
+                  "effectiveFrom",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "clientId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "clientName": {
+                          "type": "string"
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "actual",
+                            "scheduled"
+                          ]
+                        },
+                        "rateCents": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "minimumMinutes": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "roundingMinutes": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "roundingMethod": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "nearest",
+                            "down"
+                          ]
+                        },
+                        "taxBasisPoints": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "startsOn": {
+                          "type": "string"
+                        },
+                        "endsOn": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "notes": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "clientId",
+                        "clientName",
+                        "basis",
+                        "rateCents",
+                        "minimumMinutes",
+                        "roundingMinutes",
+                        "roundingMethod",
+                        "taxBasisPoints",
+                        "startsOn",
+                        "endsOn",
+                        "notes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/drafts/{id}/export": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
           }
         }
       }
@@ -9409,6 +10329,26 @@
                               },
                               "live": {
                                 "type": "boolean"
+                              },
+                              "startMinute": {
+                                "nullable": true,
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "endMinute": {
+                                "nullable": true,
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "service": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "caregiverName": {
+                                "nullable": true,
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -9420,7 +10360,36 @@
                               "travelMinutes",
                               "rateCents",
                               "amountCents",
-                              "live"
+                              "live",
+                              "startMinute",
+                              "endMinute",
+                              "service",
+                              "caregiverName"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "leftOut": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "visitId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "date": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "visitId",
+                              "date",
+                              "reason"
                             ],
                             "additionalProperties": false
                           }
@@ -9440,7 +10409,8 @@
                         "taxCents",
                         "totalCents",
                         "voidReason",
-                        "lines"
+                        "lines",
+                        "leftOut"
                       ],
                       "additionalProperties": false
                     },
@@ -9707,6 +10677,73 @@
             "in": "query",
             "name": "status",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "incident",
+                "complaint",
+                "medication",
+                "error",
+                "other"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "in": "query",
+            "name": "severity",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "clientId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "caregiverId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "ownerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
           }
         ],
         "responses": {
@@ -9742,6 +10779,24 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "incident",
+                              "complaint",
+                              "medication",
+                              "error",
+                              "other"
+                            ]
+                          },
+                          "occurredAt": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "officeKnewAt": {
+                            "nullable": true,
+                            "type": "string"
                           },
                           "summary": {
                             "type": "string"
@@ -9805,6 +10860,9 @@
                           "id",
                           "version",
                           "number",
+                          "kind",
+                          "occurredAt",
+                          "officeKnewAt",
                           "summary",
                           "description",
                           "severity",
@@ -9893,6 +10951,61 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "kind": {
+                    "default": "incident",
+                    "type": "string",
+                    "enum": [
+                      "incident",
+                      "complaint",
+                      "medication",
+                      "error",
+                      "other"
+                    ]
+                  },
+                  "occurredAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "officeKnewAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
                   "summary": {
                     "type": "string",
                     "minLength": 1,
@@ -9983,6 +11096,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -10081,6 +11212,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -10097,6 +11231,133 @@
                         "timeline"
                       ],
                       "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "timestamp",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/visits": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "clientId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "date",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "startMinute": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "endMinute": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "caregiverId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "caregiverName": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "date",
+                          "startMinute",
+                          "endMinute",
+                          "status",
+                          "service",
+                          "caregiverId",
+                          "caregiverName"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "message": {
                       "type": "string"
@@ -10181,6 +11442,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -10279,6 +11558,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -10340,6 +11622,61 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "kind": {
+                    "default": "incident",
+                    "type": "string",
+                    "enum": [
+                      "incident",
+                      "complaint",
+                      "medication",
+                      "error",
+                      "other"
+                    ]
+                  },
+                  "occurredAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "officeKnewAt": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "minute": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1439
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "minute"
+                    ],
+                    "additionalProperties": false
+                  },
                   "summary": {
                     "type": "string",
                     "minLength": 1,
@@ -10449,6 +11786,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -10547,6 +11902,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -10676,6 +12034,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -10774,6 +12150,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -10902,6 +12281,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -11000,6 +12397,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -11128,6 +12528,24 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "incident",
+                            "complaint",
+                            "medication",
+                            "error",
+                            "other"
+                          ]
+                        },
+                        "occurredAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "officeKnewAt": {
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "summary": {
                           "type": "string"
                         },
@@ -11226,6 +12644,9 @@
                         "id",
                         "version",
                         "number",
+                        "kind",
+                        "occurredAt",
+                        "officeKnewAt",
                         "summary",
                         "description",
                         "severity",
@@ -12950,6 +14371,20 @@
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "latitude": {
+                        "default": null,
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "default": null,
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
                       }
                     },
                     "required": [
@@ -14783,6 +16218,14 @@
                           "areaId": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "latitude": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "longitude": {
+                            "nullable": true,
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -14891,6 +16334,20 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "latitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
                   }
                 },
                 "required": [
@@ -14976,6 +16433,14 @@
                         "areaId": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "latitude": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "nullable": true,
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -15086,6 +16551,20 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "latitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
                   "keepArea": {
                     "type": "boolean"
                   },
@@ -15190,6 +16669,14 @@
                         "areaId": {
                           "nullable": true,
                           "type": "string"
+                        },
+                        "latitude": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "nullable": true,
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -25867,11 +27354,14 @@
                                       "enum": [
                                         "notCovered",
                                         "missed",
+                                        "earlyStart",
                                         "missingClockOut",
                                         "lateStart",
                                         "earlyFinish",
                                         "short",
-                                        "long"
+                                        "long",
+                                        "outsideArea",
+                                        "noLocation"
                                       ]
                                     },
                                     "message": {
@@ -26213,11 +27703,14 @@
                                     "enum": [
                                       "notCovered",
                                       "missed",
+                                      "earlyStart",
                                       "missingClockOut",
                                       "lateStart",
                                       "earlyFinish",
                                       "short",
-                                      "long"
+                                      "long",
+                                      "outsideArea",
+                                      "noLocation"
                                     ]
                                   },
                                   "message": {
@@ -26713,11 +28206,14 @@
                                     "enum": [
                                       "notCovered",
                                       "missed",
+                                      "earlyStart",
                                       "missingClockOut",
                                       "lateStart",
                                       "earlyFinish",
                                       "short",
-                                      "long"
+                                      "long",
+                                      "outsideArea",
+                                      "noLocation"
                                     ]
                                   },
                                   "message": {
@@ -26932,6 +28428,9 @@
                               },
                               "address": {
                                 "type": "string"
+                              },
+                              "timeOff": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -26942,7 +28441,8 @@
                               "status",
                               "service",
                               "clientName",
-                              "address"
+                              "address",
+                              "timeOff"
                             ],
                             "additionalProperties": false
                           }
@@ -27061,6 +28561,9 @@
                         "address": {
                           "type": "string"
                         },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
                         "instructions": {
                           "nullable": true,
                           "type": "string"
@@ -27134,6 +28637,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -27145,6 +28651,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27153,7 +28660,8 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -27196,6 +28704,48 @@
     },
     "/api/v1/me/visits/{id}/clock-in": {
       "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "accuracyMeters": {
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "latitude",
+                      "longitude",
+                      "accuracyMeters"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -27261,6 +28811,9 @@
                         },
                         "address": {
                           "type": "string"
+                        },
+                        "timeOff": {
+                          "type": "boolean"
                         },
                         "instructions": {
                           "nullable": true,
@@ -27335,6 +28888,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -27346,6 +28902,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27354,7 +28911,8 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -27397,6 +28955,54 @@
     },
     "/api/v1/me/visits/{id}/clock-out": {
       "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "position": {
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "accuracyMeters": {
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "latitude",
+                      "longitude",
+                      "accuracyMeters"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -27462,6 +29068,9 @@
                         },
                         "address": {
                           "type": "string"
+                        },
+                        "timeOff": {
+                          "type": "boolean"
                         },
                         "instructions": {
                           "nullable": true,
@@ -27536,6 +29145,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -27547,6 +29159,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27555,7 +29168,8 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -27685,6 +29299,9 @@
                         "address": {
                           "type": "string"
                         },
+                        "timeOff": {
+                          "type": "boolean"
+                        },
                         "instructions": {
                           "nullable": true,
                           "type": "string"
@@ -27758,6 +29375,9 @@
                         },
                         "canClockOut": {
                           "type": "boolean"
+                        },
+                        "askLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -27769,6 +29389,7 @@
                         "service",
                         "clientName",
                         "address",
+                        "timeOff",
                         "instructions",
                         "accessNotes",
                         "allergies",
@@ -27777,7 +29398,8 @@
                         "clock",
                         "notes",
                         "canClockIn",
-                        "canClockOut"
+                        "canClockOut",
+                        "askLocation"
                       ],
                       "additionalProperties": false
                     },
@@ -28712,6 +30334,39 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "location": {
+                                "nullable": true,
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "inside",
+                                      "outside",
+                                      "missing",
+                                      "unpinned"
+                                    ]
+                                  },
+                                  "distanceMeters": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "accuracyMeters": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "distanceMeters",
+                                  "accuracyMeters"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -28719,7 +30374,8 @@
                               "at",
                               "scheduledDate",
                               "scheduledStartMinute",
-                              "scheduledEndMinute"
+                              "scheduledEndMinute",
+                              "location"
                             ],
                             "additionalProperties": false
                           }

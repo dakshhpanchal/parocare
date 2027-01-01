@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   Plane,
   Receipt,
+  ScrollText,
   Settings,
   TriangleAlert,
   UserCog,
@@ -132,5 +133,11 @@ const entries: readonly Entry[] = [
     label: 'Settings',
     icon: Settings,
     permission: Permission.agency.settings.read,
+  },
+  {
+    href: '/audit-log',
+    label: 'Audit log',
+    icon: ScrollText,
+    permission: Permission.agency.audit.read,
   },
 ];

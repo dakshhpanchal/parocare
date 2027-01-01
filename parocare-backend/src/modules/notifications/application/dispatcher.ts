@@ -27,7 +27,7 @@ export class Dispatcher implements Notifier, EmailDispatch {
   ) {}
 
   notify(request: NotificationRequest): Promise<void> {
-    const { userIds, email, link, scheduleChangeFor, ...content } = request;
+    const { userIds, email, link, scheduleChangeFor, emailBody, ...content } = request;
     return this.unitOfWork.run(async () => {
       for (const userId of new Set(userIds)) {
         const id = this.ids.uuid();
@@ -35,6 +35,7 @@ export class Dispatcher implements Notifier, EmailDispatch {
           ...content,
           id,
           userId,
+          emailBody: emailBody ?? null,
           link: link ?? null,
           createdAt: this.clock.now(),
           readAt: null,

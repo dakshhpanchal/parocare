@@ -8,6 +8,14 @@ This handover summarizes the implementation currently present in the repository.
 
 Clients sending caregiver invitations must submit the reviewed profile version. Reload older portal tabs before sending. If a staff invitation was already accepted without a caregiver link, an Owner or Admin can link that existing account from the caregiver profile. Verify the intended person and email first. See [Caregiver sign-in and My schedule](STEP_2.md#caregiver-sign-in-and-my-schedule).
 
+## Review steps 8 to 12 · 1 January 2027
+
+Fork branch `feat/review-steps-8-12`, built on fork PR #1 (steps 1–7). What changed and what is left: [STEP_8_12.md](STEP_8_12.md). Decisions: [DECISIONS.md](DECISIONS.md#review-remediation-decisions--1-january-2027).
+
+- **Migrations 0029 to 0033:** notification email copy, agreement rounding, incident type and times, agency province, and the location check. They only add columns, with defaults, so run them before starting the new API.
+- **Clients must send the new fields:** `locationCheck` and `locationRadiusMeters` on agency settings. Both have defaults, so older clients keep working.
+- **Not yet run:** the PostgreSQL tests and Playwright. Docker was off, so only PGlite was used. Before release, run the backend tests with `TEST_DATABASE_URL` set to a PostgreSQL database, and run the e2e suite.
+
 ## Current status
 
 Subphases 0–15 are implemented locally. Subphase 16 hardening and pilot readiness remain outstanding, so Phase 1 is not complete. Automated checks and implementation status do not replace manual acceptance or deployed-environment validation.

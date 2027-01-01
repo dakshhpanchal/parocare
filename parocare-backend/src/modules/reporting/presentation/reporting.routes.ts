@@ -29,6 +29,9 @@ const dashboardSchema = z.object({
   timesheetsAwaitingAction: z.number().int().nullable(),
   openIncidents: z.number().int().nullable(),
   invoiceDrafts: z.number().int().nullable(),
+  pendingOffers: z.number().int().nullable(),
+  /** Uncovered visits the signed-in person is responsible for. */
+  myCover: z.number().int().nullable(),
 });
 
 const reportRow = z.record(z.string(), z.unknown());
@@ -144,7 +147,7 @@ export function registerReportingRoutes(app: FastifyInstance, reporting: Reporti
     authorize(actor, P.reporting.exports.create);
     const report = request.params.report;
     const filter = validateRange(request.query);
-    const { headers, rows } = await reporting.exportRows(actor, report, {
+    const { headers, rows, filename } = await reporting.exportRows(actor, report, {
       ...filter,
       grouping: request.query.grouping,
       ...(request.query.status ? { status: request.query.status } : {}),
@@ -153,7 +156,7 @@ export function registerReportingRoutes(app: FastifyInstance, reporting: Reporti
     });
 
     reply.header('Content-Type', 'text/csv; charset=utf-8');
-    reply.header('Content-Disposition', `attachment; filename="${report}.csv"`);
+    reply.header('Content-Disposition', `attachment; filename="${filename}"`);
     return reply.send(csvDocument(headers, rows));
   });
 }

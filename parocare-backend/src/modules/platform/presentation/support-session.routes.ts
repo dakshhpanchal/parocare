@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { operatorFrom } from '../../../shared/http/actor-from.js';
 import { paginated, success } from '../../../shared/http/response.js';
 import type { SupportSessionService } from '../application/support-session-service.js';
-import { supportSessionAgencyParamsSchema, supportSessionListResponseSchema, supportSessionParamsSchema, supportSessionQuerySchema, supportSessionSingleResponseSchema, supportSessionStartBodySchema } from './support-session.schemas.js';
+import { supportAccessListResponseSchema, supportSessionAgencyParamsSchema, supportSessionListResponseSchema, supportSessionParamsSchema, supportSessionQuerySchema, supportSessionSingleResponseSchema, supportSessionStartBodySchema } from './support-session.schemas.js';
 
 export function registerSupportSessionRoutes(app: FastifyInstance, service: SupportSessionService): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
@@ -22,5 +22,6 @@ export function registerSupportSessionRoutes(app: FastifyInstance, service: Supp
     return paginated(request.id, result.items, { page, pageSize: limit, totalItems: result.totalItems }, 'Support sessions');
   });
   routes.get('/api/platform/v1/support-sessions/:id', { schema: { params: supportSessionParamsSchema, response: { 200: supportSessionSingleResponseSchema } } }, async (request) => success(request.id, await service.get(operatorFrom(request), request.params.id), 'Support session'));
+  routes.get('/api/platform/v1/support-sessions/:id/accesses', { schema: { params: supportSessionParamsSchema, response: { 200: supportAccessListResponseSchema } } }, async (request) => success(request.id, await service.accesses(operatorFrom(request), request.params.id), 'Pages opened in this support session'));
   routes.post('/api/platform/v1/support-sessions/:id/end', { schema: { params: supportSessionParamsSchema, response: { 200: supportSessionSingleResponseSchema } } }, async (request) => success(request.id, await service.end(operatorFrom(request), request.id, request.params.id), 'Support session ended'));
 }

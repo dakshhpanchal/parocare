@@ -4,7 +4,9 @@ import type { AuditLog } from '../../shared/audit/audit-log.js';
 import type { Clock } from '../../shared/clock/clock.js';
 import type { AgencyClock } from '../../shared/time/agency-clock.js';
 import { toInstant, toWall, wallText } from '../../shared/time/zoned.js';
+import { AuditReader } from './application/audit-reader.js';
 import { SettingsService } from './application/settings-service.js';
+import { DrizzleAuditTrail } from './infrastructure/drizzle-audit-trail.js';
 import { DrizzleSettingsRepository } from './infrastructure/drizzle-settings-repository.js';
 
 export function createAgencyModule(deps: {
@@ -31,6 +33,7 @@ export function createAgencyModule(deps: {
   return {
     clock,
     today,
+    auditTrail: new AuditReader(new DrizzleAuditTrail(deps.database), clock),
     settings: new SettingsService(
       repository,
       deps.clock,
@@ -52,6 +55,16 @@ export function createAgencyModule(deps: {
       (await repository.find(tenantId))?.visitToleranceMinutes ?? 15,
     normalTravelMinutes: async (tenantId: string): Promise<number> =>
       (await repository.find(tenantId))?.normalTravelMinutes ?? 15,
+    /** Whether employees' clock presses are checked against the client's pin, and how far. */
+    locationCheck: async (
+      tenantId: string,
+    ): Promise<{ enabled: boolean; radiusMeters: number }> => {
+      const found = await repository.find(tenantId);
+      return {
+        enabled: found?.locationCheck ?? false,
+        radiusMeters: found?.locationRadiusMeters ?? 200,
+      };
+    },
     offerDeadlineMinutes: async (tenantId: string): Promise<number | null> =>
       (await repository.find(tenantId))?.offerDeadlineMinutes ?? null,
   };

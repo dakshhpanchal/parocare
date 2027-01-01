@@ -1,10 +1,10 @@
 'use client';
 
 import { useSession } from '@parocare/auth';
-import { AppShell, Button, ErrorState, LoadingState } from '@parocare/ui';
+import { AppShell, Button, ErrorState, LoadingState, momentText } from '@parocare/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { useUnreadCount } from '@/features/notifications/inbox/api';
 import { leaveSupportMode } from '@/features/support/access-state';
@@ -39,7 +39,11 @@ function ReturnToAdmin() {
   );
 }
 
-function SupportModeBanner({ agencyName, operatorName, expiresAt }: {
+function SupportModeBanner({
+  agencyName,
+  operatorName,
+  expiresAt,
+}: {
   agencyName: string;
   operatorName: string;
   expiresAt: string;
@@ -53,7 +57,7 @@ function SupportModeBanner({ agencyName, operatorName, expiresAt }: {
         <strong>PLATFORM SUPPORT · READ-ONLY</strong>
         <span>Operator: {operatorName}</span>
         <span>Agency: {agencyName}</span>
-        <span>Expires: {new Date(expiresAt).toLocaleString()}</span>
+        <span>Expires: {momentText(expiresAt)}</span>
         <span>Changes are disabled during support access.</span>
       </div>
       <ReturnToAdmin />
@@ -68,22 +72,38 @@ export function Shell({ children }: { children: ReactNode }) {
   const unread = useUnreadCount();
   const path = usePathname();
   const router = useRouter();
+  // After choosing to sign out, the next person to sign in starts at home, not on this page.
+  const leaving = useRef(false);
 
   useEffect(() => {
     if (status === 'signedOut' && !['ended', 'expired', 'unavailable'].includes(support.status)) {
-      router.replace(path === '/' ? '/login' : `/login?next=${encodeURIComponent(path)}`);
+      router.replace(
+        path === '/' || leaving.current ? '/login' : `/login?next=${encodeURIComponent(path)}`,
+      );
     }
   }, [status, path, router, support.status]);
 
-  if (support.status === 'ended' || support.status === 'expired' || support.status === 'unavailable') {
-    const title = support.status === 'expired'
-      ? 'Support session expired'
-      : support.status === 'ended' ? 'Support session ended' : 'Support session disconnected';
+  if (
+    support.status === 'ended' ||
+    support.status === 'expired' ||
+    support.status === 'unavailable'
+  ) {
+    const title =
+      support.status === 'expired'
+        ? 'Support session expired'
+        : support.status === 'ended'
+          ? 'Support session ended'
+          : 'Support session disconnected';
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6" role="status">
+      <main
+        className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
+        role="status"
+      >
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p>Support access has been cleared. No agency data remains visible in this workspace.</p>
-        <Button asChild><a href={ADMIN_URL}>Return to Parocare Admin</a></Button>
+        <Button asChild>
+          <a href={ADMIN_URL}>Return to Parocare Admin</a>
+        </Button>
         <Button
           variant="outline"
           onClick={() => {
@@ -109,38 +129,45 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   return (
     <>
-    {support.status === 'active' ? (
-      <SupportModeBanner
-        agencyName={support.access.agencyName}
-        operatorName={support.access.operatorName}
-        expiresAt={support.access.expiresAt}
-      />
-    ) : null}
-    <AppShell
-      key={JSON.stringify([user.tenantId,user.id,user.roles,permissions])}
-      product="Parocare"
-      items={agencyNav(permissions).map((item) =>
-        item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
-      )}
-      currentPath={path}
-      link={Link}
-      headerEnd={
-        <div className="flex items-center gap-3">
-          <span className="hidden text-muted-foreground sm:inline">
-            {support.status === 'active'
-              ? `${support.access.operatorName} · ${support.access.agencyName}`
-              : `${user.name} · ${user.agencyName}`}
-          </span>
-          {support.status !== 'active' ? (
-            <Button variant="ghost" size="small" onClick={() => void auth.signOut()}>
-              Sign out
-            </Button>
-          ) : null}
-        </div>
-      }
-    >
-      {children}
-    </AppShell>
+      {support.status === 'active' ? (
+        <SupportModeBanner
+          agencyName={support.access.agencyName}
+          operatorName={support.access.operatorName}
+          expiresAt={support.access.expiresAt}
+        />
+      ) : null}
+      <AppShell
+        key={JSON.stringify([user.tenantId, user.id, user.roles, permissions])}
+        product="Parocare"
+        items={agencyNav(permissions).map((item) =>
+          item.href === '/notifications' ? { ...item, badge: unread.data?.unread ?? 0 } : item,
+        )}
+        currentPath={path}
+        link={Link}
+        headerEnd={
+          <div className="flex items-center gap-3">
+            <span className="hidden text-muted-foreground sm:inline">
+              {support.status === 'active'
+                ? `${support.access.operatorName} · ${support.access.agencyName}`
+                : `${user.name} · ${user.agencyName}`}
+            </span>
+            {support.status !== 'active' ? (
+              <Button
+                variant="ghost"
+                size="small"
+                onClick={() => {
+                  leaving.current = true;
+                  void auth.signOut();
+                }}
+              >
+                Sign out
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        {children}
+      </AppShell>
     </>
   );
 }

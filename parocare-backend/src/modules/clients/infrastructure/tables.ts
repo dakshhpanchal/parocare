@@ -1,4 +1,13 @@
-import { bigint, boolean, date, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  date,
+  doublePrecision,
+  pgTable,
+  text,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 
 import { auditColumns } from '../../../database/columns.js';
 import type { ClientStatus, HealthChange, Requirements } from '../domain/client.js';
@@ -47,6 +56,8 @@ export const clientLocationsTable = pgTable('client_locations', {
   accessNotes: text('access_notes'),
   isPrimary: boolean('is_primary').notNull(),
   areaId: uuid('area_id'),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
   ...auditColumns(),
 });
 

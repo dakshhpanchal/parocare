@@ -2,12 +2,55 @@ import type { ActorContext } from '../../../shared/http/actor.js';
 import { authorize } from '../../../shared/application/records.js';
 import { Permission as P } from '../../../shared/auth/permissions.js';
 import type { AgencyClock } from '../../../shared/time/agency-clock.js';
+import { dayText, wallText } from '../../../shared/time/zoned.js';
 import type { ReviewService } from '../../verification/application/review-service.js';
 import { effectiveStatus } from '../../coverage/domain/coverage.js';
 import { credentialStatus } from '../../../shared/eligibility/credentials.js';
 import { isVerifiedCompletedVisit, MostFrequentCaregiverV1 } from '../domain/continuity.js';
 import type { DateFilter, ReportingRepository } from '../domain/reporting.js';
 import type { ReportId } from '../domain/reporting.js';
+
+/** Plain words for the codes stored in the database. */
+const WORDS: Record<string, string> = {
+  scheduled: 'Scheduled',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  employee: 'Employee',
+  contractor: 'Contractor',
+  pending: 'Waiting for an answer',
+  accepted: 'Accepted, not confirmed',
+  declined: 'Declined',
+  expired: 'No answer in time',
+  confirmed: 'Confirmed',
+  withdrawn: 'Withdrawn',
+  submitted: 'Submitted',
+  approved: 'Approved',
+  draft: 'Draft',
+  ready: 'Ready',
+  void: 'Void',
+  timesheet: 'Timesheet',
+  timesheet_period: 'Timesheet',
+  invoice_drafts: 'Invoice drafts',
+  invoice_draft: 'Invoice drafts',
+};
+
+const CREDENTIAL_WORDS: Record<string, string> = {
+  valid: 'Valid',
+  expiring: 'Expiring soon',
+  expired: 'Expired',
+  notYetValid: 'Not valid yet',
+  missing: 'Missing',
+};
+
+export const REPORT_TITLES: Record<ReportId, string> = {
+  'visit-counts': 'Visits by status',
+  'approved-work-hours': 'Approved work hours',
+  continuity: 'Continuity of care',
+  'replacement-activity': 'Call-offs and replacements',
+  'credential-status': 'Credentials',
+  'timesheets-drafts': 'Timesheets and invoice drafts',
+};
 
 export class ReportingService {
   constructor(
@@ -25,6 +68,8 @@ export class ReportingService {
       timesheetsAwaitingAction: number | null;
       openIncidents: number | null;
       invoiceDrafts: number | null;
+      pendingOffers: number | null;
+      myCover: number | null;
     } = {
       visitsRequiringVerification: null,
       uncoveredVisits: null,
@@ -32,6 +77,8 @@ export class ReportingService {
       timesheetsAwaitingAction: null,
       openIncidents: null,
       invoiceDrafts: null,
+      pendingOffers: null,
+      myCover: null,
     };
     if (actor.permissions.includes(P.verification.exceptions.read)) {
       counts.visitsRequiringVerification = (await this.reviews.queue(actor, 'open')).length;
@@ -41,6 +88,11 @@ export class ReportingService {
       actor.permissions.includes(P.coverage.offers.read)
     ) {
       counts.uncoveredVisits = await this.repository.countUncoveredVisits(actor.tenantId);
+      counts.myCover = await this.repository.countMyCover(actor.tenantId, actor.actorId);
+    }
+    if (actor.permissions.includes(P.coverage.offers.read)) {
+      const { instant } = await this.clock.snapshot(actor.tenantId);
+      counts.pendingOffers = await this.repository.countPendingOffers(actor.tenantId, instant);
     }
     if (actor.permissions.includes(P.caregivers.credentials.read)) {
       const today = (await this.clock.now(actor.tenantId)).date;
@@ -158,18 +210,37 @@ export class ReportingService {
     actor: ActorContext,
     report: ReportId,
     filter: DateFilter & { status?: string; grouping?: string; caregiverId?: string; asOf?: string },
-  ): Promise<{ headers: string[]; rows: unknown[][] }> {
+  ): Promise<{ headers: string[]; rows: unknown[][]; filename: string }> {
     authorize(actor, P.reporting.exports.create);
     const chunk = 100;
+    const { timezone } = await this.clock.snapshot(actor.tenantId);
+    const when = (instant: Date | null | undefined) => (instant ? wallText(timezone, instant) : '');
+    const day = (date: string | null | undefined) => (date ? dayText(date) : '');
+    const hours = (minutes: unknown) => (Number(minutes ?? 0) / 60).toFixed(2);
+    const dollars = (cents: unknown) =>
+      cents === null || cents === undefined || cents === '' ? '' : (Number(cents) / 100).toFixed(2);
+    const word = (value: unknown) => (value ? (WORDS[String(value)] ?? String(value)) : '');
     const headersByReport: Record<ReportId, string[]> = {
-      'visit-counts': ['Status', 'Date', 'Count'],
-      'approved-work-hours': ['Caregiver', 'Classification', 'Period start', 'Period end', 'Approved payable hours'],
-      continuity: ['Client', 'Completed visits', 'Assigned completed visits', 'Max caregiver visits', 'Continuity rate', 'Methodology', 'Version'],
-      'replacement-activity': ['Visit date', 'Visit', 'Call-off reason', 'Offer status', 'Effective offer status', 'Deadline', 'Responded at'],
-      'credential-status': ['Caregiver', 'Credential type', 'Mandatory', 'Status', 'Reference', 'Issued on', 'Expires on'],
-      'timesheets-drafts': ['Kind', 'Status', 'Start', 'End', 'Draft count', 'Billable minutes', 'Subtotal cents', 'Tax cents', 'Total cents'],
+      'visit-counts': ['Status', 'Date', 'Visits'],
+      'approved-work-hours': ['Caregiver', 'Engagement', 'Period start', 'Period end', 'Approved payable hours'],
+      continuity: ['Client', 'Completed visits', 'Completed visits with a caregiver', 'Visits by the most frequent caregiver', 'Continuity'],
+      'replacement-activity': ['Visit date', 'Called off by', 'Call-off reason', 'Offer status', 'Answer by', 'Answered at'],
+      'credential-status': ['Caregiver', 'Credential', 'Mandatory', 'Status', 'Reference', 'Issued on', 'Expires on'],
+      'timesheets-drafts': ['Kind', 'Status', 'Start', 'End', 'Drafts', 'Billable hours', 'Subtotal ($)', 'Tax ($)', 'Total ($)'],
     };
     const rows: unknown[][] = [];
+    const finish = () => {
+      const period =
+        filter.from || filter.to
+          ? `${filter.from ? dayText(filter.from) : 'the start'} to ${filter.to ? dayText(filter.to) : 'today'}`
+          : 'all dates';
+      const [first = '', ...rest] = headersByReport[report];
+      return {
+        headers: [`${first} (${REPORT_TITLES[report]}, ${period})`, ...rest],
+        rows,
+        filename: `${report}-${filter.from ?? 'start'}-to-${filter.to ?? 'today'}.csv`,
+      };
+    };
     if (report === 'continuity') {
       const result = await this.continuity(actor, {
         ...filter,
@@ -183,11 +254,9 @@ export class ReportingService {
           item.assignedCompletedVisits,
           item.maxCaregiverVisits,
           `${item.continuityRate}%`,
-          result.methodology,
-          result.version,
         ]);
       }
-      return { headers: headersByReport[report], rows };
+      return finish();
     }
 
     let page = 1;
@@ -195,28 +264,28 @@ export class ReportingService {
       const pageFilter = { ...filter, page, pageSize: chunk };
       if (report === 'visit-counts') {
         const result = await this.visitCounts(actor, { ...pageFilter, grouping: pageFilter.grouping ?? 'status' });
-        for (const item of result.items) rows.push([item.status, item.date ?? '', item.count]);
+        for (const item of result.items) rows.push([word(item.status), day(item.date), item.count]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else if (report === 'approved-work-hours') {
         const result = await this.approvedWorkHours(actor, pageFilter);
-        for (const item of result.items) rows.push([item.caregiverName, item.engagement, item.startsOn, item.endsOn, (item.payableMinutes / 60).toFixed(2)]);
+        for (const item of result.items) rows.push([item.caregiverName, word(item.engagement), day(item.startsOn), day(item.endsOn), hours(item.payableMinutes)]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else if (report === 'replacement-activity') {
         const result = await this.replacementActivity(actor, pageFilter);
-        for (const item of result.items) rows.push([item.visitDate, item.visitId, item.callOffReason, item.offerStatus ?? '', item.effectiveOfferStatus ?? '', item.offerDeadlineAt?.toISOString() ?? '', item.offerRespondedAt?.toISOString() ?? '']);
+        for (const item of result.items) rows.push([day(item.visitDate), item.callOffCaregiverName ?? '', item.callOffReason, item.offerStatus ? word(item.effectiveOfferStatus ?? item.offerStatus) : 'No offer sent', when(item.offerDeadlineAt), when(item.offerRespondedAt)]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else if (report === 'credential-status') {
         const result = await this.credentialStatus(actor, pageFilter);
-        for (const item of result.items) rows.push([item.caregiverName, item.credentialTypeName, item.mandatory ? 'Yes' : 'No', item.status, item.reference ?? '', item.issuedOn ?? '', item.expiresOn ?? '']);
+        for (const item of result.items) rows.push([item.caregiverName, item.credentialTypeName, item.mandatory ? 'Yes' : 'No', CREDENTIAL_WORDS[String(item.status)] ?? String(item.status), item.reference ?? '', day(item.issuedOn), day(item.expiresOn)]);
         if (page * chunk >= result.pagination.totalItems) break;
       } else {
         const result = await this.timesheetsAndDrafts(actor, pageFilter);
-        for (const item of result.items) rows.push([item.kind, item.status ?? '', item.startsOn ?? '', item.endsOn ?? '', item.draftCount ?? '', item.billableMinutes ?? '', item.subtotalCents ?? '', item.taxCents ?? '', item.totalCents ?? '']);
+        for (const item of result.items) rows.push([word(item.kind), word(item.status), day(item.startsOn as string | null), day(item.endsOn as string | null), ...(item.kind === 'timesheet_period' ? ['', '', '', '', ''] : [item.draftCount ?? '', hours(item.billableMinutes), dollars(item.subtotalCents), dollars(item.taxCents), dollars(item.totalCents)])]);
         if (page * chunk >= result.pagination.totalItems) break;
       }
       page += 1;
     }
-    return { headers: headersByReport[report], rows };
+    return finish();
   }
 
   private pagination(filter: DateFilter, totalItems: number) {

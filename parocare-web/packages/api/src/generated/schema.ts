@@ -1055,6 +1055,16 @@ export interface paths {
                         agencyName: string;
                         ownerEmail: string;
                         ownerName: string;
+                        /**
+                         * @default America/Vancouver
+                         * @enum {string}
+                         */
+                        timezone?: "America/Vancouver" | "America/Edmonton" | "America/Regina" | "America/Winnipeg" | "America/Toronto" | "America/Halifax" | "America/Moncton" | "America/St_Johns" | "America/Whitehorse" | "America/Yellowknife" | "America/Iqaluit";
+                        /**
+                         * @default BC
+                         * @enum {string}
+                         */
+                        province?: "AB" | "BC" | "MB" | "NB" | "NL" | "NS" | "NT" | "NU" | "ON" | "PE" | "QC" | "SK" | "YT";
                     };
                 };
             };
@@ -1134,6 +1144,13 @@ export interface paths {
                                 version: number;
                                 /** Format: uuid */
                                 updatedBy: string | null;
+                                timezone: string;
+                                province: string;
+                                ownerName: string | null;
+                                ownerEmail: string | null;
+                                /** @enum {string|null} */
+                                ownerStatus: "invited" | "active" | "deactivated" | null;
+                                userCount: number;
                             };
                             message: string;
                             meta: {
@@ -1205,6 +1222,8 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             };
                             message: string;
                             meta: {
@@ -1269,6 +1288,8 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             }[];
                             message: string;
                             pagination: {
@@ -1337,7 +1358,61 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/v1/support-sessions/{id}/accesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: date-time */
+                                at: string;
+                                method: string;
+                                route: string;
+                            }[];
                             message: string;
                             meta: {
                                 /** Format: date-time */
@@ -1402,6 +1477,8 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 endedAt: string | null;
+                                agencyName: string | null;
+                                operatorName: string | null;
                             };
                             message: string;
                             meta: {
@@ -2435,6 +2512,8 @@ export interface paths {
                                 timesheetPeriod: "weekly" | "biweekly" | "semimonthly";
                                 timesheetAnchor: string;
                                 normalTravelMinutes: number;
+                                locationCheck: boolean;
+                                locationRadiusMeters: number;
                                 version: number;
                             };
                             message: string;
@@ -2470,6 +2549,10 @@ export interface paths {
                         timesheetAnchor: string;
                         /** @default 15 */
                         normalTravelMinutes?: number;
+                        /** @default false */
+                        locationCheck?: boolean;
+                        /** @default 200 */
+                        locationRadiusMeters?: number;
                         version: number;
                     };
                 };
@@ -2494,6 +2577,8 @@ export interface paths {
                                 timesheetPeriod: "weekly" | "biweekly" | "semimonthly";
                                 timesheetAnchor: string;
                                 normalTravelMinutes: number;
+                                locationCheck: boolean;
+                                locationRadiusMeters: number;
                                 version: number;
                             };
                             message: string;
@@ -2507,6 +2592,124 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agency/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                    actorId?: string;
+                    entityType?: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                at: string;
+                                /** Format: uuid */
+                                actorId: string;
+                                actorName: string;
+                                action: string;
+                                entityType: string;
+                                what: string;
+                                /** Format: uuid */
+                                entityId: string;
+                                fields: string[];
+                            }[];
+                            message: string;
+                            pagination: {
+                                page: number;
+                                pageSize: number;
+                                totalItems: number;
+                            };
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agency/audit-log/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                value: string;
+                                label: string;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2915,6 +3118,8 @@ export interface paths {
                                 timesheetsAwaitingAction: number | null;
                                 openIncidents: number | null;
                                 invoiceDrafts: number | null;
+                                pendingOffers: number | null;
+                                myCover: number | null;
                             };
                             message: string;
                             meta: {
@@ -3376,6 +3581,9 @@ export interface paths {
                                 actualMinutes: number;
                                 needsReview: number;
                                 pending: number;
+                                visits: number;
+                                payableMinutes: number;
+                                overtimeMinutes: number;
                                 travelToReview: boolean;
                             }[];
                             message: string;
@@ -3450,6 +3658,18 @@ export interface paths {
                                     travelMinutes: number;
                                     payRateCents: number | null;
                                     payCents: number | null;
+                                    overtimeMinutes: number;
+                                }[];
+                                toDecide: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    date: string;
+                                    startMinute: number;
+                                    endMinute: number;
+                                    clientName: string;
+                                    caregiverName: string | null;
+                                    /** @enum {string} */
+                                    state: "needsReview" | "pending";
                                 }[];
                                 unknownDrives: {
                                     /** Format: uuid */
@@ -3484,6 +3704,42 @@ export interface paths {
                             };
                         };
                     };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timesheets/period/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    startsOn: string;
+                    endsOn: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -3759,6 +4015,8 @@ export interface paths {
                                 rateCents: number | null;
                                 minimumMinutes: number | null;
                                 roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
                                 taxBasisPoints: number | null;
                                 startsOn: string;
                                 endsOn: string | null;
@@ -3809,6 +4067,11 @@ export interface paths {
                         rateCents: number | null;
                         minimumMinutes: number | null;
                         roundingMinutes: number | null;
+                        /**
+                         * @default up
+                         * @enum {string}
+                         */
+                        roundingMethod?: "up" | "nearest" | "down";
                         taxBasisPoints: number | null;
                         /** Format: date */
                         startsOn: string;
@@ -3840,6 +4103,8 @@ export interface paths {
                                 rateCents: number | null;
                                 minimumMinutes: number | null;
                                 roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
                                 taxBasisPoints: number | null;
                                 startsOn: string;
                                 endsOn: string | null;
@@ -3892,6 +4157,11 @@ export interface paths {
                         rateCents: number | null;
                         minimumMinutes: number | null;
                         roundingMinutes: number | null;
+                        /**
+                         * @default up
+                         * @enum {string}
+                         */
+                        roundingMethod?: "up" | "nearest" | "down";
                         taxBasisPoints: number | null;
                         /** Format: date */
                         startsOn: string;
@@ -3924,6 +4194,8 @@ export interface paths {
                                 rateCents: number | null;
                                 minimumMinutes: number | null;
                                 roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
                                 taxBasisPoints: number | null;
                                 startsOn: string;
                                 endsOn: string | null;
@@ -3940,6 +4212,126 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/billing/agreements/{id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        basis: "actual" | "scheduled";
+                        rateCents: number | null;
+                        minimumMinutes: number | null;
+                        roundingMinutes: number | null;
+                        /**
+                         * @default up
+                         * @enum {string}
+                         */
+                        roundingMethod?: "up" | "nearest" | "down";
+                        taxBasisPoints: number | null;
+                        notes: string | null;
+                        /** Format: date */
+                        effectiveFrom: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                clientId: string;
+                                clientName: string;
+                                /** @enum {string} */
+                                basis: "actual" | "scheduled";
+                                rateCents: number | null;
+                                minimumMinutes: number | null;
+                                roundingMinutes: number | null;
+                                /** @enum {string} */
+                                roundingMethod: "up" | "nearest" | "down";
+                                taxBasisPoints: number | null;
+                                startsOn: string;
+                                endsOn: string | null;
+                                notes: string | null;
+                            };
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/drafts/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/billing/drafts": {
@@ -4130,6 +4522,16 @@ export interface paths {
                                     rateCents: number | null;
                                     amountCents: number | null;
                                     live: boolean;
+                                    startMinute: number | null;
+                                    endMinute: number | null;
+                                    service: string | null;
+                                    caregiverName: string | null;
+                                }[];
+                                leftOut: {
+                                    /** Format: uuid */
+                                    visitId: string;
+                                    date: string;
+                                    reason: string;
                                 }[];
                             };
                             message: string;
@@ -4271,6 +4673,12 @@ export interface paths {
                     page?: number;
                     pageSize?: number;
                     status?: "open" | "resolved";
+                    kind?: "incident" | "complaint" | "medication" | "error" | "other";
+                    severity?: "low" | "medium" | "high";
+                    clientId?: string;
+                    caregiverId?: string;
+                    ownerId?: string;
+                    search?: string;
                 };
                 header?: never;
                 path?: never;
@@ -4292,6 +4700,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4335,6 +4747,23 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /**
+                         * @default incident
+                         * @enum {string}
+                         */
+                        kind?: "incident" | "complaint" | "medication" | "error" | "other";
+                        /** @default null */
+                        occurredAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
+                        /** @default null */
+                        officeKnewAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
                         summary: string;
                         description: string | null;
                         /** @enum {string} */
@@ -4365,6 +4794,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4405,6 +4838,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    clientId: string;
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                date: string;
+                                startMinute: number;
+                                endMinute: number;
+                                status: string;
+                                service: string | null;
+                                caregiverId: string | null;
+                                caregiverName: string | null;
+                            }[];
+                            message: string;
+                            meta: {
+                                /** Format: date-time */
+                                timestamp: string;
+                                requestId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{id}": {
         parameters: {
             query?: never;
@@ -4437,6 +4928,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4488,6 +4983,23 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /**
+                         * @default incident
+                         * @enum {string}
+                         */
+                        kind?: "incident" | "complaint" | "medication" | "error" | "other";
+                        /** @default null */
+                        occurredAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
+                        /** @default null */
+                        officeKnewAt?: {
+                            /** Format: date */
+                            date: string;
+                            minute: number;
+                        } | null;
                         summary: string;
                         description: string | null;
                         /** @enum {string} */
@@ -4519,6 +5031,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4597,6 +5113,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4678,6 +5198,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -4759,6 +5283,10 @@ export interface paths {
                                 id: string;
                                 version: number;
                                 number: number;
+                                /** @enum {string} */
+                                kind: "incident" | "complaint" | "medication" | "error" | "other";
+                                occurredAt: string | null;
+                                officeKnewAt: string | null;
                                 summary: string;
                                 description: string | null;
                                 /** @enum {string} */
@@ -5521,6 +6049,10 @@ export interface paths {
                              * @default null
                              */
                             areaId?: string | null;
+                            /** @default null */
+                            latitude?: number | null;
+                            /** @default null */
+                            longitude?: number | null;
                         };
                         confirmDuplicate?: boolean;
                     };
@@ -6263,6 +6795,8 @@ export interface paths {
                                 accessNotes: string | null;
                                 isPrimary: boolean;
                                 areaId: string | null;
+                                latitude?: number | null;
+                                longitude?: number | null;
                             }[];
                             message: string;
                             meta: {
@@ -6301,6 +6835,10 @@ export interface paths {
                          * @default null
                          */
                         areaId?: string | null;
+                        /** @default null */
+                        latitude?: number | null;
+                        /** @default null */
+                        longitude?: number | null;
                     };
                 };
             };
@@ -6327,6 +6865,8 @@ export interface paths {
                                 accessNotes: string | null;
                                 isPrimary: boolean;
                                 areaId: string | null;
+                                latitude?: number | null;
+                                longitude?: number | null;
                             };
                             message: string;
                             meta: {
@@ -6384,6 +6924,10 @@ export interface paths {
                          * @default null
                          */
                         areaId?: string | null;
+                        /** @default null */
+                        latitude?: number | null;
+                        /** @default null */
+                        longitude?: number | null;
                         keepArea?: boolean;
                         version: number;
                     };
@@ -6412,6 +6956,8 @@ export interface paths {
                                 accessNotes: string | null;
                                 isPrimary: boolean;
                                 areaId: string | null;
+                                latitude?: number | null;
+                                longitude?: number | null;
                             };
                             message: string;
                             meta: {
@@ -10506,7 +11052,7 @@ export interface paths {
                                     actualMinutes: number | null;
                                     exceptions: {
                                         /** @enum {string} */
-                                        code: "notCovered" | "missed" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
+                                        code: "notCovered" | "missed" | "earlyStart" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long" | "outsideArea" | "noLocation";
                                         message: string;
                                     }[];
                                     review: {
@@ -10612,7 +11158,7 @@ export interface paths {
                                     actualMinutes: number | null;
                                     exceptions: {
                                         /** @enum {string} */
-                                        code: "notCovered" | "missed" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
+                                        code: "notCovered" | "missed" | "earlyStart" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long" | "outsideArea" | "noLocation";
                                         message: string;
                                     }[];
                                     review: {
@@ -10754,7 +11300,7 @@ export interface paths {
                                     actualMinutes: number | null;
                                     exceptions: {
                                         /** @enum {string} */
-                                        code: "notCovered" | "missed" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long";
+                                        code: "notCovered" | "missed" | "earlyStart" | "missingClockOut" | "lateStart" | "earlyFinish" | "short" | "long" | "outsideArea" | "noLocation";
                                         message: string;
                                     }[];
                                     review: {
@@ -10833,6 +11379,7 @@ export interface paths {
                                     service: string | null;
                                     clientName: string;
                                     address: string;
+                                    timeOff: boolean;
                                 }[];
                             };
                             message: string;
@@ -10892,6 +11439,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -10910,6 +11458,7 @@ export interface paths {
                                 }[];
                                 canClockIn: boolean;
                                 canClockOut: boolean;
+                                askLocation: boolean;
                             };
                             message: string;
                             meta: {
@@ -10948,7 +11497,17 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        position?: {
+                            latitude: number;
+                            longitude: number;
+                            accuracyMeters: number | null;
+                        } | null;
+                    } | null;
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {
@@ -10970,6 +11529,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -10988,6 +11548,7 @@ export interface paths {
                                 }[];
                                 canClockIn: boolean;
                                 canClockOut: boolean;
+                                askLocation: boolean;
                             };
                             message: string;
                             meta: {
@@ -11024,7 +11585,18 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string | null;
+                        position?: {
+                            latitude: number;
+                            longitude: number;
+                            accuracyMeters: number | null;
+                        } | null;
+                    } | null;
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {
@@ -11046,6 +11618,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -11064,6 +11637,7 @@ export interface paths {
                                 }[];
                                 canClockIn: boolean;
                                 canClockOut: boolean;
+                                askLocation: boolean;
                             };
                             message: string;
                             meta: {
@@ -11128,6 +11702,7 @@ export interface paths {
                                 service: string | null;
                                 clientName: string;
                                 address: string;
+                                timeOff: boolean;
                                 instructions: string | null;
                                 accessNotes: string | null;
                                 allergies: string | null;
@@ -11146,6 +11721,7 @@ export interface paths {
                                 }[];
                                 canClockIn: boolean;
                                 canClockOut: boolean;
+                                askLocation: boolean;
                             };
                             message: string;
                             meta: {
@@ -11577,6 +12153,12 @@ export interface paths {
                                     scheduledDate: string;
                                     scheduledStartMinute: number;
                                     scheduledEndMinute: number;
+                                    location: {
+                                        /** @enum {string} */
+                                        status: "inside" | "outside" | "missing" | "unpinned";
+                                        distanceMeters: number | null;
+                                        accuracyMeters: number | null;
+                                    } | null;
                                 }[];
                                 actualMinutes: number | null;
                                 notes: {

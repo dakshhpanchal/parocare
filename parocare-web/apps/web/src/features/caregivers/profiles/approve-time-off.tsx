@@ -1,11 +1,10 @@
 'use client';
 
-import { Alert, Button, Dialog } from '@parocare/ui';
+import { Alert, Button, clockText, Dialog } from '@parocare/ui';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { timeText } from '../../records/clock-text';
 import { formatDate } from '../../records/values';
 import { type TimeOff, type TimeOffImpact } from './model';
 
@@ -46,7 +45,7 @@ function Confirm({ request, close }: { request: TimeOff; close: () => void }) {
               <ul>
                 {known.visits.map((visit) => (
                   <li key={visit.visitId}>
-                    {formatDate(visit.date)} · {timeText(visit.startMinute)} · {visit.clientName}
+                    {formatDate(visit.date)} · {clockText(visit.startMinute)} · {visit.clientName}
                   </li>
                 ))}
               </ul>

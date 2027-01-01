@@ -23,6 +23,7 @@ const brief = {
   service: z.string().nullable(),
   clientName: z.string(),
   address: z.string(),
+  timeOff: z.boolean(),
 };
 const clock = z.array(z.object({ type: z.enum(['in', 'out']), at: z.string() }));
 const notes = z.array(z.object({ id: z.uuid(), body: z.string(), at: z.string() }));
@@ -37,6 +38,7 @@ const detail = z.object({
   notes,
   canClockIn: z.boolean(),
   canClockOut: z.boolean(),
+  askLocation: z.boolean(),
 });
 const ownOffer = z.object({
   id: z.uuid(),
@@ -61,6 +63,13 @@ const timeOff = z.object({
 const one = <T extends z.ZodType>(schema: T) => ({ 200: successSchema(schema) });
 
 /** Routes about the signed-in caregiver. None takes a caregiver id. */
+/** What the phone reported. Asked for only where the agency checks employees' location. */
+const position = z.strictObject({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  accuracyMeters: z.number().min(0).max(100_000).nullable(),
+});
+
 export function registerMeRoutes(
   app: FastifyInstance,
   work: VisitWorkService,
@@ -96,16 +105,44 @@ export function registerMeRoutes(
 
   routes.post(
     `${base}/visits/:id/clock-in`,
-    { schema: { params, response: one(detail) } },
+    {
+      schema: {
+        params,
+        body: z.strictObject({ position: position.nullable().optional() }).nullish(),
+        response: one(detail),
+      },
+    },
     async (request) =>
-      success(request.id, await work.clockIn(actorFrom(request), request.params.id)),
+      success(
+        request.id,
+        await work.clockIn(actorFrom(request), request.params.id, request.body?.position ?? null),
+      ),
   );
 
   routes.post(
     `${base}/visits/:id/clock-out`,
-    { schema: { params, response: one(detail) } },
+    {
+      schema: {
+        params,
+        body: z
+          .strictObject({
+            reason: optionalText(500).optional(),
+            position: position.nullable().optional(),
+          })
+          .nullish(),
+        response: one(detail),
+      },
+    },
     async (request) =>
-      success(request.id, await work.clockOut(actorFrom(request), request.params.id)),
+      success(
+        request.id,
+        await work.clockOut(
+          actorFrom(request),
+          request.params.id,
+          request.body?.reason ?? null,
+          request.body?.position ?? null,
+        ),
+      ),
   );
 
   routes.post(
@@ -222,6 +259,14 @@ export function registerMeRoutes(
                 scheduledDate: z.string(),
                 scheduledStartMinute: z.number().int(),
                 scheduledEndMinute: z.number().int(),
+                /** Null where location is not checked. */
+                location: z
+                  .object({
+                    status: z.enum(['inside', 'outside', 'missing', 'unpinned']),
+                    distanceMeters: z.number().int().nullable(),
+                    accuracyMeters: z.number().int().nullable(),
+                  })
+                  .nullable(),
               }),
             ),
             actualMinutes: z.number().int().nullable(),

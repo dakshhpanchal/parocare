@@ -18,6 +18,9 @@ const MONDAY = '2026-02-02';
 const WEEKS = [MONDAY, '2026-02-09', '2026-02-16', '2026-02-23'];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-/;
 
+/** How notices write these February dates. */
+const FEB_DAY = { '02': 'Mon 2 Feb', '04': 'Wed 4 Feb', '06': 'Fri 6 Feb' } as const;
+
 describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
   let h: Harness;
   let n = 0;
@@ -303,7 +306,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
       await drainAll();
       await drainAll();
       expect(await reminders()).toMatchObject([
-        { body: expect.stringMatching(/not sent.*Asha.*2026-02-02, 09:00/) },
+        { body: expect.stringMatching(/not sent.*Asha.*Mon 2 Feb, 9:00 AM/) },
       ]);
       expect((await reminders())[0].body).toContain(
         remove ? 'A visit was removed' : 'A visit changed',
@@ -577,9 +580,9 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
         // Only the start: 14:00 to 16:00 must not become 8:00 to 16:00.
         const refused = await tryPut(w, first.id, { startMinute: 480, scope: 'all' });
         expect(refused).toMatchObject({ status: 409, code: 'TIMES_DIFFER' });
-        expect(refused.message).toContain('09:00–11:00 (4 visits, 2 Feb 2026 to 9 Feb 2026)');
-        expect(refused.message).toContain('14:00–16:00 (8 visits, 11 Feb 2026 to 27 Feb 2026)');
-        expect(refused.message).toContain('give all of them 08:00–11:00');
+        expect(refused.message).toContain('9:00 AM–11:00 AM (4 visits, 2 Feb 2026 to 9 Feb 2026)');
+        expect(refused.message).toContain('2:00 PM–4:00 PM (8 visits, 11 Feb 2026 to 27 Feb 2026)');
+        expect(refused.message).toContain('give all of them 8:00 AM–11:00 AM');
         expect(await month(w)).toEqual(before);
 
         const { groups, token } = await impact(w, first.id, 480, 660);
@@ -845,7 +848,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
           reason: 'The family asked for more time',
           at: '2026-01-31 06:30',
           changes: [
-            { field: 'time', before: '09:10–11:00', after: '09:10–11:30' },
+            { field: 'time', before: '9:10 AM–11:00 AM', after: '9:10 AM–11:30 AM' },
             { field: 'caregiver', before: 'Asha', after: 'Noah' },
           ],
         },
@@ -1006,7 +1009,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
         const body = await editBody(w, made.id, { startMinute: 560, changeReason: 'Family' });
         await ok(scheduler, 'PUT', `/schedule/visits/${made.id}`, body);
         expect(await phone(scheduler)).toMatchObject([
-          { title: 'Please phone Asha', body: expect.stringContaining('Now 2026-02-02, 09:20') },
+          { title: 'Please phone Asha', body: expect.stringContaining('Now Mon 2 Feb, 9:20 AM') },
         ]);
         expect(await phone(scheduler)).not.toMatchObject([
           { body: expect.stringContaining('Margaret') },
@@ -2275,10 +2278,9 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
       const url = '/verification/visits/' + made.id;
       const missed = { version, action: 'notWorked', reason: 'No time recorded' };
       if (evidence === 'clock') {
-        expect((await refusal(w.owner, 'POST', url + '/review', missed)).message).toMatch(
-          /clocked in/,
-        );
-        expect((await ok(w.owner, 'GET', url)).history).toEqual([]);
+        // A clock-in by mistake may be marked not worked (review 9.1); the clock record stays.
+        await ok(w.owner, 'POST', url + '/review', missed);
+        expect((await ok(w.owner, 'GET', url)).history).toMatchObject([{ action: 'notWorked' }]);
       } else {
         await ok(w.owner, 'POST', url + '/review', missed);
         await ok(w.owner, 'POST', url + '/review', {
@@ -2583,7 +2585,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
       expect(reminders).toMatchObject([
         {
           body: expect.stringMatching(
-            /42 removed.*2026-02-02, 09:00–11:00.*2026-03-15, 09:00–11:00/,
+            /Visits: 42 removed.*Mon 2 Feb, 9:00 AM–11:00 AM.*Sun 15 Mar, 9:00 AM–11:00 AM/,
           ),
         },
       ]);
@@ -2618,12 +2620,12 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
         (n: Json) => n.title === 'Please phone Asha',
       );
       expect(reminders).toHaveLength(2);
-      for (const range of ['09:00–11:00', '14:00–16:00']) {
+      for (const range of ['9:00 AM–11:00 AM', '2:00 PM–4:00 PM']) {
         const matches = reminders.filter((n) => String(n.body).includes(range));
         expect(matches).toHaveLength(1);
         expect(matches[0]?.body).toMatch(/not sent.*3 removed/);
-        for (const day of ['02', '04', '06'])
-          expect(matches[0]?.body).toContain('2026-02-' + day + ', ' + range);
+        for (const day of ['02', '04', '06'] as const)
+          expect(matches[0]?.body).toContain(FEB_DAY[day] + ', ' + range);
       }
     };
     return { w, actor, person, other, check };
@@ -2642,13 +2644,13 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
     expect(failed).toHaveLength(2);
     const reminders = await alerts();
     expect(reminders).toHaveLength(2);
-    for (const range of ['09:00–11:00', '14:00–16:00']) {
+    for (const range of ['9:00 AM–11:00 AM', '2:00 PM–4:00 PM']) {
       const call = failed.find((item) => String(item.scheduleDetails).includes(range));
       expect(call).toMatchObject({ kind: 'notifications.scheduleChange', attempts: 5 });
       const notice = reminders.find((item) => String(item.body).includes(range));
       expect(notice?.body).toMatch(/delivery failed.*Asha.*3 removed/);
-      for (const day of ['02', '04', '06']) {
-        const when = '2026-02-' + day + ', ' + range;
+      for (const day of ['02', '04', '06'] as const) {
+        const when = FEB_DAY[day] + ', ' + range;
         expect(call?.scheduleDetails).toContain(when);
         expect(notice?.body).toContain(when);
       }
@@ -2659,7 +2661,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
     h.mailer.sent.length = 0;
     await put(w, extra.id, { service: 'Meals', changeReason: 'New service' });
     await drainAll();
-    expect(h.mailer.sent.some((mail) => mail.text.includes('2026-02-10'))).toBe(true);
+    expect(h.mailer.sent.some((mail) => mail.text.includes('Tue 10 Feb'))).toBe(true);
     expect(await calls()).toEqual(failed);
     const retry = () => ok(w.owner, 'POST', url + '/' + failed[0]?.id + '/retry');
     await retry();
@@ -3254,7 +3256,7 @@ describe.each(engines)('steps 6 and 7 on $engine', ({ open, concurrent }) => {
       await afterWait(held, drainAll());
       await drainAll();
       expect(await reminders()).toMatchObject([
-        { body: expect.stringMatching(/not sent.*removed.*Asha.*2026-02-02/) },
+        { body: expect.stringMatching(/not sent.*removed.*Asha.*Mon 2 Feb, 9:00 AM/) },
       ]);
     });
 

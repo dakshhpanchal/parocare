@@ -14,6 +14,10 @@ export const agreementsTable = pgTable('billing_agreements', {
   rateCents: integer('rate_cents'),
   minimumMinutes: integer('minimum_minutes'),
   roundingMinutes: integer('rounding_minutes'),
+  roundingMethod: varchar('rounding_method', { length: 10 })
+    .$type<Agreement['roundingMethod']>()
+    .notNull()
+    .default('up'),
   taxBasisPoints: integer('tax_basis_points'),
   startsOn: day('starts_on').notNull(),
   endsOn: day('ends_on'),

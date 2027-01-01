@@ -75,6 +75,21 @@ export function dayText(date: string): string {
   return moment.utc(date, 'YYYY-MM-DD', true).format('D MMM YYYY');
 }
 
+/** "9:30 AM", the way people read a time. */
+export function clockText(minute: number): string {
+  const value = ((minute % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  const hour = Math.floor(value / 60);
+  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+  return `${twelve}:${String(value % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "Mon 21 Dec, 9:00 AM–10:30 AM", for a visit in a message. */
+export function visitText(visit: { date: string; startMinute: number; endMinute: number }): string {
+  const day = moment.utc(visit.date, 'YYYY-MM-DD', true).format('ddd D MMM');
+  const nextDay = visit.endMinute > MINUTES_PER_DAY ? ' (ends next day)' : '';
+  return `${day}, ${clockText(visit.startMinute)}–${clockText(visit.endMinute)}${nextDay}`;
+}
+
 export function timeText(minute: number): string {
   const value = ((minute % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
   const pad = (part: number) => String(part).padStart(2, '0');

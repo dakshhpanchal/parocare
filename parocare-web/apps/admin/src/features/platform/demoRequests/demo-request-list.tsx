@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  momentText,
   NoAccessState,
   PageHeader,
   Pagination,
@@ -49,7 +50,7 @@ export function DemoRequestList() {
   const columns = [
     {
       header: 'Received',
-      cell: (item: DemoRequest) => new Date(item.createdAt).toLocaleString(),
+      cell: (item: DemoRequest) => momentText(item.createdAt),
     },
     {
       header: 'Agency',

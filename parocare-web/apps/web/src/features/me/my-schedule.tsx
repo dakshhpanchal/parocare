@@ -68,9 +68,15 @@ function Visits() {
                     >
                       <span className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">{visit.clientName}</span>
-                        <StatusBadge tone={VISIT_STATUS[visit.status].tone}>
-                          {VISIT_STATUS[visit.status].label}
-                        </StatusBadge>
+                        {visit.timeOff ? (
+                          <StatusBadge tone="warning">
+                            Time off approved · office is finding cover
+                          </StatusBadge>
+                        ) : (
+                          <StatusBadge tone={VISIT_STATUS[visit.status].tone}>
+                            {VISIT_STATUS[visit.status].label}
+                          </StatusBadge>
+                        )}
                       </span>
                       <span>{timeRange(visit)}</span>
                       <span className="text-muted-foreground">{visit.address}</span>

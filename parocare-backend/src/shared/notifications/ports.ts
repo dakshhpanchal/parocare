@@ -8,6 +8,8 @@ export type NotificationRequest = {
   category: NotificationCategory;
   title: string;
   body: string;
+  /** Sent by email instead of body. Give it whenever body names a client. */
+  emailBody?: string;
   /** A path in the agency app, for example /staff. */
   link?: string;
   /** Also send it by email. */

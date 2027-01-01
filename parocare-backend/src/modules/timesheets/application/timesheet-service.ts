@@ -25,7 +25,7 @@ import {
   type PeriodKind,
   type Span,
 } from '../domain/period.js';
-import { addDays } from '../../../shared/eligibility/dates.js';
+import { addDays, weekStart } from '../../../shared/eligibility/dates.js';
 import { dayText } from '../../../shared/time/zoned.js';
 
 export type PeriodSettings = (tenantId: string) => Promise<{ kind: PeriodKind; anchor: string }>;
@@ -57,7 +57,53 @@ export type Row = {
   travelMinutes: number;
   payRateCents: number | null;
   payCents: number | null;
+  /**
+   * An estimate for employees under the BC rule: time over 8 hours in a day, then straight time
+   * over 40 hours in a week (Monday to Sunday). Payroll decides what is actually owed.
+   */
+  overtimeMinutes: number;
 };
+
+/** A visit that stops the period being submitted until someone decides about it. */
+export type ToDecide = {
+  visitId: string;
+  date: string;
+  startMinute: number;
+  endMinute: number;
+  clientName: string;
+  caregiverName: string | null;
+  state: 'needsReview' | 'pending';
+};
+
+const DAY_LIMIT = 8 * 60;
+const WEEK_LIMIT = 40 * 60;
+
+/** Overtime minutes by caregiver, from the employee visits they worked. */
+export function overtimeByCaregiver(worked: readonly WorkedVisit[]): Map<string, number> {
+  const days = new Map<string, Map<string, number>>();
+  for (const visit of worked) {
+    if (!visit.caregiverId || visit.assignedAs === 'contractor' || !counts(visit)) continue;
+    const own = days.get(visit.caregiverId) ?? new Map<string, number>();
+    own.set(visit.date, (own.get(visit.date) ?? 0) + (visit.actualMinutes ?? 0));
+    days.set(visit.caregiverId, own);
+  }
+  const result = new Map<string, number>();
+  for (const [caregiverId, own] of days) {
+    let daily = 0;
+    const straightByWeek = new Map<string, number>();
+    for (const [date, minutes] of own) {
+      daily += Math.max(0, minutes - DAY_LIMIT);
+      const week = weekStart(date);
+      straightByWeek.set(week, (straightByWeek.get(week) ?? 0) + Math.min(minutes, DAY_LIMIT));
+    }
+    const weekly = [...straightByWeek.values()].reduce(
+      (total, minutes) => total + Math.max(0, minutes - WEEK_LIMIT),
+      0,
+    );
+    result.set(caregiverId, daily + weekly);
+  }
+  return result;
+}
 
 /** A drive between two visits that nobody can estimate, so it is paid as no travel. */
 export type UnknownDrive = {
@@ -85,6 +131,11 @@ export type PeriodView = Span & {
   actualMinutes: number;
   needsReview: number;
   pending: number;
+  /** Every visit in the period, whatever its state. */
+  visits: number;
+  /** Employee and contractor payable time, with paid travel. */
+  payableMinutes: number;
+  overtimeMinutes: number;
   /** Approved, with travel that has to be checked before extra travel can be billed. */
   travelToReview: boolean;
 };
@@ -157,10 +208,11 @@ export class TimesheetService {
     ].sort((a, b) => b.startsOn.localeCompare(a.startsOn));
     return Promise.all(
       shown.map(async (span) => {
-        const rows = await this.rows(
-          actor.tenantId,
-          await this.work(actor.tenantId, span, span.stored),
-        );
+        const work = await this.work(actor.tenantId, span, span.stored);
+        const rows =
+          span.stored?.status === 'approved'
+            ? await this.frozen(actor.tenantId, span.stored, work.worked)
+            : await this.rows(actor.tenantId, work);
         return {
           startsOn: span.startsOn,
           endsOn: span.endsOn,
@@ -171,6 +223,13 @@ export class TimesheetService {
           actualMinutes: rows.reduce((total, row) => total + row.actualMinutes, 0),
           needsReview: rows.reduce((total, row) => total + row.needsReview, 0),
           pending: rows.reduce((total, row) => total + row.pending, 0),
+          visits: work.worked.length,
+          payableMinutes: rows.reduce(
+            (total, row) =>
+              total + row.employeePayableMinutes + row.contractorPayableMinutes + row.travelMinutes,
+            0,
+          ),
+          overtimeMinutes: rows.reduce((total, row) => total + row.overtimeMinutes, 0),
           travelToReview: span.stored ? travelInDoubt(span.stored) : false,
         };
       }),
@@ -186,9 +245,26 @@ export class TimesheetService {
     const stored = await this.find(actor.tenantId, span);
     const work =
       stored?.status === 'approved' ? null : await this.work(actor.tenantId, span, stored);
+    const worked =
+      work?.worked ?? (await this.reviews.worked(actor.tenantId, span.startsOn, span.endsOn));
     const rows = work
       ? await this.rows(actor.tenantId, work)
-      : await this.frozen(actor.tenantId, stored as Period);
+      : await this.frozen(actor.tenantId, stored as Period, worked);
+    const toDecide: ToDecide[] = worked
+      .filter(
+        (visit): visit is WorkedVisit & { state: ToDecide['state'] } =>
+          visit.state === 'needsReview' || visit.state === 'pending',
+      )
+      .map((visit) => ({
+        visitId: visit.visitId,
+        date: visit.date,
+        startMinute: visit.startMinute,
+        endMinute: visit.endMinute,
+        clientName: visit.clientName,
+        caregiverName: visit.caregiverName,
+        state: visit.state,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute);
     const mayPay = actor.permissions.includes(P.timesheets.payables.read);
     return {
       ...span,
@@ -203,7 +279,43 @@ export class TimesheetService {
         : null,
       rows: rows.map((row) => (mayPay ? row : { ...row, payRateCents: null, payCents: null })),
       unknownDrives: work ? unknownDrives(work, rows) : [],
+      toDecide,
       travelReview: stored ? await this.travelReview(actor.tenantId, stored, rows) : null,
+    };
+  }
+
+  /** The period for a payroll provider: one row per caregiver and engagement, in hours. */
+  async csv(actor: ActorContext, span: Span) {
+    const period = await this.detail(actor, span);
+    const hours = (minutes: number) => (minutes / 60).toFixed(2);
+    const money = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2));
+    const status = { open: 'Open', submitted: 'Submitted', approved: 'Approved' }[period.status];
+    return {
+      filename: `timesheet-${span.startsOn}-to-${span.endsOn}.csv`,
+      headers: [
+        `Caregiver (pay period ${dayText(span.startsOn)} to ${dayText(span.endsOn)}, ${status})`,
+        'Engagement',
+        'Visits',
+        'Scheduled hours',
+        'Worked hours',
+        'Payable hours',
+        'Paid travel hours',
+        'Overtime hours (estimate)',
+        'Pay rate per hour',
+        'Pay',
+      ],
+      rows: period.rows.map((row) => [
+        row.name,
+        row.engagement === 'contractor' ? 'Contractor' : 'Employee',
+        row.visits,
+        hours(row.scheduledMinutes),
+        hours(row.actualMinutes),
+        hours(row.employeePayableMinutes + row.contractorPayableMinutes),
+        hours(row.travelMinutes),
+        hours(row.overtimeMinutes),
+        money(row.payRateCents),
+        money(row.payCents),
+      ]),
     };
   }
 
@@ -542,6 +654,7 @@ export class TimesheetService {
         travelMinutes: 0,
         payRateCents: null,
         payCents: null,
+        overtimeMinutes: 0,
       };
       row.visits += 1;
       row.travelMinutes += counts(visit) ? (legs.get(visit.visitId) ?? 0) : 0;
@@ -554,9 +667,11 @@ export class TimesheetService {
       row.payRateCents = engagement?.payRateCents ?? row.payRateCents;
       rows.set(key, row);
     }
+    const overtime = overtimeByCaregiver(worked);
     return [...rows.values()]
       .map((row) => ({
         ...row,
+        overtimeMinutes: row.engagement === 'employee' ? (overtime.get(row.caregiverId) ?? 0) : 0,
         payCents: centsFor(
           row.employeePayableMinutes + row.contractorPayableMinutes + row.travelMinutes,
           row.payRateCents,
@@ -568,9 +683,14 @@ export class TimesheetService {
       );
   }
 
-  private async frozen(tenantId: string, period: Period): Promise<Row[]> {
+  private async frozen(
+    tenantId: string,
+    period: Period,
+    worked: readonly WorkedVisit[],
+  ): Promise<Row[]> {
     const lines = await this.lines.store.list(tenantId, { where: { periodId: period.id } });
     const rates = await this.rates(tenantId);
+    const overtime = overtimeByCaregiver(worked);
     return lines
       .map((line) => ({
         caregiverId: line.caregiverId,
@@ -586,6 +706,7 @@ export class TimesheetService {
         travelMinutes: line.travelMinutes,
         payRateCents: line.payRateCents,
         payCents: line.payCents,
+        overtimeMinutes: line.engagement === 'employee' ? (overtime.get(line.caregiverId) ?? 0) : 0,
       }))
       .sort(
         (a, b) =>

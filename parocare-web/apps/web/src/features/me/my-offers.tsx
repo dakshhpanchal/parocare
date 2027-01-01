@@ -2,6 +2,7 @@
 
 import { Permission, useCan } from '@parocare/permissions';
 import { Alert, Button, EmptyState, NoAccessState, PageHeader, StatusBadge } from '@parocare/ui';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useOwnRecord, useWrite, type Data } from '../records/api';
@@ -25,12 +26,20 @@ const labelOf = (offer: Offer) => labels[offer.ended ? 'ended' : offer.status];
 function Offers() {
   const offers = useOwnRecord<Offer[]>('/me/offers');
   const write = useWrite();
+  // A second tap before the page re-renders must not send a second answer.
+  const sending = useRef(new Set<string>());
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const answer = async (id: string, action: 'accept' | 'decline') => {
+    if (sending.current.has(id)) return;
+    sending.current.add(id);
     try {
       await write.mutateAsync({ method: 'POST', path: `/me/offers/${id}/${action}` });
+      setAnswered((current) => new Set(current).add(id));
       toast.success(action === 'accept' ? 'Accepted. The office will confirm.' : 'Offer declined');
     } catch {
       // Shown below.
+    } finally {
+      sending.current.delete(id);
     }
   };
   return (
@@ -52,7 +61,7 @@ function Offers() {
                   </div>
                   <p>{[offer.service, offer.city].filter(Boolean).join(' · ')}</p>
                   {offer.message ? <p className="break-words">{offer.message}</p> : null}
-                  {offer.status === 'pending' ? (
+                  {offer.status === 'pending' && !answered.has(offer.id) ? (
                     <>
                       <p className="text-muted-foreground">Answer by {offer.deadlineText}</p>
                       <div className="flex gap-2">

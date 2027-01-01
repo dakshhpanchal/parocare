@@ -164,6 +164,9 @@ describe.each(engines)('notifications and settings on $engine', ({ open }) => {
       timesheetPeriod: 'biweekly',
       timesheetAnchor: '2026-01-05',
       normalTravelMinutes: 15,
+      // The employee location check stays off until the agency turns it on.
+      locationCheck: false,
+      locationRadiusMeters: 200,
       version: 1,
     });
     await h.join(owner, 'new@accepted.test', ['scheduler']);
@@ -222,6 +225,8 @@ describe.each(engines)('notifications and settings on $engine', ({ open }) => {
       timesheetPeriod: 'biweekly',
       timesheetAnchor: '2026-01-05',
       normalTravelMinutes: 15,
+      locationCheck: false,
+      locationRadiusMeters: 200,
       version: 1,
     });
 

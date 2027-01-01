@@ -41,6 +41,7 @@ const restricted: readonly string[] = [
   P.scheduling.assignments.override,
   P.timesheets.periods.approve,
   P.caregivers.profiles.linkAccount,
+  P.agency.audit.read,
 ];
 
 export function canBeExtra(permission: string): boolean {

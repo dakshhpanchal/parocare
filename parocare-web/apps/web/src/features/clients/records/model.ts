@@ -49,6 +49,4 @@ export const confirmDuplicate = (submit: string) => ({
   body: { confirmDuplicate: true },
 });
 
-export function momentText(moment: string): string {
-  return new Date(moment).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
-}
+export { momentText } from '@parocare/ui';

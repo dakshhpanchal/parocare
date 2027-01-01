@@ -23,6 +23,8 @@ const values = {
   timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
   timesheetAnchor: z.iso.date(),
   normalTravelMinutes: z.number().int().min(0).max(120).default(15),
+  locationCheck: z.boolean().default(false),
+  locationRadiusMeters: z.number().int().min(50).max(2000).default(200),
   version: z.number().int().positive(),
 };
 const settingsSchema = z.object({
@@ -34,6 +36,8 @@ const settingsSchema = z.object({
   timesheetPeriod: z.enum(['weekly', 'biweekly', 'semimonthly']),
   timesheetAnchor: z.string(),
   normalTravelMinutes: z.number().int(),
+  locationCheck: z.boolean(),
+  locationRadiusMeters: z.number().int(),
   version: z.number().int(),
 });
 

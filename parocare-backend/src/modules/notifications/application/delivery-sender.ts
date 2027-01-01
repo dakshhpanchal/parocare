@@ -168,7 +168,11 @@ export class DeliverySender {
     const link = notification.link
       ? `\n\n${this.webAppUrl.replace(/\/$/, '')}${notification.link}`
       : '';
-    return { to: contact.email, subject: notification.title, text: `${notification.body}${link}` };
+    return {
+      to: contact.email,
+      subject: notification.title,
+      text: `${notification.emailBody ?? notification.body}${link}`,
+    };
   }
 
   private async recordFailure(attempt: Delivery, error: unknown): Promise<void> {
@@ -221,7 +225,8 @@ export class DeliverySender {
       userIds: recipients,
       category: 'schedule',
       title: `Please phone ${contact?.name ?? 'the caregiver'}`.slice(0, 200),
-      body: `${reason} ${notice?.title ?? 'Schedule change'}. ${notice?.body ?? ''}`,
+      // Some recipients may not see clients, so this uses the copy that names none.
+      body: `${reason} ${notice?.title ?? 'Schedule change'}. ${notice?.emailBody ?? notice?.body ?? ''}`,
       link: '/schedule',
       email: false,
     });

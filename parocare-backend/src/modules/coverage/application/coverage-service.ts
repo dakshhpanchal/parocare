@@ -21,8 +21,8 @@ import type { AgencyClock } from '../../../shared/time/agency-clock.js';
 import {
   elapsedMinutes,
   resolvedRange,
-  timeText,
   toInstant,
+  visitText,
   type WallTime,
 } from '../../../shared/time/zoned.js';
 import { engagementOn, type Board, type Problem } from '../../scheduling/application/board.js';
@@ -636,9 +636,7 @@ export class CoverageService {
       if (!person) {
         throw new ValidationError('Unknown caregiver');
       }
-      if (engagementOn(person, visit.date) !== 'contractor') {
-        throw new ValidationError('Offers are for contractors. Employees are assigned directly.');
-      }
+      // FD-7: employees may be offered a visit too; only contractors must be offered rather than assigned.
       // Hold access through creation, so deactivation cannot slip between the check and the offer.
       if (
         !person.userId ||
@@ -750,7 +748,7 @@ export class CoverageService {
         confirmedTimes: null,
         version: input.version,
       });
-      const dated = `${visit.date} ${timeText(visit.startMinute)}`;
+      const dated = visitText(visit);
       return this.scheduling.noteMove(actor, visitId, `Moved from ${dated}. ${note}`.slice(0, 500));
     });
   }
@@ -1147,13 +1145,15 @@ export class CoverageService {
     await this.scheduling.setCoverOwner(actor, visitId, await this.ownerFor(actor, visit));
   }
 
-  private tellOwner(visit: Visit, userId: string): Promise<void> {
-    return this.notifier.notify({
+  private async tellOwner(visit: Visit, userId: string): Promise<void> {
+    const body = `${this.when(visit)} has no one yet.`;
+    await this.notifier.notify({
       tenantId: visit.tenantId,
       userIds: [userId],
       category: 'coverage',
       title: 'You are finding cover for a visit',
-      body: `${this.when(visit)} has no one yet.`,
+      body: `${body}${await this.clientLine(visit.tenantId, visit.id)}`,
+      emailBody: body,
       link: `/coverage/${visit.id}`,
       email: true,
     });
@@ -1229,7 +1229,15 @@ export class CoverageService {
   }
 
   private when(visit: Visit): string {
-    return `${visit.date}, ${timeText(visit.startMinute)}–${timeText(visit.endMinute)}`;
+    return visitText(visit);
+  }
+
+  /** "Client: Margaret Chen.", for the in-app copy of an office notice. Email never names a client. */
+  private async clientLine(tenantId: string, visitId: string | null): Promise<string> {
+    const visit = visitId ? await this.scheduling.find(tenantId, visitId) : null;
+    if (!visit) return '';
+    const [view] = await this.scheduling.views(tenantId, [visit], null);
+    return view ? ` Client: ${view.clientName}.` : '';
   }
 
   private system(tenantId: string, actorId: string, requestId = 'offer-deadline'): ActorContext {
@@ -1250,7 +1258,8 @@ export class CoverageService {
       userIds: holders.filter((id) => id !== except),
       category: 'coverage',
       title,
-      body,
+      body: `${body}${await this.clientLine(tenantId, visitId)}`,
+      emailBody: body,
       link: visitId ? `/coverage/${visitId}` : '/coverage',
       email: true,
     });

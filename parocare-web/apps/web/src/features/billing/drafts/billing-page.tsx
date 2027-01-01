@@ -13,6 +13,7 @@ import {
 import Link from 'next/link';
 
 import { useRecord } from '../../records/api';
+import { Searched } from '../../records/searched';
 import { hoursText } from '../../records/clock-text';
 import { moneyText } from '../../records/money';
 import { Loaded } from '../../records/query-state';
@@ -35,36 +36,48 @@ function Drafts() {
           rows.length === 0 ? (
             <EmptyState title="No invoice drafts yet" />
           ) : (
-            <DataTable
-              caption="Invoice drafts"
+            <Searched
               rows={rows}
-              rowKey={(row) => row.id}
-              columns={[
-                {
-                  header: 'Draft',
-                  cell: (row) => (
-                    <Link href={`/billing/drafts/${row.id}`} className="text-primary underline">
-                      {draftNumber(row)}
-                    </Link>
-                  ),
-                },
-                { header: 'Client', cell: (row) => row.clientName },
-                {
-                  header: 'Dates',
-                  cell: (row) => `${formatDate(row.startsOn)} to ${formatDate(row.endsOn)}`,
-                },
-                { header: 'Hours', numeric: true, cell: (row) => hoursText(row.billableMinutes) },
-                { header: 'Total', numeric: true, cell: (row) => moneyText(row.totalCents) },
-                {
-                  header: 'Status',
-                  cell: (row) => (
-                    <StatusBadge tone={STATUSES[row.status].tone}>
-                      {STATUSES[row.status].label}
-                    </StatusBadge>
-                  ),
-                },
-              ]}
-            />
+              label="Search by client or number"
+              text={(row) => [row.clientName, draftNumber(row)]}
+            >
+              {(found) => (
+                <DataTable
+                  caption="Invoice drafts"
+                  rows={found}
+                  rowKey={(row) => row.id}
+                  columns={[
+                    {
+                      header: 'Draft',
+                      cell: (row) => (
+                        <Link href={`/billing/drafts/${row.id}`} className="text-primary underline">
+                          {draftNumber(row)}
+                        </Link>
+                      ),
+                    },
+                    { header: 'Client', cell: (row) => row.clientName },
+                    {
+                      header: 'Dates',
+                      cell: (row) => `${formatDate(row.startsOn)} to ${formatDate(row.endsOn)}`,
+                    },
+                    {
+                      header: 'Hours',
+                      numeric: true,
+                      cell: (row) => hoursText(row.billableMinutes),
+                    },
+                    { header: 'Total', numeric: true, cell: (row) => moneyText(row.totalCents) },
+                    {
+                      header: 'Status',
+                      cell: (row) => (
+                        <StatusBadge tone={STATUSES[row.status].tone}>
+                          {STATUSES[row.status].label}
+                        </StatusBadge>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Searched>
           )
         }
       </Loaded>

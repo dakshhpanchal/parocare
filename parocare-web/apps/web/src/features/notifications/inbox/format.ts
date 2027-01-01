@@ -1,3 +1,4 @@
+import { momentText } from '@parocare/ui';
 const categories: Record<string, string> = {
   staff: 'Staff',
   schedule: 'Schedule',
@@ -23,7 +24,5 @@ export function emailKindLabel(kind: string): string {
 
 /** Shown in the reader's own timezone. */
 export function dateTime(iso: string): string {
-  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(iso),
-  );
+  return momentText(iso);
 }

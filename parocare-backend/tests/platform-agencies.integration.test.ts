@@ -197,6 +197,40 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
     ]);
   });
 
+  it('11: creates with a timezone and province, shows the owner and refuses a taken name', async () => {
+    const made = await createAgencyRequest({
+      agencyName: 'Prairie Home Care',
+      ownerEmail: 'owner@prairie.test',
+      ownerName: 'Pat Prairie',
+      timezone: 'America/Regina',
+      province: 'SK',
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const detail = (await get(`/api/platform/v1/agencies/${made.json().data.agencyId}`)).json().data;
+    expect(detail).toMatchObject({
+      timezone: 'America/Regina',
+      province: 'SK',
+      ownerName: 'Pat Prairie',
+      ownerEmail: 'owner@prairie.test',
+      ownerStatus: 'invited',
+      userCount: 1,
+    });
+    const again = await createAgencyRequest({
+      agencyName: '  prairie home care ',
+      ownerEmail: 'other@prairie.test',
+      ownerName: 'Other Owner',
+    });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().error.message).toMatch(/already exists/);
+    const wrongZone = await createAgencyRequest({
+      agencyName: 'Elsewhere Care',
+      ownerEmail: 'x@elsewhere.test',
+      ownerName: 'X',
+      timezone: 'Europe/London',
+    });
+    expect(wrongZone.statusCode).toBe(422);
+  });
+
   it('returns only the approved agency detail fields', async () => {
     const id = await createAgency('Detail Agency');
 
@@ -204,7 +238,21 @@ describe.each(engines)('platform agency directory on $engine', ({ open, concurre
 
     expect(response.statusCode).toBe(200);
     expect(Object.keys(response.json().data).sort()).toEqual(
-      ['createdAt', 'id', 'name', 'status', 'updatedAt', 'updatedBy', 'version'].sort(),
+      [
+        'createdAt',
+        'id',
+        'name',
+        'ownerEmail',
+        'ownerName',
+        'ownerStatus',
+        'province',
+        'status',
+        'timezone',
+        'updatedAt',
+        'updatedBy',
+        'userCount',
+        'version',
+      ].sort(),
     );
     expect(response.json().data).toMatchObject({ id, name: 'Detail Agency', status: 'active' });
   });

@@ -57,7 +57,7 @@ export function createSchedulingModule(deps: {
     label: 'Visit change',
     audit: 'scheduling.visitChange',
   };
-  const notices = new VisitNotices(deps.notifier, caregivers, deps.reachable);
+  const notices = new VisitNotices(deps.notifier, caregivers, deps.reachable, clients);
   const editor = new VisitEditor(
     visits,
     records,

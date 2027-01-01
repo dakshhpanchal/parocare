@@ -38,7 +38,13 @@ export const agenciesApi = {
   get(id: string) {
     return api.get<AgencyDetail>(`/api/platform/v1/agencies/${id}`);
   },
-  create(input: { agencyName: string; ownerName: string; ownerEmail: string }) {
+  create(input: {
+    agencyName: string;
+    ownerName: string;
+    ownerEmail: string;
+    province: string;
+    timezone: string;
+  }) {
     return api.post<CreateAgencyResult>('/api/platform/v1/agencies', input);
   },
   transition(id: string, action: 'activate' | 'suspend', expectedVersion: number) {

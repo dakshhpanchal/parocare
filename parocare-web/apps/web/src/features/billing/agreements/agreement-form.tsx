@@ -31,6 +31,7 @@ const schema = z.object({
   rate: optionalMoney,
   minimumMinutes: whole(1440),
   roundingMinutes: whole(60),
+  roundingMethod: z.enum(['up', 'nearest', 'down']),
   taxPercent: z
     .string()
     .trim()
@@ -44,12 +45,18 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
+export const ROUNDING: Record<Agreement['roundingMethod'], string> = {
+  up: 'Round up',
+  nearest: 'Round to the nearest',
+  down: 'Round down',
+};
+
 export const BASES: Record<Agreement['basis'], string> = {
   actual: 'Hours actually worked',
   scheduled: 'Hours scheduled',
 };
 
-const fields: readonly Field[] = [
+const termFields: readonly Field[] = [
   {
     name: 'basis',
     label: 'Bill for',
@@ -68,14 +75,29 @@ const fields: readonly Field[] = [
   },
   {
     name: 'roundingMinutes',
-    label: 'Round up to (minutes)',
-    hint: 'For example, with 15, a 47-minute visit is billed as 60 minutes',
+    label: 'Round to (minutes)',
+    hint: 'Leave blank to bill the exact minutes',
   },
-  { name: 'taxPercent', label: 'Tax (%)', hint: 'Leave blank if none' },
+  {
+    name: 'roundingMethod',
+    label: 'Rounding',
+    type: 'select',
+    options: Object.entries(ROUNDING).map(([value, label]) => ({ value, label })),
+    hint: 'With 15 minutes, a 52-minute visit is 60 rounded up, 45 to the nearest, 45 rounded down',
+  },
+  {
+    name: 'taxPercent',
+    label: 'Tax (%)',
+    hint: 'Leave blank if none. Ask your accountant whether GST or PST applies to your services.',
+  },
+];
+
+const dateFields: readonly Field[] = [
   { name: 'startsOn', label: 'Starts', type: 'date' },
   { name: 'endsOn', label: 'Ends', type: 'date', hint: 'Leave blank if ongoing' },
-  { name: 'notes', label: 'Notes', type: 'textarea' },
 ];
+const notesField: Field = { name: 'notes', label: 'Notes', type: 'textarea' };
+const fields: readonly Field[] = [...termFields, ...dateFields, notesField];
 
 const numberOrNull = (text: string) => (text.trim() ? Number(text) : null);
 
@@ -85,6 +107,7 @@ function body(values: Values) {
     rateCents: toCents(values.rate),
     minimumMinutes: numberOrNull(values.minimumMinutes),
     roundingMinutes: numberOrNull(values.roundingMinutes),
+    roundingMethod: values.roundingMethod,
     taxBasisPoints: values.taxPercent.trim() ? Math.round(Number(values.taxPercent) * 100) : null,
     startsOn: values.startsOn,
     endsOn: blankToNull(values.endsOn),
@@ -100,6 +123,7 @@ function initial(agreement?: Agreement): Values {
     rate: centsToText(agreement?.rateCents ?? null),
     minimumMinutes: text(agreement?.minimumMinutes),
     roundingMinutes: text(agreement?.roundingMinutes),
+    roundingMethod: agreement?.roundingMethod ?? 'up',
     taxPercent:
       agreement?.taxBasisPoints === null || !agreement
         ? ''
@@ -116,7 +140,9 @@ export function terms(agreement: Agreement): string {
     agreement.rateCents === null ? 'No rate yet' : `${moneyText(agreement.rateCents)}/h`,
     `on ${BASES[agreement.basis].toLowerCase()}`,
     agreement.minimumMinutes ? `${agreement.minimumMinutes}-minute minimum` : null,
-    agreement.roundingMinutes ? `rounded up to ${agreement.roundingMinutes} minutes` : null,
+    agreement.roundingMinutes
+      ? `${ROUNDING[agreement.roundingMethod].toLowerCase()} to ${agreement.roundingMinutes} minutes`
+      : null,
     agreement.taxBasisPoints ? `${agreement.taxBasisPoints / 100}% tax` : null,
   ]
     .filter(Boolean)
@@ -154,7 +180,7 @@ export function EditAgreement({ agreement }: { agreement: Agreement }) {
     <Can need={Permission.billing.agreements.update}>
       <FormDialog
         title="Edit billing agreement"
-        description="Drafts you’ve already made won’t change."
+        description="Fixes a mistake in this agreement. Once it covers past visits, its rate and rules can’t change here: use “Change from a date”."
         trigger={
           <Button
             variant="outline"
@@ -173,6 +199,56 @@ export function EditAgreement({ agreement }: { agreement: Agreement }) {
           body: { ...body(values), version: agreement.version },
         })}
         done="Agreement saved"
+      />
+    </Can>
+  );
+}
+
+const changeSchema = schema.omit({ startsOn: true, endsOn: true }).extend({
+  effectiveFrom: requiredDate,
+});
+
+/** New terms from a date: this agreement ends the day before, earlier visits keep its terms. */
+export function ChangeAgreement({ agreement }: { agreement: Agreement }) {
+  const { startsOn: _starts, endsOn: _ends, ...rest } = initial(agreement);
+  return (
+    <Can need={Permission.billing.agreements.update}>
+      <FormDialog
+        title="Change from a date"
+        description="This agreement ends the day before. Visits before that date keep the old terms, and both stay listed as the client’s rate history."
+        trigger={
+          <Button
+            variant="outline"
+            size="small"
+            aria-label={`Change agreement from ${agreement.startsOn} from a date`}
+          >
+            Change from a date
+          </Button>
+        }
+        schema={changeSchema}
+        fields={[
+          { name: 'effectiveFrom', label: 'New terms start', type: 'date' },
+          ...termFields,
+          notesField,
+        ]}
+        initial={{ ...rest, effectiveFrom: '' }}
+        write={(values) => {
+          const {
+            startsOn: _s,
+            endsOn: _e,
+            ...terms
+          } = body({
+            ...values,
+            startsOn: values.effectiveFrom,
+            endsOn: '',
+          });
+          return {
+            method: 'POST',
+            path: `/billing/agreements/${agreement.id}/change`,
+            body: { ...terms, effectiveFrom: values.effectiveFrom, version: agreement.version },
+          };
+        }}
+        done="New terms saved"
       />
     </Can>
   );

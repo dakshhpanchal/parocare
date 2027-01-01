@@ -10,7 +10,12 @@ export type SupportSession = {
   createdAt: string;
   expiresAt: string;
   endedAt: string | null;
+  agencyName: string | null;
+  operatorName: string | null;
 };
+
+/** One agency page the operator opened during the session. */
+export type SupportAccess = { at: string; method: string; route: string };
 
 export type SupportSessionPageQuery = {
   page?: number;

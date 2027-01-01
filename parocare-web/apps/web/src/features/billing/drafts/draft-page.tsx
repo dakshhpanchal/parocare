@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRecord, useWrite } from '../../records/api';
-import { dayLabel, hoursText } from '../../records/clock-text';
+import { dayLabel, durationText, hoursText, timeRange } from '../../records/clock-text';
+import { downloadCsv } from '../../records/download';
 import { moneyText } from '../../records/money';
 import { Loaded } from '../../records/query-state';
 import { formatDate } from '../../records/values';
@@ -144,18 +145,53 @@ function Body({ id }: { id: string }) {
           {record.subtotalCents === null ? (
             <Alert>No rate has been agreed yet, so this draft shows hours only.</Alert>
           ) : null}
+          {record.leftOut.length > 0 ? (
+            <Alert>
+              {record.leftOut.length === 1
+                ? '1 visit in these dates is not on this draft'
+                : `${record.leftOut.length} visits in these dates are not on this draft`}
+              :{' '}
+              {record.leftOut
+                .map((item) => `${dayLabel(item.date)} (${item.reason.toLowerCase()})`)
+                .join('; ')}
+              .
+            </Alert>
+          ) : null}
+          <div>
+            <Button
+              variant="outline"
+              size="small"
+              onClick={() =>
+                void downloadCsv(
+                  `/api/v1/billing/drafts/${record.id}/export`,
+                  `invoice-draft-${record.number}.csv`,
+                ).catch(() => toast.error('The file could not be downloaded. Try again.'))
+              }
+            >
+              Download (CSV)
+            </Button>
+          </div>
           <DataTable
             caption="Lines, one per visit"
             rows={record.lines}
             rowKey={(line) => line.id}
             columns={[
-              { header: 'Visit', cell: (line) => dayLabel(line.date) },
+              {
+                header: 'Visit',
+                cell: (line) =>
+                  line.startMinute !== null && line.endMinute !== null
+                    ? `${dayLabel(line.date)} · ${timeRange({ startMinute: line.startMinute, endMinute: line.endMinute })}`
+                    : dayLabel(line.date),
+              },
+              { header: 'Service', cell: (line) => line.service ?? '—' },
+              { header: 'Caregiver', cell: (line) => line.caregiverName ?? '—' },
               {
                 header: 'Worked',
                 numeric: true,
-                cell: (line) => (line.actualMinutes === null ? '—' : `${line.actualMinutes} min`),
+                cell: (line) =>
+                  line.actualMinutes === null ? '—' : durationText(line.actualMinutes),
               },
-              { header: 'Billed', numeric: true, cell: (line) => `${line.billedMinutes} min` },
+              { header: 'Billed', numeric: true, cell: (line) => durationText(line.billedMinutes) },
               {
                 header: 'Extra travel',
                 numeric: true,

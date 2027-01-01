@@ -88,7 +88,7 @@ it('approves only after the affected visits were shown, with their token', async
   const { user, dialog } = await openApproval();
   expect(api.request).not.toHaveBeenCalled();
   expect(await within(dialog).findByText('1 visit will need cover')).toBeDefined();
-  expect(within(dialog).getByText(/09:00 · Margaret Chen/)).toBeDefined();
+  expect(within(dialog).getByText(/9:00 AM · Margaret Chen/)).toBeDefined();
   await user.click(approve());
   expect(api.request).toHaveBeenCalledExactlyOnceWith('/api/v1/time-off/off/decision', {
     method: 'POST',
@@ -328,7 +328,7 @@ it('shows who verified a credential, and the dates a renewal replaced', async ()
     { method: 'POST', body: { verified: false, version: 4 } },
   );
   await user.click(screen.getByRole('button', { name: 'History' }));
-  expect(await screen.findByText('Expires: Jan 1, 2026 → Jan 1, 2027')).toBeDefined();
+  expect(await screen.findByText('Expires: 1 Jan 2026 → 1 Jan 2027')).toBeDefined();
   expect(screen.getByText(/^Verified: Sam Lee · .* → Not verified$/)).toBeDefined();
   expect(screen.queryByText(/^Number:/)).toBeNull();
 });

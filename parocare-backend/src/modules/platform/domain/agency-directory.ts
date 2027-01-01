@@ -16,6 +16,14 @@ export type AgencyDirectoryEntry = {
 
 export type AgencyDirectoryDetails = AgencyDirectoryEntry & {
   updatedBy: string | null;
+  timezone: string;
+  province: string;
+  /** The first owner, who was invited when the agency was made. */
+  ownerName: string | null;
+  ownerEmail: string | null;
+  ownerStatus: 'invited' | 'active' | 'deactivated' | null;
+  /** People with an account, not counting removed ones. */
+  userCount: number;
 };
 
 export interface AgencyDirectoryRepository {

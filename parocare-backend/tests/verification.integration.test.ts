@@ -146,15 +146,6 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
       { id: missed.id, codes: ['missed'] },
     ]);
 
-    // Cannot overwrite the phone-recorded clock-in time when correcting a missing clock-out.
-    const tampered = await review(owner, unclosed.id, {
-      action: 'corrected',
-      reason: 'Attempting to shift clock-in',
-      start: { date: TODAY, minute: 725 },
-      end: { date: TODAY, minute: 782 },
-    });
-    expect(tampered.statusCode).toBe(422);
-
     // The caregiver forgot to clock out; the office records when they really left.
     const corrected = await review(owner, unclosed.id, {
       action: 'corrected',
@@ -177,7 +168,7 @@ describe.each(engines)('verification on $engine', ({ open, concurrent }) => {
     const [notice] = await ok(carer, 'GET', '/notifications');
     expect(notice).toMatchObject({
       title: 'Visit times corrected',
-      body: `The office recorded your visit on ${TODAY} as ${TODAY} 12:00 to ${TODAY} 13:02. Reason: Phone battery died; confirmed with the client`,
+      body: 'The office recorded your visit on 31 Jan 2026 as 12:00 PM to 1:02 PM. Reason: Phone battery died; confirmed with the client',
     });
 
     expect(

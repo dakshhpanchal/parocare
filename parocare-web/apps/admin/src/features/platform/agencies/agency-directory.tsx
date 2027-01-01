@@ -2,7 +2,7 @@
 
 import { ApiError } from '@parocare/api';
 import { useCan } from '@parocare/permissions/platform';
-import { Button, DataTable, EmptyState, ErrorState, Input, LoadingState, NoAccessState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
+import { Button, DataTable, EmptyState, ErrorState, Input, LoadingState, momentText, NoAccessState, PageHeader, Pagination, StatusBadge } from '@parocare/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -30,7 +30,7 @@ const columns = [
   },
   {
     header: 'Created',
-    cell: (agency: Agency) => new Date(agency.createdAt).toLocaleDateString(),
+    cell: (agency: Agency) => momentText(agency.createdAt).split(', ')[0],
   },
 ] as const;
 

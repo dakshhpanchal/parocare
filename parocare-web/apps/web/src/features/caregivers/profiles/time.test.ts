@@ -72,7 +72,7 @@ describe('availability times', () => {
     );
     expect(problems.map((problem) => problem.split(':')[0])).toEqual([
       'Weekly row 1, Monday',
-      'Exception 1, Feb 13, 2026',
+      'Exception 1, 13 Feb 2026',
       'Exception 2, no date',
     ]);
     expect(problems[2]).toContain('choose a date');

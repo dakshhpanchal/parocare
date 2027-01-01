@@ -8,7 +8,10 @@ import { AgencyDirectoryService } from './application/agency-directory-service.j
 import { PlatformAgencyLifecycleService } from './application/agency-lifecycle-service.js';
 import { DrizzleAgencyDirectoryRepository } from './infrastructure/drizzle-agency-directory-repository.js';
 import { DrizzleSupportSessionRepository } from './infrastructure/drizzle-support-session-repository.js';
-import { SupportSessionService } from './application/support-session-service.js';
+import {
+  SupportSessionService,
+  type SupportNotice,
+} from './application/support-session-service.js';
 import { DemoRequestService } from './application/demo-request-service.js';
 import { DrizzleDemoRequestRepository } from './infrastructure/drizzle-demo-request-repository.js';
 
@@ -19,6 +22,8 @@ export function createPlatformModule(deps: {
   clock: Clock;
   ids: IdGenerator;
   demoRequestNotify?: ConstructorParameters<typeof DemoRequestService>[3];
+  /** Tells an agency's owners when support opens their records. */
+  supportNotice?: SupportNotice;
 }) {
   const agencies = new DrizzleAgencyDirectoryRepository(deps.database);
   const supportSessions = new SupportSessionService(
@@ -27,6 +32,7 @@ export function createPlatformModule(deps: {
     deps.audit,
     deps.clock,
     deps.ids,
+    deps.supportNotice,
   );
   return {
     agencyDirectory: new AgencyDirectoryService(agencies),

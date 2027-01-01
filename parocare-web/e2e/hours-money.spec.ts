@@ -47,6 +47,8 @@ test('reports, follows up and resolves an incident', async ({ page }) => {
   await report.getByLabel('What happened, in a line').fill('Client slipped in the bathroom');
   await report.getByLabel('Severity').selectOption('high');
   await report.getByLabel('Client').selectOption({ label: 'Margaret Chen' });
+  // Resolving needs someone responsible for it.
+  await report.getByLabel(/^Owner/).selectOption({ index: 1 });
   await report.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Incident recorded')).toBeVisible();
 

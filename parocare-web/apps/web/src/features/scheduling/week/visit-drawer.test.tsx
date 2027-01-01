@@ -161,7 +161,7 @@ it('shows what was changed after publishing, by whom and why', async () => {
   expect(list.getByText('Family asked')).toBeDefined();
   expect(list.getByText('Time: 09:00–10:00 → 10:00–11:00')).toBeDefined();
   expect(list.getByText('Caregiver: Asha → None')).toBeDefined();
-  expect(list.getByText('2027-01-03 10:00 by Alex Owner')).toBeDefined();
+  expect(list.getByText('3 Jan 2027, 10:00 AM by Alex Owner')).toBeDefined();
 });
 
 it('names who is told and who has to be phoned, before and after publishing', async () => {

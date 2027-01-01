@@ -1,12 +1,12 @@
 'use client';
 
 import { Can, Permission } from '@parocare/permissions';
-import { Alert, Button, Dialog, TextField } from '@parocare/ui';
+import { Alert, Button, clockText, Dialog, TextField } from '@parocare/ui';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useWrite } from '../../records/api';
-import { hoursText, timeText } from '../../records/clock-text';
+import { hoursText } from '../../records/clock-text';
 import { formatDate } from '../../records/values';
 import type { PeriodDetail } from './model';
 
@@ -100,7 +100,7 @@ function Form({
       {review.drives.map((drive) => (
         <TextField
           key={drive.visitId}
-          label={`${drive.name}, ${formatDate(drive.date)}, to the ${timeText(drive.startMinute)} visit (minutes)`}
+          label={`${drive.name}, ${formatDate(drive.date)}, to the ${clockText(drive.startMinute)} visit (minutes)`}
           inputMode="numeric"
           value={entered[drive.visitId] ?? ''}
           onChange={(event) => setEntered({ ...entered, [drive.visitId]: event.target.value })}

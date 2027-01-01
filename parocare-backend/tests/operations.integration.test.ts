@@ -604,7 +604,7 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           reason: null,
         });
         const { token } = await ok(w.owner, 'GET', `/time-off/${request.id}/impact`);
-        await Promise.all([
+        const [decided] = await Promise.all([
           call(w.owner, 'POST', `/time-off/${request.id}/decision`, {
             decision: 'approved',
             confirmed: token,
@@ -618,7 +618,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
             overrideReason: null,
           }),
         ]);
-        // Either it was refused, or it is there and flagged. Never there and unnoticed.
+        // A visit saved first changes what the approval affects, so the approval is refused and
+        // asked for again. Otherwise the visit is refused, or it is there and flagged.
+        // Never both approved and unnoticed.
+        if (decided.statusCode === 409) continue;
+        expect(decided.statusCode).toBeLessThan(300);
         for (const item of await week(w)) {
           expect(item.problems).toMatchObject([{ code: 'timeOff' }]);
         }
@@ -1271,11 +1275,12 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           deadlineMinutes,
           message: null,
         });
-      expect(await attempt(noah)).toBe('VALIDATION_ERROR');
       expect(await attempt(silent)).toBe('VALIDATION_ERROR');
       expect(await attempt(priya, 5 * 24 * 60)).toBe('VALIDATION_ERROR');
       expect(await attempt(priya)).toBe('OK');
       expect(await attempt(priya)).toBe('OFFER_EXISTS');
+      // FD-7: an employee with a sign-in may be offered the visit too.
+      expect(await attempt(noah)).toBe('OK');
       expect(
         await code(w.owner, 'POST', `/coverage/visits/${made.id}/call-off`, {
           reason: 'x',
@@ -1459,10 +1464,11 @@ describe.each(engines)('operations on $engine', ({ open, concurrent }) => {
           { scheduledStartMinute: 540, scheduledEndMinute: 660 },
         ],
       });
+      // Location is only ever kept for employees where the agency checks it; never for contractors.
       expect(
         await h.count(
-          `information_schema.columns WHERE table_name = 'clock_events'
-           AND column_name ~ 'lat|lon|geo|coord'`,
+          `clock_events WHERE visit_id = '${made.id}'
+           AND (latitude IS NOT NULL OR longitude IS NOT NULL OR location_status IS NOT NULL)`,
         ),
       ).toBe(0);
     });
